@@ -47,6 +47,7 @@ from dotenv import load_dotenv
 from google import genai
 from google.genai import types
 
+import trail
 from agent import MAX_LOOP_ITERATIONS, _call_with_retry, _reply_name, _skip_reply
 from audit_log import log_event
 from limits import (
@@ -56,12 +57,14 @@ from limits import (
     MAX_DISCOUNTS_PER_SESSION,
     MAX_REMINDERS_PER_SESSION,
     MAX_RETARGET_ADS_PER_SESSION,
+    MAX_SKIPPED_SAVED_PER_TURN,
     MIN_DISCOUNT_PERCENT,
     discount_value,
 )
 from messages import (
     TEMPLATES,
     MessageNotSent,
+    mask_codes,
     prepare_checkout_action,
     template_ids,
     template_menu,
@@ -103,6 +106,7 @@ class CheckoutCase:
     history: list = field(default_factory=list)
     guardrail_blocks: list = field(default_factory=list)
     approval_flags: list = field(default_factory=list)
+    trail: list = field(default_factory=list)   # everything that happened, in order (see trail.py)
     # Why the loop actually ended, when it ends without an explicit
     # escalate_to_human/mark_unresolved call. "" if the case closed
     # normally via one of those two actions.
@@ -437,11 +441,12 @@ def run_checkout_case(client: genai.Client, case: CheckoutCase) -> CheckoutCase:
         )
     ]
 
-    for _iteration in range(MAX_LOOP_ITERATIONS):
+    for turn in range(1, MAX_LOOP_ITERATIONS + 1):
         response = _call_with_retry(client, contents, config=_CHECKOUT_GENERATE_CONFIG)
 
         if response.text:
             log_event(session.session_id, "reasoning", {"text": response.text, "trigger": "checkout_dropoff"})
+            trail.add_reasoning(case, turn, response.text)
 
         function_calls = response.function_calls or []
         if not function_calls:
@@ -457,21 +462,25 @@ def run_checkout_case(client: genai.Client, case: CheckoutCase) -> CheckoutCase:
         contents.append(response.candidates[0].content)
 
         response_parts = []
+        skipped_calls = 0
         for index, call in enumerate(function_calls):
             if index > 0:
                 # One action per turn: only the first call is judged and run. Every
                 # other call still gets a reply (Gemini requires one per call, in order).
                 result = _skip_reply()
-                log_event(
-                    session.session_id,
-                    "action_skipped",
-                    {
-                        "action": call.name,
-                        "input": dict(call.args),
-                        "reason": result["reason"],
-                        "trigger": "checkout_dropoff",
-                    },
-                )
+                skipped_calls += 1
+                if skipped_calls <= MAX_SKIPPED_SAVED_PER_TURN:
+                    trail.add_action(case, turn, call.name, None, "skipped", result["reason"])
+                    log_event(
+                        session.session_id,
+                        "action_skipped",
+                        {
+                            "action": call.name,
+                            "input": dict(call.args),
+                            "reason": result["reason"],
+                            "trigger": "checkout_dropoff",
+                        },
+                    )
                 response_parts.append(types.Part.from_function_response(name=_reply_name(call), response=result))
                 continue
 
@@ -482,6 +491,7 @@ def run_checkout_case(client: genai.Client, case: CheckoutCase) -> CheckoutCase:
                 # counted as an attempt, a block or an approval request. The bad turn still
                 # uses up one of the turns, so a model that keeps doing this ends safely.
                 result = {"error": "invalid_arguments", "reason": str(problem)}
+                trail.add_action(case, turn, call.name, None, "invalid", str(problem))
                 log_event(
                     session.session_id,
                     "action_invalid",
@@ -497,6 +507,7 @@ def run_checkout_case(client: genai.Client, case: CheckoutCase) -> CheckoutCase:
 
                 if not allowed:
                     result = {"error": "action_blocked", "reason": reason}
+                    trail.add_action(case, turn, call.name, clean_args, "blocked", reason)
                     log_event(
                         session.session_id,
                         "action_blocked",
@@ -515,6 +526,9 @@ def run_checkout_case(client: genai.Client, case: CheckoutCase) -> CheckoutCase:
                     # reaches the executor: the case stops here and a human decides.
                     _hold_for_approval(case, call.name, dict(clean_args))
                     result = {"status": "pending_approval"}
+                    trail.add_action(
+                        case, turn, call.name, clean_args, "pending_approval", "Needs human approval before it can run."
+                    )
                 else:
                     try:
                         run_args = prepare_checkout_action(case, call.name, clean_args)
@@ -522,6 +536,7 @@ def run_checkout_case(client: genai.Client, case: CheckoutCase) -> CheckoutCase:
                         # Our own data was missing or unsafe. Not a model mistake, not a policy
                         # block, not a contact: nothing is counted and nothing is recorded as sent.
                         result = {"error": "message_not_sent", "reason": str(problem)}
+                        trail.add_action(case, turn, call.name, clean_args, "message_not_sent", str(problem))
                         log_event(
                             session.session_id,
                             "message_not_sent",
@@ -535,6 +550,8 @@ def run_checkout_case(client: genai.Client, case: CheckoutCase) -> CheckoutCase:
                         )
                     else:
                         result = execute_checkout_action(call.name, run_args, case)
+                        result = mask_codes(result)      # the real code is never saved, logged or shown to the model
+                        trail.add_action(case, turn, call.name, clean_args, "executed", "", result.get("status"))
                         log_event(
                             session.session_id,
                             "action_executed",
@@ -548,6 +565,13 @@ def run_checkout_case(client: genai.Client, case: CheckoutCase) -> CheckoutCase:
                         _update_checkout_case_state(case, call.name, result)
 
             response_parts.append(types.Part.from_function_response(name=_reply_name(call), response=result))
+
+        if skipped_calls > MAX_SKIPPED_SAVED_PER_TURN:
+            # A flood of extra calls: every one still got its reply above, but only the first few
+            # are saved one by one. One summary keeps the trail and the log small.
+            more = skipped_calls - MAX_SKIPPED_SAVED_PER_TURN
+            trail.add_skipped_summary(case, turn, more)
+            log_event(session.session_id, "action_skipped_more", {"count": more, "trigger": "checkout_dropoff"})
 
         contents.append(types.Content(role="user", parts=response_parts))
 
@@ -646,6 +670,25 @@ def _random_session_signal(stage: str) -> str:
     if random.random() < 0.3:
         return random.choice(AMBIGUOUS_SESSION_SIGNALS)
     return stage
+
+
+def case_record(r: CheckoutCase) -> dict:
+    """One case as saved in checkout_results.json."""
+    return {
+        "session_id": r.session.session_id,
+        "customer_id": r.session.customer_id,
+        "cart_value": r.session.cart_value,
+        "drop_off_stage": r.session.drop_off_stage,
+        "session_signal": r.session.session_signal,
+        "status": r.status,
+        "reminders_sent": r.reminders_sent,
+        "discounts_offered": r.discounts_offered,
+        "history": r.history,
+        "guardrail_blocks": r.guardrail_blocks,
+        "approval_flags": r.approval_flags,
+        "pending_action": r.pending_action,
+        "trail": r.trail,
+    }
 
 
 def generate_checkout_batch(count: int = COUNT):
@@ -802,22 +845,7 @@ if __name__ == "__main__":
             "approval_threshold_amount": DISCOUNT_VALUE_APPROVAL_THRESHOLD,
             "leakage_breakdown": leakage_breakdown,
         },
-        "cases": [
-            {
-                "session_id": r.session.session_id,
-                "customer_id": r.session.customer_id,
-                "cart_value": r.session.cart_value,
-                "drop_off_stage": r.session.drop_off_stage,
-                "session_signal": r.session.session_signal,
-                "status": r.status,
-                "reminders_sent": r.reminders_sent,
-                "discounts_offered": r.discounts_offered,
-                "history": r.history,
-                "guardrail_blocks": r.guardrail_blocks,
-                "approval_flags": r.approval_flags,
-            }
-            for r in results
-        ],
+        "cases": [case_record(r) for r in results],
     }
     results_path = os.path.join(os.path.dirname(__file__), "checkout_results.json")
     with open(results_path, "w") as f:

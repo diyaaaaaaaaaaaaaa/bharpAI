@@ -41,6 +41,11 @@ MAX_RETARGET_ADS_PER_SESSION = 1
 MAX_REASON_LENGTH = 300     # escalation / close-out reasons
 MAX_ERROR_LENGTH = 300      # length of the validation reason sent back to the model
 
+# ---- case trail (trail.py) ---------------------------------------------------------------------
+MAX_REASONING_LENGTH = 1000   # the model's reasoning per turn; longer text is cut and marked
+MAX_SKIPPED_SAVED_PER_TURN = 3  # skipped calls saved one by one in a reply; the rest become ONE summary entry
+MAX_TRAIL_NAME_LENGTH = 64    # an action name the model made up is cut to this
+
 # ---- customer messages (messages.py) -----------------------------------------------------------
 SMS_MAX_SEPTETS = 160       # GSM-7 length of a filled-in SMS (some characters count as two)
 MAX_FIELD_LENGTH = 40       # longest business name etc. allowed in a message

@@ -225,3 +225,23 @@ def prepare_checkout_action(case: Any, name: str, args: dict) -> dict:
     if name == "offer_discount_code":
         return {**args, "code": new_discount_code()}
     return args
+
+
+# ---- masking ---------------------------------------------------------------------------------
+_MASKED = "********"
+
+
+def mask_code(code: Any) -> str:
+    """'BH-ABCDEFGH23' -> 'BH-********23'. The API has no login yet, so the real code is never saved or logged."""
+    if isinstance(code, str) and code.startswith("BH-") and len(code) == 3 + DISCOUNT_CODE_LENGTH:
+        return "BH-" + _MASKED + code[-2:]
+    return _MASKED
+
+
+def mask_codes(value: Any) -> Any:
+    """A copy of `value` with every "code" field (at any depth) masked."""
+    if isinstance(value, dict):
+        return {k: mask_code(v) if k == "code" else mask_codes(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [mask_codes(v) for v in value]
+    return value

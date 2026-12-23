@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { fetchCases, fetchSummary } from "./api";
-import type { Case, CaseStatus, Summary } from "./types";
+import type { Case, CaseStatus, HistoryEntry, Summary, TrailEntry } from "./types";
 // @ts-ignore - CSS is handled by the bundler; no TypeScript declaration is configured.
 import "./index.css";
 
@@ -414,10 +414,64 @@ function CaseDetail({ caseData }: { caseData: Case }) {
           </span>
         )}
       </div>
-      {caseData.history.length === 0 && (
+      {(caseData.trail ?? []).length > 0 ? (
+        <Trail entries={caseData.trail ?? []} />
+      ) : (
+        <LegacyHistory history={caseData.history ?? []} />
+      )}
+    </div>
+  );
+}
+
+// The full trail, in order. Everything from the model is rendered as plain text by React
+// (never as HTML), and `white-space: pre-wrap` in the CSS keeps its line breaks.
+function Trail({ entries }: { entries: TrailEntry[] }) {
+  return (
+    <div className="trail">
+      {entries.map((entry, i) => (
+        <div className={`trail-entry trail-${entry.kind}`} key={i}>
+          <div className="trail-head">
+            <span className="trail-turn">Turn {entry.turn}</span>
+            <span className="trail-time">{formatTime(entry.time)}</span>
+            {entry.kind === "reasoning" ? (
+              <span className="trail-kind">model reasoning</span>
+            ) : (
+              <>
+                <span className="trail-action">{entry.action || "(no action name)"}</span>
+                <span className={`outcome-tag outcome-${entry.outcome}`}>
+                  {entry.outcome.replace(/_/g, " ")}
+                </span>
+              </>
+            )}
+          </div>
+          {entry.kind === "reasoning" ? (
+            <div className="trail-text">
+              {entry.text}
+              {entry.truncated && <span className="truncated-tag">shortened</span>}
+            </div>
+          ) : (
+            <>
+              {entry.reason && <div className="trail-reason">{entry.reason}</div>}
+              {entry.input && (
+                <div className="trail-input">{JSON.stringify(entry.input)}</div>
+              )}
+              {entry.result && <div className="trail-result">result: {entry.result}</div>}
+            </>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// Results saved before the trail existed only have `history`.
+function LegacyHistory({ history }: { history: HistoryEntry[] }) {
+  return (
+    <>
+      {history.length === 0 && (
         <div className="detail-empty">No actions were recorded for this case.</div>
       )}
-      {caseData.history.map((step, i) => (
+      {history.map((step, i) => (
         <div
           className={`history-step ${step.blocked ? "blocked" : ""} ${
             step.requires_approval ? "needs-approval" : ""
@@ -434,8 +488,14 @@ function CaseDetail({ caseData }: { caseData: Case }) {
           <div className="result">{JSON.stringify(step.result, null, 2)}</div>
         </div>
       ))}
-    </div>
+    </>
   );
+}
+
+function formatTime(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return `${d.toISOString().slice(11, 19)} UTC`;
 }
 
 function formatMoney(n: number): string {

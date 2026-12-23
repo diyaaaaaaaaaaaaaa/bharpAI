@@ -49,6 +49,8 @@ class RecoveryCase:
     # Set when an action needs human approval: {"action": ..., "input": ...}.
     # The action has NOT run. Status is "pending_approval" until a human decides.
     pending_action: dict | None = None
+    # Everything that happened, in order (see trail.py). Extra record only: never read by policy.
+    trail: list = field(default_factory=list)
     # Why the loop ended without an explicit escalate_to_human / mark_unresolved call.
     # "" if the case closed through one of those actions or by resolving.
     close_reason: str = ""

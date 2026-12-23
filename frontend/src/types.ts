@@ -7,6 +7,36 @@ export interface HistoryEntry {
   requires_approval?: boolean;
 }
 
+export type TrailOutcome =
+  | "executed"
+  | "blocked"
+  | "pending_approval"
+  | "invalid"
+  | "skipped"
+  | "message_not_sent";
+
+// One line of the full case trail. Absent in results saved before the trail existed.
+export interface TrailReasoning {
+  kind: "reasoning";
+  turn: number;
+  time: string; // ISO 8601, UTC
+  text: string; // the model's own words: untrusted, always shown as plain text
+  truncated: boolean;
+}
+
+export interface TrailAction {
+  kind: "action";
+  turn: number;
+  time: string; // ISO 8601, UTC
+  action: string;
+  input: Record<string, unknown> | null; // validated input; null when invalid or skipped
+  outcome: TrailOutcome;
+  reason: string;
+  result: string | null;
+}
+
+export type TrailEntry = TrailReasoning | TrailAction;
+
 export interface GuardrailBlock {
   action: string;
   input: Record<string, unknown>;
@@ -37,6 +67,8 @@ export interface Case {
   // Set only when the case is waiting for a human. Absent in older saved results.
   pending_action?: { action: string; input: Record<string, unknown> } | null;
   history: HistoryEntry[];
+  // The full ordered trail. Absent in older saved results; the dashboard then shows `history`.
+  trail?: TrailEntry[];
 }
 
 export interface LeakageCategory {

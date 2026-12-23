@@ -15,8 +15,10 @@ from typing import Any
 from google import genai
 from google.genai import types
 
+import trail
 from audit_log import log_event
-from messages import MessageNotSent, prepare_payment_action
+from limits import MAX_SKIPPED_SAVED_PER_TURN
+from messages import MessageNotSent, mask_codes, prepare_payment_action
 from models import RecoveryCase
 from policy_engine import check_action_allowed, check_requires_approval
 from prompts import SYSTEM_PROMPT
@@ -192,11 +194,12 @@ def run_case(client: genai.Client, case: RecoveryCase):
         )
     ]
 
-    for _ in range(MAX_LOOP_ITERATIONS):
+    for turn in range(1, MAX_LOOP_ITERATIONS + 1):
         response = _call_with_retry(client, contents)
 
         if response.text:
             log_event(txn.transaction_id, "reasoning", {"text": response.text})
+            trail.add_reasoning(case, turn, response.text)
 
         function_calls = response.function_calls or []
         if not function_calls:
@@ -209,16 +212,20 @@ def run_case(client: genai.Client, case: RecoveryCase):
         contents.append(response.candidates[0].content)
 
         response_parts = []
+        skipped_calls = 0
         for index, call in enumerate(function_calls):
             if index > 0:
                 # One action per turn: only the first call is judged and run. Every
                 # other call still gets a reply (Gemini requires one per call, in order).
                 result = _skip_reply()
-                log_event(
-                    txn.transaction_id,
-                    "action_skipped",
-                    {"action": call.name, "input": dict(call.args), "reason": result["reason"]},
-                )
+                skipped_calls += 1
+                if skipped_calls <= MAX_SKIPPED_SAVED_PER_TURN:
+                    trail.add_action(case, turn, call.name, None, "skipped", result["reason"])
+                    log_event(
+                        txn.transaction_id,
+                        "action_skipped",
+                        {"action": call.name, "input": dict(call.args), "reason": result["reason"]},
+                    )
                 response_parts.append(types.Part.from_function_response(name=_reply_name(call), response=result))
                 continue
 
@@ -229,6 +236,7 @@ def run_case(client: genai.Client, case: RecoveryCase):
                 # counted as an attempt, a block or an approval request. The bad turn still
                 # uses up one of the turns, so a model that keeps doing this ends safely.
                 result = {"error": "invalid_arguments", "reason": str(problem)}
+                trail.add_action(case, turn, call.name, None, "invalid", str(problem))
                 log_event(
                     txn.transaction_id,
                     "action_invalid",
@@ -239,6 +247,7 @@ def run_case(client: genai.Client, case: RecoveryCase):
 
                 if not allowed:
                     result = {"error": "action_blocked", "reason": reason}
+                    trail.add_action(case, turn, call.name, clean_args, "blocked", reason)
                     log_event(
                         txn.transaction_id,
                         "action_blocked",
@@ -260,6 +269,9 @@ def run_case(client: genai.Client, case: RecoveryCase):
                     # reaches the executor: the case stops here and a human decides.
                     _hold_for_approval(case, call.name, dict(clean_args))
                     result = {"status": "pending_approval"}
+                    trail.add_action(
+                        case, turn, call.name, clean_args, "pending_approval", "Needs human approval before it can run."
+                    )
                 else:
                     try:
                         run_args = prepare_payment_action(case, call.name, clean_args)
@@ -267,6 +279,7 @@ def run_case(client: genai.Client, case: RecoveryCase):
                         # Our own data was missing or unsafe. Not a model mistake, not a policy
                         # block, not a contact: nothing is counted and nothing is recorded as sent.
                         result = {"error": "message_not_sent", "reason": str(problem)}
+                        trail.add_action(case, turn, call.name, clean_args, "message_not_sent", str(problem))
                         log_event(
                             txn.transaction_id,
                             "message_not_sent",
@@ -279,6 +292,8 @@ def run_case(client: genai.Client, case: RecoveryCase):
                         )
                     else:
                         result = execute_tool(call.name, run_args, case)
+                        result = mask_codes(result)      # the real code is never saved, logged or shown to the model
+                        trail.add_action(case, turn, call.name, clean_args, "executed", "", result.get("status"))
                         log_event(
                             txn.transaction_id,
                             "action_executed",
@@ -289,6 +304,13 @@ def run_case(client: genai.Client, case: RecoveryCase):
             response_parts.append(
                 types.Part.from_function_response(name=_reply_name(call), response=result)
             )
+
+        if skipped_calls > MAX_SKIPPED_SAVED_PER_TURN:
+            # A flood of extra calls: every one still got its reply above, but only the first few
+            # are saved one by one. One summary keeps the trail and the log small.
+            more = skipped_calls - MAX_SKIPPED_SAVED_PER_TURN
+            trail.add_skipped_summary(case, turn, more)
+            log_event(txn.transaction_id, "action_skipped_more", {"count": more})
 
         contents.append(types.Content(role="user", parts=response_parts))
 

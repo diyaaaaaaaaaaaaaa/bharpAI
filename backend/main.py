@@ -38,6 +38,27 @@ def _leakage_category(gateway_response: str) -> str:
     return "ambiguous_error" if cause == UNKNOWN_CAUSE else cause
 
 
+def case_record(r: RecoveryCase) -> dict:
+    """One case as saved in results.json."""
+    return {
+        "transaction_id": r.transaction.transaction_id,
+        "customer_id": r.transaction.customer_id,
+        "customer_name": r.transaction.customer_name,
+        "payment_method": r.transaction.payment_method,
+        "created_at": r.transaction.created_at,
+        "amount": r.transaction.amount,
+        "gateway_response": r.transaction.gateway_response,
+        "status": r.status,
+        "attempts_made": r.attempts_made,
+        "messages_sent": r.messages_sent,
+        "history": r.history,
+        "guardrail_blocks": r.guardrail_blocks,
+        "approval_flags": r.approval_flags,
+        "pending_action": r.pending_action,
+        "trail": r.trail,
+    }
+
+
 def main():
     api_key = os.getenv("GEMINI_API_KEY")
     if not api_key:
@@ -178,24 +199,7 @@ def main():
             "approval_threshold_amount": APPROVAL_THRESHOLD_AMOUNT,
             "leakage_breakdown": leakage_breakdown,
         },
-        "cases": [
-            {
-                "transaction_id": r.transaction.transaction_id,
-                "customer_id": r.transaction.customer_id,
-                "customer_name": r.transaction.customer_name,
-                "payment_method": r.transaction.payment_method,
-                "created_at": r.transaction.created_at,
-                "amount": r.transaction.amount,
-                "gateway_response": r.transaction.gateway_response,
-                "status": r.status,
-                "attempts_made": r.attempts_made,
-                "messages_sent": r.messages_sent,
-                "history": r.history,
-                "guardrail_blocks": r.guardrail_blocks,
-                "approval_flags": r.approval_flags,
-            }
-            for r in results
-        ],
+        "cases": [case_record(r) for r in results],
     }
     results_path = os.path.join(os.path.dirname(__file__), "results.json")
     with open(results_path, "w") as f:

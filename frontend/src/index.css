@@ -571,3 +571,76 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+/* ---- full case trail ---------------------------------------------------- */
+.trail-entry {
+  border-left: 2px solid var(--border-strong);
+  padding: 4px 0 14px 16px;
+  margin-left: 4px;
+  position: relative;
+}
+
+.trail-entry::before {
+  content: "";
+  position: absolute;
+  left: -5px;
+  top: 8px;
+  width: 8px;
+  height: 8px;
+  background: var(--text-muted);
+}
+
+.trail-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: baseline;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.trail-action {
+  font-family: var(--font-display);
+  font-size: 13px;
+  color: var(--text);
+  word-break: break-word;
+}
+
+.trail-text,
+.trail-reason,
+.trail-input,
+.trail-result {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.trail-reasoning .trail-text {
+  font-style: italic;
+}
+
+.outcome-tag,
+.truncated-tag {
+  margin-left: 8px;
+  padding: 1px 6px;
+  font-size: 11px;
+  border: 1px solid var(--border-strong);
+  color: var(--text-muted);
+}
+
+.outcome-executed {
+  border-color: var(--accent-recovered);
+}
+
+.outcome-blocked,
+.outcome-invalid,
+.outcome-message_not_sent {
+  border-color: var(--accent-unresolved);
+}
+
+.outcome-pending_approval,
+.outcome-skipped {
+  border-color: var(--text-muted);
+}
