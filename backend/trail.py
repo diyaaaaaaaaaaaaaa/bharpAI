@@ -21,6 +21,8 @@ import unicodedata
 from datetime import datetime, timezone
 from typing import Any
 
+from google.genai import errors as genai_errors
+
 from limits import MAX_REASON_LENGTH, MAX_REASONING_LENGTH, MAX_TRAIL_NAME_LENGTH
 
 OUTCOMES = ("executed", "blocked", "pending_approval", "invalid", "skipped", "message_not_sent")
@@ -78,3 +80,28 @@ def add_skipped_summary(case: Any, turn: int, more: int) -> None:
         case, turn, "", None, "skipped",
         f"{more} more call{'s' if more != 1 else ''} in this reply were also skipped (not saved one by one).",
     )
+
+
+def safe_error_type(exc: BaseException) -> str:
+    """
+    A short, safe label for why a case ended in status "error". Chosen from a fixed list, never built
+    from the exception text, which can hold private data (card or contact details, URLs, keys).
+    """
+    if isinstance(exc, TimeoutError):
+        return "timeout"
+    if isinstance(exc, genai_errors.APIError):
+        code = getattr(exc, "code", None)
+        if isinstance(code, int) and not isinstance(code, bool) and 100 <= code <= 599:
+            return f"model_api_error_{code}"
+        return "model_api_error"
+    if isinstance(exc, (ConnectionError, OSError)):
+        return "network_error"
+    return "unexpected_error"
+
+
+def add_error(case: Any, exc: BaseException) -> str:
+    """Record that the run stopped with an error. Returns the safe error type."""
+    error_type = safe_error_type(exc)
+    turn = max((e["turn"] for e in case.trail), default=0)
+    case.trail.append({"kind": "error", "turn": turn, "time": _now(), "error_type": error_type})
+    return error_type

@@ -15,8 +15,10 @@ from collections import defaultdict
 from dotenv import load_dotenv
 from google import genai
 
+import trail
 from agent import run_case
-from limits import UNKNOWN_CAUSE, classify_cause
+from audit_log import log_event
+from limits import UNKNOWN_CAUSE, classify_cause, retry_limit_for
 from models import RecoveryCase, Transaction
 from policy_engine import APPROVAL_THRESHOLD_AMOUNT
 from run_baseline import naive_retry_baseline
@@ -38,6 +40,22 @@ def _leakage_category(gateway_response: str) -> str:
     return "ambiguous_error" if cause == UNKNOWN_CAUSE else cause
 
 
+def run_one_case(client, case: RecoveryCase) -> None:
+    """Run one case. If it fails, mark it "error" and save a SAFE error type, never the raw text."""
+    try:
+        run_case(client, case)
+        print(f"--- Final status: {case.status} ---")
+    except Exception as e:
+        # Every model in the fallback chain failed for this case.
+        # Don't let one bad case take down the whole batch -- log
+        # it honestly and move on. You'll want to know how many of
+        # these happened when you report your real numbers.
+        case.status = "error"
+        error_type = trail.add_error(case, e)
+        log_event(case.transaction.transaction_id, "case_error", {"error_type": error_type})
+        print(f"--- FAILED after all retries/fallbacks: {error_type} ---")
+
+
 def case_record(r: RecoveryCase) -> dict:
     """One case as saved in results.json."""
     return {
@@ -51,6 +69,8 @@ def case_record(r: RecoveryCase) -> dict:
         "status": r.status,
         "attempts_made": r.attempts_made,
         "messages_sent": r.messages_sent,
+        # How many retries this case's cause allows (limits.py). The dashboard shows attempts/limit.
+        "retry_limit": retry_limit_for(r.transaction.gateway_response),
         "history": r.history,
         "guardrail_blocks": r.guardrail_blocks,
         "approval_flags": r.approval_flags,
@@ -78,16 +98,7 @@ def main():
         txn = Transaction(**raw)
         case = RecoveryCase(transaction=txn)
         print(f"\n=== Processing {txn.transaction_id} ({txn.gateway_response}) ===")
-        try:
-            run_case(client, case)
-            print(f"--- Final status: {case.status} ---")
-        except Exception as e:
-            # Every model in the fallback chain failed for this case.
-            # Don't let one bad case take down the whole batch -- log
-            # it honestly and move on. You'll want to know how many of
-            # these happened when you report your real numbers.
-            case.status = "error"
-            print(f"--- FAILED after all retries/fallbacks: {e} ---")
+        run_one_case(client, case)
         results.append(case)
 
     resolved = sum(1 for c in results if c.status == "resolved")

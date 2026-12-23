@@ -166,6 +166,7 @@ body {
 .bar-segment.escalated { background: var(--accent-escalated); }
 .bar-segment.unresolved { background: var(--accent-unresolved); }
 .bar-segment.pending { background: var(--accent-approval); }
+.bar-segment.error { background: var(--text-faint); }
 
 .baseline-marker {
   position: absolute;
@@ -187,7 +188,8 @@ body {
 
 .legend {
   display: flex;
-  gap: 20px;
+  flex-wrap: wrap;
+  gap: 8px 20px;
   margin-top: 14px;
   font-size: 12px;
   color: var(--text-muted);
@@ -216,12 +218,15 @@ body {
   background: var(--surface);
   padding: 20px 22px;
   overflow-y: auto;
+  min-width: 0; /* a grid item may shrink below its content, so nothing pushes the page sideways */
 }
 
 .panel-header {
   display: flex;
+  flex-wrap: wrap; /* the filter buttons drop to a new line instead of overlapping the title */
   align-items: center;
   justify-content: space-between;
+  gap: 10px 16px;
   margin-bottom: 16px;
 }
 
@@ -234,6 +239,7 @@ body {
 
 .filters {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
 }
 
@@ -467,8 +473,9 @@ body {
 
 .guardrail-row {
   display: flex;
+  flex-wrap: wrap; /* long text drops to a new line on narrow screens instead of widening the page */
   align-items: baseline;
-  gap: 14px;
+  gap: 4px 14px;
   padding: 10px 0;
   border-bottom: 1px solid var(--border);
   font-size: 13px;
@@ -492,12 +499,15 @@ body {
 
 .guardrail-row .reason {
   color: var(--text-muted);
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .approval-row {
   display: flex;
+  flex-wrap: wrap; /* long text drops to a new line on narrow screens instead of widening the page */
   align-items: baseline;
-  gap: 14px;
+  gap: 4px 14px;
   padding: 10px 0;
   border-bottom: 1px solid var(--border);
   font-size: 13px;
@@ -521,6 +531,8 @@ body {
 
 .approval-row .reason {
   color: var(--text-muted);
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .approval-badge {
@@ -561,6 +573,27 @@ body {
   color: var(--accent-unresolved);
   font-weight: 600;
   margin-bottom: 6px;
+}
+
+@media (max-width: 600px) {
+  /* Phones: the amount, attempts and status go on their own line under the case name. */
+  .app {
+    padding: 28px 16px 60px;
+  }
+  .case-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .case-row .right {
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    padding-left: 18px;
+  }
+  .case-row .timestamp {
+    min-width: 0;
+    text-align: left;
+  }
 }
 
 @media (max-width: 860px) {

@@ -6,6 +6,19 @@ import "./index.css";
 
 type FilterValue = "all" | CaseStatus;
 
+// One readable name per status, used everywhere. Display text only: the API values are unchanged.
+const STATUS_LABEL: Record<CaseStatus, string> = {
+  resolved: "Resolved",
+  escalated: "Escalated",
+  unresolved: "Unresolved",
+  pending_approval: "Needs approval",
+  error: "Error",
+};
+
+function statusLabel(status: string): string {
+  return STATUS_LABEL[status as CaseStatus] ?? status;
+}
+
 export default function App() {
   const [summary, setSummary] = useState<Summary | null>(null);
   const [cases, setCases] = useState<Case[]>([]);
@@ -115,6 +128,7 @@ function StatsRow({ summary }: { summary: Summary }) {
     ? summary.baseline_avg_resolved / summary.total
     : 0;
   const lift = resolvedPct - baselinePct;
+  const liftPoints = Math.round(lift * 100);
 
   return (
     <div className="stats">
@@ -130,8 +144,9 @@ function StatsRow({ summary }: { summary: Summary }) {
         <div className="label">Resolved rate</div>
         <div className="value">{pct(resolvedPct)}</div>
         <div className="sub">
-          {lift >= 0 ? "+" : ""}
-          {pct(lift)} vs. naive retry baseline ({pct(baselinePct)})
+          {liftPoints >= 0 ? "+" : ""}
+          {liftPoints} {Math.abs(liftPoints) === 1 ? "point" : "points"} vs. naive retry baseline (
+          {pct(baselinePct)})
         </div>
       </div>
       <div className="stat">
@@ -150,6 +165,8 @@ function DistributionBar({ summary }: { summary: Summary }) {
   const unresolvedW = (summary.unresolved / total) * 100;
   const pendingCount = summary.pending_approval ?? 0;
   const pendingW = (pendingCount / total) * 100;
+  const errorCount = summary.errored ?? 0;
+  const errorW = (errorCount / total) * 100;
   const baselineLeft = (summary.baseline_avg_resolved / total) * 100;
 
   return (
@@ -162,16 +179,19 @@ function DistributionBar({ summary }: { summary: Summary }) {
         <div className="bar-segment escalated" style={{ width: `${escalatedW}%` }} />
         <div className="bar-segment unresolved" style={{ width: `${unresolvedW}%` }} />
         <div className="bar-segment pending" style={{ width: `${pendingW}%` }} />
+        <div className="bar-segment error" style={{ width: `${errorW}%` }} />
         <div className="baseline-marker" style={{ left: `${baselineLeft}%` }} />
       </div>
       <div className="legend">
-        <span><span className="dot" style={{ background: "var(--accent-recovered)" }} />Resolved ({summary.resolved})</span>
-        <span><span className="dot" style={{ background: "var(--accent-escalated)" }} />Escalated ({summary.escalated})</span>
-        <span><span className="dot" style={{ background: "var(--accent-unresolved)" }} />Unresolved ({summary.unresolved})</span>
+        <span><span className="dot" style={{ background: "var(--accent-recovered)" }} />{STATUS_LABEL.resolved} ({summary.resolved})</span>
+        <span><span className="dot" style={{ background: "var(--accent-escalated)" }} />{STATUS_LABEL.escalated} ({summary.escalated})</span>
+        <span><span className="dot" style={{ background: "var(--accent-unresolved)" }} />{STATUS_LABEL.unresolved} ({summary.unresolved})</span>
         {pendingCount > 0 && (
-          <span><span className="dot" style={{ background: "var(--accent-approval)" }} />Needs approval ({pendingCount})</span>
+          <span><span className="dot" style={{ background: "var(--accent-approval)" }} />{STATUS_LABEL.pending_approval} ({pendingCount})</span>
         )}
-        {summary.errored > 0 && <span>{summary.errored} API errors excluded</span>}
+        {errorCount > 0 && (
+          <span><span className="dot" style={{ background: "var(--text-faint)" }} />{STATUS_LABEL.error} ({errorCount})</span>
+        )}
       </div>
     </div>
   );
@@ -193,19 +213,20 @@ function StatusFilters({
           className={`filter-btn ${value === opt ? "active" : ""}`}
           onClick={() => onChange(opt)}
         >
-          {opt}
+          {opt === "all" ? "All" : statusLabel(opt)}
         </button>
       ))}
     </div>
   );
 }
 
-const STATUS_DISPLAY: Record<string, { label: string; className: string }> = {
-  resolved: { label: "Recovered", className: "recovered" },
-  escalated: { label: "Manual Review", className: "escalated" },
-  unresolved: { label: "Lost", className: "unresolved" },
-  pending_approval: { label: "Needs approval", className: "pending" },
-  error: { label: "Error", className: "error" },
+// Only the colour class differs here; the text always comes from STATUS_LABEL.
+const STATUS_CLASS: Record<string, string> = {
+  resolved: "recovered",
+  escalated: "escalated",
+  unresolved: "unresolved",
+  pending_approval: "pending",
+  error: "error",
 };
 
 function formatTimestamp(iso: string): string {
@@ -229,7 +250,8 @@ function CaseRow({
   selected: boolean;
   onClick: () => void;
 }) {
-  const display = STATUS_DISPLAY[caseData.status] ?? { label: caseData.status, className: "" };
+  const label = statusLabel(caseData.status);
+  const className = STATUS_CLASS[caseData.status] ?? "";
   return (
     <div className={`case-row ${selected ? "selected" : ""}`} onClick={onClick}>
       <div className="left">
@@ -247,8 +269,19 @@ function CaseRow({
       </div>
       <div className="right">
         <span className="amount">₹{formatMoney(caseData.amount)}</span>
-        <span className="attempts">{caseData.attempts_made}/3</span>
-        <span className={`status-pill ${display.className}`}>{display.label}</span>
+        <span
+          className="attempts"
+          title={
+            caseData.retry_limit === undefined
+              ? "Retry attempts made"
+              : `Retry attempts made / allowed for this failure cause`
+          }
+        >
+          {caseData.retry_limit === undefined
+            ? caseData.attempts_made
+            : `${caseData.attempts_made}/${caseData.retry_limit}`}
+        </span>
+        <span className={`status-pill ${className}`}>{label}</span>
         {caseData.created_at && (
           <span className="timestamp">{formatTimestamp(caseData.created_at)}</span>
         )}
@@ -298,6 +331,22 @@ function GuardrailPanel({
   );
 }
 
+// What happened to a flagged action. A case that is still waiting has NOT run. Results saved before
+// approval was enforced have no `pending_action` field at all, and their flagged action did run.
+type ApprovalState = "waiting" | "ran_before_enforced" | "flagged";
+
+const APPROVAL_TEXT: Record<ApprovalState, string> = {
+  waiting: "waiting for approval, has not run",
+  ran_before_enforced: "ran before approval was enforced",
+  flagged: "was flagged for approval",
+};
+
+function approvalState(c: Case): ApprovalState {
+  if (c.status === "pending_approval") return "waiting";
+  if (!("pending_action" in c)) return "ran_before_enforced";
+  return "flagged";
+}
+
 function ApprovalPanel({ cases, summary }: { cases: Case[]; summary: Summary }) {
   // Parallel to GuardrailPanel, but for the AgentVault-style
   // permission tier: money-moving actions above
@@ -313,7 +362,7 @@ function ApprovalPanel({ cases, summary }: { cases: Case[]; summary: Summary }) 
   const threshold = summary.approval_threshold_amount ?? 5000;
 
   const flaggedEntries = cases.flatMap((c) =>
-    (c.approval_flags ?? []).map((flag) => ({ caseId: c.transaction_id, flag }))
+    (c.approval_flags ?? []).map((flag) => ({ caseId: c.transaction_id, flag, state: approvalState(c) }))
   );
 
   return (
@@ -331,13 +380,12 @@ function ApprovalPanel({ cases, summary }: { cases: Case[]; summary: Summary }) 
           {formatMoney(threshold)} approval threshold.
         </div>
       ) : (
-        flaggedEntries.map(({ caseId, flag }, i) => (
+        flaggedEntries.map(({ caseId, flag, state }, i) => (
           <div className="approval-row" key={i}>
             <span className="id">{caseId}</span>
             <span className="cause">{flag.action}</span>
             <span className="reason">
-              ₹{formatMoney(flag.amount)} — would require human sign-off in
-              production
+              ₹{formatMoney(flag.amount)} — {APPROVAL_TEXT[state]}
             </span>
           </div>
         ))
@@ -395,7 +443,7 @@ function CaseDetail({ caseData }: { caseData: Case }) {
           {caseData.gateway_response} · ₹{formatMoney(caseData.amount)} · customer{" "}
           {caseData.customer_id}
         </div>
-        <span className={`status-badge`}>{caseData.status}</span>
+        <span className={`status-badge`}>{statusLabel(caseData.status)}</span>
         {caseData.pending_action && (
           <span className="status-badge approval-badge">
             waiting for approval: {caseData.pending_action.action} (not run)
@@ -428,7 +476,20 @@ function CaseDetail({ caseData }: { caseData: Case }) {
 function Trail({ entries }: { entries: TrailEntry[] }) {
   return (
     <div className="trail">
-      {entries.map((entry, i) => (
+      {entries.map((entry, i) =>
+        entry.kind === "error" ? (
+          <div className="trail-entry trail-error" key={i}>
+            <div className="trail-head">
+              <span className="trail-turn">Turn {entry.turn}</span>
+              <span className="trail-time">{formatTime(entry.time)}</span>
+              <span className="trail-action">Run stopped with an error</span>
+              <span className="outcome-tag outcome-invalid">{errorTypeLabel(entry.error_type)}</span>
+            </div>
+            <div className="trail-reason">
+              No details are saved here, because error text can contain private data.
+            </div>
+          </div>
+        ) : (
         <div className={`trail-entry trail-${entry.kind}`} key={i}>
           <div className="trail-head">
             <span className="trail-turn">Turn {entry.turn}</span>
@@ -459,9 +520,22 @@ function Trail({ entries }: { entries: TrailEntry[] }) {
             </>
           )}
         </div>
-      ))}
+        )
+      )}
     </div>
   );
+}
+
+function errorTypeLabel(type: string): string {
+  const api = /^model_api_error_(\d{3})$/.exec(type);
+  if (api) return `model API error (${api[1]})`;
+  const names: Record<string, string> = {
+    model_api_error: "model API error",
+    timeout: "timed out",
+    network_error: "network error",
+    unexpected_error: "unexpected error",
+  };
+  return names[type] ?? "error";
 }
 
 // Results saved before the trail existed only have `history`.

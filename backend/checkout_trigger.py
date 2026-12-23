@@ -672,6 +672,17 @@ def _random_session_signal(stage: str) -> str:
     return stage
 
 
+def run_one_checkout(client: genai.Client, case: CheckoutCase) -> CheckoutCase:
+    """Run one case. If it fails, mark it "error" and save a SAFE error type, never the raw text."""
+    try:
+        return run_checkout_case(client, case)
+    except Exception as e:
+        case.status = "error"
+        error_type = trail.add_error(case, e)
+        log_event(case.session.session_id, "case_error", {"error_type": error_type, "trigger": "checkout_dropoff"})
+        return case
+
+
 def case_record(r: CheckoutCase) -> dict:
     """One case as saved in checkout_results.json."""
     return {
@@ -756,13 +767,7 @@ if __name__ == "__main__":
     for row in batch:
         session = CheckoutSession(**row)
         case = CheckoutCase(session=session)
-        try:
-            result = run_checkout_case(client, case)
-        except Exception as e:
-            case.status = "error"
-            log_event(session.session_id, "case_error", {"error": str(e), "trigger": "checkout_dropoff"})
-            result = case
-        results.append(result)
+        results.append(run_one_checkout(client, case))
 
     total = len(results)
     resolved = sum(1 for r in results if r.status == "resolved")

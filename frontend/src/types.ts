@@ -35,7 +35,15 @@ export interface TrailAction {
   result: string | null;
 }
 
-export type TrailEntry = TrailReasoning | TrailAction;
+// The run stopped with an error. Only a short, safe type is saved, never the raw error text.
+export interface TrailError {
+  kind: "error";
+  turn: number;
+  time: string; // ISO 8601, UTC
+  error_type: string;
+}
+
+export type TrailEntry = TrailReasoning | TrailAction | TrailError;
 
 export interface GuardrailBlock {
   action: string;
@@ -60,6 +68,9 @@ export interface Case {
   status: CaseStatus;
   attempts_made: number;
   messages_sent: number;
+  // How many retries this case's cause allows, sent by the backend from limits.py.
+  // Absent in older saved results: then only the number of attempts is shown.
+  retry_limit?: number;
   // NOTE: these are lists (one entry per blocked/flagged action), not
   // counts -- matches what main.py actually writes to results.json.
   guardrail_blocks: GuardrailBlock[];
