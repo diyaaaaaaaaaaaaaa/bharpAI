@@ -16,7 +16,7 @@ from dotenv import load_dotenv
 from google import genai
 
 from agent import run_case
-from generate_dataset import CAUSES
+from limits import UNKNOWN_CAUSE, classify_cause
 from models import RecoveryCase, Transaction
 from policy_engine import APPROVAL_THRESHOLD_AMOUNT
 from run_baseline import naive_retry_baseline
@@ -29,11 +29,13 @@ load_dotenv()
 # gateway_response that isn't one of these known causes gets bucketed
 # as "ambiguous_error" for reporting, same normalization
 # generate_dataset.py's own sanity-check counter already does.
-_KNOWN_CAUSES = {c for c, _ in CAUSES if c != "ambiguous_error"}
+# The matching rule is shared with the retry policy (limits.classify_cause), so the reports and
+# the policy always agree on what counts as a known cause.
 
 
 def _leakage_category(gateway_response: str) -> str:
-    return gateway_response if gateway_response in _KNOWN_CAUSES else "ambiguous_error"
+    cause = classify_cause(gateway_response)
+    return "ambiguous_error" if cause == UNKNOWN_CAUSE else cause
 
 
 def main():

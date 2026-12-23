@@ -16,8 +16,8 @@ from policy_engine import (
 )
 
 
-def make_case(attempts_made=0, messages_sent=0, amount=1000.0):
-    txn = Transaction("TEST001", "CUSTTEST", amount, "card_declined")
+def make_case(attempts_made=0, messages_sent=0, amount=1000.0, gateway_response="network_timeout"):
+    txn = Transaction("TEST001", "CUSTTEST", amount, gateway_response)
     case = RecoveryCase(transaction=txn)
     case.attempts_made = attempts_made
     case.messages_sent = messages_sent

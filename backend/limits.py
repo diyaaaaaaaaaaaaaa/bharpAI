@@ -8,9 +8,20 @@ Over-limit actions are rejected with a reason. A value is never reduced to fit.
 from decimal import Decimal
 
 # ---- payment engine ---------------------------------------------------------------------
-MAX_RETRY_ATTEMPTS = 3
+MAX_RETRY_ATTEMPTS = 3                  # the overall maximum, whatever the cause
 MAX_MESSAGES_PER_CASE = 1
 APPROVAL_THRESHOLD_AMOUNT = 5000        # rupees; money-moving actions above this wait for approval
+# How many retries a case may have, by why the payment failed. The cause comes from the raw
+# gateway_response (see classify_cause), never from the model's diagnosis. Anything not listed,
+# including empty or unclear text, gets UNKNOWN_CAUSE_RETRY_LIMIT. The overall maximum still applies.
+RETRY_LIMIT_BY_CAUSE = {
+    "network_timeout": 3,
+    "bank_server_error": 3,
+    "insufficient_funds": 1,
+    "card_declined": 1,
+}
+UNKNOWN_CAUSE = "unknown"
+UNKNOWN_CAUSE_RETRY_LIMIT = 1
 MIN_RETRY_DELAY_MINUTES = 1
 MAX_RETRY_DELAY_MINUTES = 60
 MAX_ALT_METHOD_OFFERS_PER_CASE = 1
@@ -41,3 +52,22 @@ DISCOUNT_CODE_LENGTH = 10   # random characters after "BH-"
 def discount_value(cart_value: float, percent_off: int | float) -> Decimal:
     """Rupees given away, computed exactly (no float rounding). `repr` keeps the float's own digits."""
     return Decimal(repr(cart_value)) * Decimal(repr(percent_off)) / Decimal(100)
+
+
+def classify_cause(gateway_response: object) -> str:
+    """
+    The failure cause for a raw gateway_response: a key of RETRY_LIMIT_BY_CAUSE, or UNKNOWN_CAUSE.
+    Matches the whole text exactly, ignoring only letter case and spaces around it. It never looks
+    for a cause inside longer text, so "card_declined network_timeout" is unknown. Policy and the
+    reports in main.py both use this, so they cannot disagree.
+    """
+    if not isinstance(gateway_response, str) or not gateway_response.isascii():
+        return UNKNOWN_CAUSE      # (non-ASCII look-alikes, such as the Kelvin sign, never match)
+    cause = gateway_response.strip(" ").lower()
+    return cause if cause in RETRY_LIMIT_BY_CAUSE else UNKNOWN_CAUSE
+
+
+def retry_limit_for(gateway_response: object) -> int:
+    """Most retries allowed for this gateway_response: the cause's limit, never above the overall maximum."""
+    cause_limit = RETRY_LIMIT_BY_CAUSE.get(classify_cause(gateway_response), UNKNOWN_CAUSE_RETRY_LIMIT)
+    return min(cause_limit, MAX_RETRY_ATTEMPTS)

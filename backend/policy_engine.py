@@ -11,10 +11,12 @@ from limits import (
     MAX_ALT_METHOD_OFFERS_PER_CASE,
     MAX_ALT_METHODS,
     MAX_MESSAGES_PER_CASE,
-    MAX_RETRY_ATTEMPTS,
+    MAX_RETRY_ATTEMPTS,  # noqa: F401  (re-exported: tests and main.py import it from here)
     MAX_RETRY_DELAY_MINUTES,
     MIN_ALT_METHODS,
     MIN_RETRY_DELAY_MINUTES,
+    classify_cause,
+    retry_limit_for,
 )
 
 # The numbers live in limits.py. The approval rule, in words: any money-moving action on a
@@ -48,10 +50,14 @@ def check_action_allowed(case, action_name: str, action_input: dict):
     silently failing or repeating the same blocked move.
     """
     if action_name == "retry_payment":
-        if case.attempts_made >= MAX_RETRY_ATTEMPTS:
+        # The limit depends on the cause in the raw gateway_response, never on the model's
+        # own diagnosis. The reason names the cause, not the raw text.
+        cause = classify_cause(case.transaction.gateway_response)
+        retry_limit = retry_limit_for(case.transaction.gateway_response)
+        if case.attempts_made >= retry_limit:
             return False, (
-                f"Max retry attempts ({MAX_RETRY_ATTEMPTS}) already "
-                f"reached for this case. Do not retry again."
+                f"Max retry attempts for this failure cause ({cause}) is {retry_limit}, and "
+                f"{case.attempts_made} have already been made. Do not retry again."
             )
         delay = action_input.get("delay_minutes")
         if delay is not None and not MIN_RETRY_DELAY_MINUTES <= delay <= MAX_RETRY_DELAY_MINUTES:
