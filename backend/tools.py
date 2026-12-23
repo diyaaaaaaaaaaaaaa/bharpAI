@@ -10,6 +10,8 @@ run it (see policy_engine.py) and then runs it here.
 import random
 from typing import Any
 
+from schemas import PAYMENT_METHODS
+
 TOOLS: list[dict[str, Any]] = [
     {
         "name": "retry_payment",
@@ -51,7 +53,7 @@ TOOLS: list[dict[str, Any]] = [
             "properties": {
                 "methods": {
                     "type": "array",
-                    "items": {"type": "string"},
+                    "items": {"type": "string", "enum": list(PAYMENT_METHODS)},
                     "description": "e.g. ['upi', 'wallet', 'netbanking']",
                 }
             },

@@ -1,0 +1,176 @@
+"""
+Validation of everything the model proposes (Phase 1).
+
+The model only ever PROPOSES an action. Before policy, approval or the executor see it,
+the name and arguments are checked here with Pydantic. Rules:
+
+- Unknown action names, missing or extra arguments, and wrong types are rejected.
+- A whole number may arrive as 10.0 (the SDK passes JSON numbers through, so 10 is an
+  int and 10.0 is a float). 10.0 is accepted and becomes the int 10. 10.5, "10" and
+  true/false are rejected. NaN and infinity are rejected.
+- Values are never silently corrected: a value is either valid exactly as sent, or the
+  whole call is rejected. (The only change is 10.0 -> 10, which is the same number.)
+- This file checks SHAPE and sanity only (types, allowed names, "greater than zero",
+  text length). Business limits such as the maximum discount live in limits.py.
+
+Everything downstream (policy, approval, pending_action, the executor, the logs) must use
+the validated arguments returned here, never the raw ones from the model.
+"""
+import json
+import math
+from collections.abc import Mapping
+from typing import Annotated, Any, Literal, get_args
+
+from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, ValidationError, field_validator
+
+MAX_TEXT = 500      # messages
+MAX_REASON = 300    # escalation / close-out reasons
+MAX_CODE = 32       # discount codes
+MAX_ERROR = 300     # length of the reason we send back to the model
+
+PaymentMethod = Literal["upi", "card", "netbanking", "wallet", "emi"]
+PaymentChannel = Literal["sms", "whatsapp", "email"]
+CheckoutChannel = Literal["sms", "whatsapp", "email", "push"]
+AdPlatform = Literal["meta", "google", "criteo"]
+
+# The same values as plain tuples, so tools.py can list them for Gemini from one source.
+PAYMENT_METHODS: tuple[str, ...] = get_args(PaymentMethod)
+
+
+class InvalidArguments(ValueError):
+    """The model's action name or arguments failed validation. str(error) is a short reason."""
+
+
+def _whole_number(value: Any) -> int:
+    if isinstance(value, bool):
+        raise ValueError("must be a whole number, not true/false")
+    if isinstance(value, int):
+        return value
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            raise ValueError("must be a finite whole number")
+        if value.is_integer():
+            return int(value)
+    raise ValueError("must be a whole number")
+
+
+def _not_blank(value: str) -> str:
+    if not value.strip():
+        raise ValueError("must not be blank")
+    return value
+
+
+WholeNumber = Annotated[int, BeforeValidator(_whole_number), Field(gt=0)]
+
+
+Message = Annotated[str, Field(min_length=1, max_length=MAX_TEXT), AfterValidator(_not_blank)]
+Reason = Annotated[str, Field(min_length=1, max_length=MAX_REASON), AfterValidator(_not_blank)]
+Code = Annotated[str, Field(min_length=1, max_length=MAX_CODE), AfterValidator(_not_blank)]
+
+
+class _Arguments(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+
+class _Reason(_Arguments):
+    reason: Reason
+
+
+# ---- payment engine --------------------------------------------------------
+
+class RetryPayment(_Arguments):
+    delay_minutes: WholeNumber
+
+
+class SendRecoveryMessage(_Arguments):
+    channel: PaymentChannel
+    message: Message
+
+
+class OfferAltMethod(_Arguments):
+    methods: Annotated[list[PaymentMethod], Field(min_length=1)]
+
+    @field_validator("methods")
+    @classmethod
+    def _no_duplicates(cls, value: list[str]) -> list[str]:
+        if len(set(value)) != len(value):
+            raise ValueError("must not list the same method twice")
+        return value
+
+
+# ---- checkout engine -------------------------------------------------------
+
+class SendCartReminder(_Arguments):
+    channel: CheckoutChannel
+    message: Message
+
+
+class OfferDiscountCode(_Arguments):
+    percent_off: WholeNumber
+    code: Code
+
+
+class SendRetargetAd(_Arguments):
+    platform: AdPlatform
+
+
+class EscalateToHuman(_Reason):
+    pass
+
+
+class MarkUnresolved(_Reason):
+    pass
+
+
+PAYMENT_ACTIONS: dict[str, type[_Arguments]] = {
+    "retry_payment": RetryPayment,
+    "send_recovery_message": SendRecoveryMessage,
+    "offer_alt_method": OfferAltMethod,
+    "escalate_to_human": EscalateToHuman,
+    "mark_unresolved": MarkUnresolved,
+}
+
+CHECKOUT_ACTIONS: dict[str, type[_Arguments]] = {
+    "send_cart_reminder": SendCartReminder,
+    "offer_discount_code": OfferDiscountCode,
+    "send_retarget_ad": SendRetargetAd,
+    "escalate_to_human": EscalateToHuman,
+    "mark_unresolved": MarkUnresolved,
+}
+
+
+def _short(text: str) -> str:
+    return text if len(text) <= MAX_ERROR else text[: MAX_ERROR - 3] + "..."
+
+
+def _describe(error: ValidationError) -> str:
+    parts = []
+    for item in error.errors()[:3]:
+        where = ".".join(str(p) for p in item["loc"]) or "arguments"
+        parts.append(f"{where}: {item['msg'].removeprefix('Value error, ')}")
+    return "; ".join(parts)
+
+
+def validate_action(registry: Mapping[str, type[_Arguments]], name: Any, args: Any) -> dict[str, Any]:
+    """
+    Returns the validated arguments as a new plain dict (the input is never changed).
+    Raises InvalidArguments with a short reason that is safe to send back to the model.
+    The reason never repeats what the model sent, only what is wrong with it.
+    """
+    if not isinstance(name, str) or name not in registry:
+        raise InvalidArguments(_short(f"Unknown action. Allowed actions: {', '.join(registry)}."))
+    if not isinstance(args, Mapping):
+        raise InvalidArguments(_short(f"Invalid arguments for {name}: arguments must be an object."))
+    try:
+        return registry[name].model_validate(dict(args)).model_dump()
+    except ValidationError as error:
+        raise InvalidArguments(_short(f"Invalid arguments for {name}. {_describe(error)}")) from None
+
+
+def describe_raw(args: Any) -> str:
+    """A short, log-safe rendering of what the model sent (for the audit log only)."""
+    try:
+        text = json.dumps(args, default=repr)
+    except (TypeError, ValueError):
+        text = repr(args)
+    return text if len(text) <= 500 else text[:500] + "..."

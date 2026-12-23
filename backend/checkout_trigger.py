@@ -46,8 +46,9 @@ from dotenv import load_dotenv
 from google import genai
 from google.genai import types
 
-from agent import MAX_LOOP_ITERATIONS, _call_with_retry, _skip_reply
+from agent import MAX_LOOP_ITERATIONS, _call_with_retry, _reply_name, _skip_reply
 from audit_log import log_event
+from schemas import CHECKOUT_ACTIONS, InvalidArguments, describe_raw, validate_action
 
 load_dotenv()
 
@@ -408,36 +409,64 @@ def run_checkout_case(client: genai.Client, case: CheckoutCase) -> CheckoutCase:
                         "trigger": "checkout_dropoff",
                     },
                 )
-                response_parts.append(types.Part.from_function_response(name=call.name, response=result))
+                response_parts.append(types.Part.from_function_response(name=_reply_name(call), response=result))
                 continue
 
-            allowed, reason = check_checkout_action_allowed(case, call.name, call.args)
-
-            if not allowed:
-                result = {"error": "action_blocked", "reason": reason}
+            try:
+                clean_args = validate_action(CHECKOUT_ACTIONS, call.name, call.args)
+            except InvalidArguments as problem:
+                # Bad arguments never reach policy, approval or the executor, and are not
+                # counted as an attempt, a block or an approval request. The bad turn still
+                # uses up one of the turns, so a model that keeps doing this ends safely.
+                result = {"error": "invalid_arguments", "reason": str(problem)}
                 log_event(
                     session.session_id,
-                    "action_blocked",
-                    {"action": call.name, "input": dict(call.args), "reason": reason, "trigger": "checkout_dropoff"},
+                    "action_invalid",
+                    {
+                        "action": str(call.name),
+                        "input": describe_raw(call.args),
+                        "reason": str(problem),
+                        "trigger": "checkout_dropoff",
+                    },
                 )
-                case.guardrail_blocks.append(
-                    {"action": call.name, "input": dict(call.args), "reason": reason}
-                )
-            elif check_checkout_requires_approval(case, call.name, call.args):
-                # Approval is checked BEFORE anything runs. A waiting action never
-                # reaches the executor: the case stops here and a human decides.
-                _hold_for_approval(case, call.name, dict(call.args))
-                result = {"status": "pending_approval"}
             else:
-                result = execute_checkout_action(call.name, call.args, case)
-                log_event(
-                    session.session_id,
-                    "action_executed",
-                    {"action": call.name, "input": dict(call.args), "result": result, "trigger": "checkout_dropoff"},
-                )
-                _update_checkout_case_state(case, call.name, result)
+                allowed, reason = check_checkout_action_allowed(case, call.name, clean_args)
 
-            response_parts.append(types.Part.from_function_response(name=call.name, response=result))
+                if not allowed:
+                    result = {"error": "action_blocked", "reason": reason}
+                    log_event(
+                        session.session_id,
+                        "action_blocked",
+                        {
+                            "action": call.name,
+                            "input": dict(clean_args),
+                            "reason": reason,
+                            "trigger": "checkout_dropoff",
+                        },
+                    )
+                    case.guardrail_blocks.append(
+                        {"action": call.name, "input": dict(clean_args), "reason": reason}
+                    )
+                elif check_checkout_requires_approval(case, call.name, clean_args):
+                    # Approval is checked BEFORE anything runs. A waiting action never
+                    # reaches the executor: the case stops here and a human decides.
+                    _hold_for_approval(case, call.name, dict(clean_args))
+                    result = {"status": "pending_approval"}
+                else:
+                    result = execute_checkout_action(call.name, clean_args, case)
+                    log_event(
+                        session.session_id,
+                        "action_executed",
+                        {
+                            "action": call.name,
+                            "input": dict(clean_args),
+                            "result": result,
+                            "trigger": "checkout_dropoff",
+                        },
+                    )
+                    _update_checkout_case_state(case, call.name, result)
+
+            response_parts.append(types.Part.from_function_response(name=_reply_name(call), response=result))
 
         contents.append(types.Content(role="user", parts=response_parts))
 

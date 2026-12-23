@@ -25,8 +25,8 @@ from models import RecoveryCase, Transaction
 @dataclass
 class Call:
     """One tool call the fake model asks for."""
-    name: str
-    args: dict[str, Any] = field(default_factory=dict)
+    name: Any
+    args: Any = field(default_factory=dict)   # may be None or anything: the model can send junk
 
 
 @dataclass
@@ -59,7 +59,10 @@ class FakeLLM:
             turn = self.turns[-1]
         else:
             turn = Turn()
-        function_calls = [SimpleNamespace(name=c.name, args=dict(c.args)) for c in turn.calls]
+        function_calls = [
+            SimpleNamespace(name=c.name, args=dict(c.args) if isinstance(c.args, dict) else c.args)
+            for c in turn.calls
+        ]
         return SimpleNamespace(
             text=turn.text,
             function_calls=function_calls,

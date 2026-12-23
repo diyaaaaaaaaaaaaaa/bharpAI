@@ -10,6 +10,7 @@ import re
 import time
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeoutError
+from typing import Any
 
 from google import genai
 from google.genai import types
@@ -18,6 +19,7 @@ from audit_log import log_event
 from models import RecoveryCase
 from policy_engine import check_action_allowed, check_requires_approval
 from prompts import SYSTEM_PROMPT
+from schemas import PAYMENT_ACTIONS, InvalidArguments, describe_raw, validate_action
 from tools import TOOLS, execute_tool
 
 # Using the "-latest" alias instead of a pinned version on purpose:
@@ -216,45 +218,58 @@ def run_case(client: genai.Client, case: RecoveryCase):
                     "action_skipped",
                     {"action": call.name, "input": dict(call.args), "reason": result["reason"]},
                 )
-                response_parts.append(types.Part.from_function_response(name=call.name, response=result))
+                response_parts.append(types.Part.from_function_response(name=_reply_name(call), response=result))
                 continue
 
-            allowed, reason = check_action_allowed(case, call.name, call.args)
-
-            if not allowed:
-                result = {"error": "action_blocked", "reason": reason}
+            try:
+                clean_args = validate_action(PAYMENT_ACTIONS, call.name, call.args)
+            except InvalidArguments as problem:
+                # Bad arguments never reach policy, approval or the executor, and are not
+                # counted as an attempt, a block or an approval request. The bad turn still
+                # uses up one of the turns, so a model that keeps doing this ends safely.
+                result = {"error": "invalid_arguments", "reason": str(problem)}
                 log_event(
                     txn.transaction_id,
-                    "action_blocked",
-                    {"action": call.name, "input": dict(call.args), "reason": reason},
+                    "action_invalid",
+                    {"action": str(call.name), "input": describe_raw(call.args), "reason": str(problem)},
                 )
-                # Record the block on the case itself, not just in the
-                # log file -- this is what lets main.py surface a real
-                # "guardrail activations" count and lets the dashboard
-                # show a guardrail panel per case instead of nothing.
-                case.guardrail_blocks.append(
-                    {
-                        "action": call.name,
-                        "input": dict(call.args),
-                        "reason": reason,
-                    }
-                )
-            elif check_requires_approval(case, call.name):
-                # Approval is checked BEFORE anything runs. A waiting action never
-                # reaches the executor: the case stops here and a human decides.
-                _hold_for_approval(case, call.name, dict(call.args))
-                result = {"status": "pending_approval"}
             else:
-                result = execute_tool(call.name, call.args, case)
-                log_event(
-                    txn.transaction_id,
-                    "action_executed",
-                    {"action": call.name, "input": dict(call.args), "result": result},
-                )
-                _update_case_state(case, call.name, result)
+                allowed, reason = check_action_allowed(case, call.name, clean_args)
+
+                if not allowed:
+                    result = {"error": "action_blocked", "reason": reason}
+                    log_event(
+                        txn.transaction_id,
+                        "action_blocked",
+                        {"action": call.name, "input": dict(clean_args), "reason": reason},
+                    )
+                    # Record the block on the case itself, not just in the
+                    # log file -- this is what lets main.py surface a real
+                    # "guardrail activations" count and lets the dashboard
+                    # show a guardrail panel per case instead of nothing.
+                    case.guardrail_blocks.append(
+                        {
+                            "action": call.name,
+                            "input": dict(clean_args),
+                            "reason": reason,
+                        }
+                    )
+                elif check_requires_approval(case, call.name):
+                    # Approval is checked BEFORE anything runs. A waiting action never
+                    # reaches the executor: the case stops here and a human decides.
+                    _hold_for_approval(case, call.name, dict(clean_args))
+                    result = {"status": "pending_approval"}
+                else:
+                    result = execute_tool(call.name, clean_args, case)
+                    log_event(
+                        txn.transaction_id,
+                        "action_executed",
+                        {"action": call.name, "input": dict(clean_args), "result": result},
+                    )
+                    _update_case_state(case, call.name, result)
 
             response_parts.append(
-                types.Part.from_function_response(name=call.name, response=result)
+                types.Part.from_function_response(name=_reply_name(call), response=result)
             )
 
         contents.append(types.Content(role="user", parts=response_parts))
@@ -273,6 +288,12 @@ def run_case(client: genai.Client, case: RecoveryCase):
         )
 
     return case
+
+
+def _reply_name(call: Any) -> str:
+    # The reply must carry the call's name. A junk name (not text) gets an empty name, so
+    # building the reply can never crash and end the case.
+    return call.name if isinstance(call.name, str) else ""
 
 
 def _skip_reply() -> dict:
