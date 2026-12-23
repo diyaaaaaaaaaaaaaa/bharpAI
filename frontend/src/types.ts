@@ -1,4 +1,4 @@
-export type CaseStatus = "resolved" | "escalated" | "unresolved" | "error";
+export type CaseStatus = "resolved" | "escalated" | "unresolved" | "pending_approval" | "error";
 
 export interface HistoryEntry {
   action: string;
@@ -34,6 +34,8 @@ export interface Case {
   // counts -- matches what main.py actually writes to results.json.
   guardrail_blocks: GuardrailBlock[];
   approval_flags: ApprovalFlag[];
+  // Set only when the case is waiting for a human. Absent in older saved results.
+  pending_action?: { action: string; input: Record<string, unknown> } | null;
   history: HistoryEntry[];
 }
 
@@ -52,6 +54,8 @@ export interface Summary {
   escalated: number;
   unresolved: number;
   errored: number;
+  // Absent in results saved before approval-first behaviour (the API fills in 0).
+  pending_approval?: number;
   amount_at_risk: number;
   amount_recovered: number;
   baseline_avg_resolved: number;

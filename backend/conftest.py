@@ -12,15 +12,33 @@ import pytest
 os.environ["PYTHON_DOTENV_DISABLED"] = "1"
 
 
+_LOOPBACK = {"127.0.0.1", "::1", "localhost"}
+
+
+def _host_of(address):
+    return address[0] if isinstance(address, tuple) else address
+
+
 @pytest.fixture(autouse=True)
 def _no_api_key_no_network(monkeypatch):
+    """No API key, and no outside network. Loopback is allowed: asyncio and the FastAPI
+    TestClient use local sockets to talk to themselves, which is not real network traffic."""
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    real_connect = socket.socket.connect
+    real_create_connection = socket.create_connection
 
-    def _blocked(*args, **kwargs):
-        raise RuntimeError("Network access is blocked in tests")
+    def _guarded_connect(self, address):
+        if self.family != getattr(socket, "AF_UNIX", None) and _host_of(address) not in _LOOPBACK:
+            raise RuntimeError("Network access is blocked in tests")
+        return real_connect(self, address)
 
-    monkeypatch.setattr(socket.socket, "connect", _blocked)
-    monkeypatch.setattr(socket, "create_connection", _blocked)
+    def _guarded_create_connection(address, *args, **kwargs):
+        if _host_of(address) not in _LOOPBACK:
+            raise RuntimeError("Network access is blocked in tests")
+        return real_create_connection(address, *args, **kwargs)
+
+    monkeypatch.setattr(socket.socket, "connect", _guarded_connect)
+    monkeypatch.setattr(socket, "create_connection", _guarded_create_connection)
 
 
 @pytest.fixture(autouse=True)

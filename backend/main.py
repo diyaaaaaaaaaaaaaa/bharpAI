@@ -71,6 +71,7 @@ def main():
     escalated = sum(1 for c in results if c.status == "escalated")
     unresolved = sum(1 for c in results if c.status == "unresolved")
     errored = sum(1 for c in results if c.status == "error")
+    pending_approval = sum(1 for c in results if c.status == "pending_approval")
     total = len(results)
 
     # Guardrail activations -- every time the PolicyEngine blocked a
@@ -93,6 +94,8 @@ def main():
     print(f"Resolved:         {resolved} ({resolved/total:.0%})")
     print(f"Escalated:        {escalated} ({escalated/total:.0%})")
     print(f"Unresolved:       {unresolved} ({unresolved/total:.0%})")
+    if pending_approval:
+        print(f"Awaiting approval: {pending_approval} ({pending_approval/total:.0%}) -- stopped before running")
     if errored:
         print(f"API errors:       {errored} ({errored/total:.0%}) -- these never got a real answer, investigate")
     print(f"Guardrail blocks: {guardrail_activations} (across {cases_with_a_block} case(s))")
@@ -162,6 +165,7 @@ def main():
             "escalated": escalated,
             "unresolved": unresolved,
             "errored": errored,
+            "pending_approval": pending_approval,
             "amount_at_risk": at_risk_amount,
             "amount_recovered": recovered_amount,
             "baseline_avg_resolved": baseline_avg,

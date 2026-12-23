@@ -27,7 +27,7 @@ class Transaction:
 @dataclass
 class RecoveryCase:
     transaction: Transaction
-    status: str = "open"       # "open" | "resolved" | "escalated" | "unresolved"
+    status: str = "open"       # "open" | "resolved" | "escalated" | "unresolved" | "pending_approval"
     attempts_made: int = 0
     messages_sent: int = 0
     history: list = field(default_factory=list)
@@ -45,3 +45,6 @@ class RecoveryCase:
     # from guardrail_blocks: an approval flag never blocks the action,
     # it documents that a human would have signed off in production.
     approval_flags: list = field(default_factory=list)
+    # Set when an action needs human approval: {"action": ..., "input": ...}.
+    # The action has NOT run. Status is "pending_approval" until a human decides.
+    pending_action: dict | None = None

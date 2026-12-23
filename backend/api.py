@@ -42,14 +42,22 @@ def _load_results():
 @app.get("/summary")
 def get_summary():
     """Headline numbers for the dashboard's command center."""
-    return _load_results()["summary"]
+    data = _load_results()
+    summary = dict(data["summary"])
+    # Results saved before approval-first behaviour have no pending count.
+    # Derive it from the cases (0 for those files); nothing on disk is changed.
+    summary.setdefault(
+        "pending_approval",
+        sum(1 for case in data["cases"] if case.get("status") == "pending_approval"),
+    )
+    return summary
 
 
 @app.get("/cases")
 def get_cases(status: str | None = None):
     """
     All cases, optionally filtered by status
-    (resolved / escalated / unresolved / error).
+    (resolved / escalated / unresolved / pending_approval / error).
     """
     cases = _load_results()["cases"]
     if status:

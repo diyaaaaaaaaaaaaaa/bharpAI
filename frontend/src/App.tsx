@@ -148,6 +148,8 @@ function DistributionBar({ summary }: { summary: Summary }) {
   const resolvedW = (summary.resolved / total) * 100;
   const escalatedW = (summary.escalated / total) * 100;
   const unresolvedW = (summary.unresolved / total) * 100;
+  const pendingCount = summary.pending_approval ?? 0;
+  const pendingW = (pendingCount / total) * 100;
   const baselineLeft = (summary.baseline_avg_resolved / total) * 100;
 
   return (
@@ -159,12 +161,16 @@ function DistributionBar({ summary }: { summary: Summary }) {
         <div className="bar-segment resolved" style={{ width: `${resolvedW}%` }} />
         <div className="bar-segment escalated" style={{ width: `${escalatedW}%` }} />
         <div className="bar-segment unresolved" style={{ width: `${unresolvedW}%` }} />
+        <div className="bar-segment pending" style={{ width: `${pendingW}%` }} />
         <div className="baseline-marker" style={{ left: `${baselineLeft}%` }} />
       </div>
       <div className="legend">
         <span><span className="dot" style={{ background: "var(--accent-recovered)" }} />Resolved ({summary.resolved})</span>
         <span><span className="dot" style={{ background: "var(--accent-escalated)" }} />Escalated ({summary.escalated})</span>
         <span><span className="dot" style={{ background: "var(--accent-unresolved)" }} />Unresolved ({summary.unresolved})</span>
+        {pendingCount > 0 && (
+          <span><span className="dot" style={{ background: "var(--accent-approval)" }} />Needs approval ({pendingCount})</span>
+        )}
         {summary.errored > 0 && <span>{summary.errored} API errors excluded</span>}
       </div>
     </div>
@@ -178,7 +184,7 @@ function StatusFilters({
   value: FilterValue;
   onChange: (v: FilterValue) => void;
 }) {
-  const options: FilterValue[] = ["all", "resolved", "escalated", "unresolved", "error"];
+  const options: FilterValue[] = ["all", "resolved", "escalated", "unresolved", "pending_approval", "error"];
   return (
     <div className="filters">
       {options.map((opt) => (
@@ -198,6 +204,7 @@ const STATUS_DISPLAY: Record<string, { label: string; className: string }> = {
   resolved: { label: "Recovered", className: "recovered" },
   escalated: { label: "Manual Review", className: "escalated" },
   unresolved: { label: "Lost", className: "unresolved" },
+  pending_approval: { label: "Needs approval", className: "pending" },
   error: { label: "Error", className: "error" },
 };
 
@@ -389,6 +396,11 @@ function CaseDetail({ caseData }: { caseData: Case }) {
           {caseData.customer_id}
         </div>
         <span className={`status-badge`}>{caseData.status}</span>
+        {caseData.pending_action && (
+          <span className="status-badge approval-badge">
+            waiting for approval: {caseData.pending_action.action} (not run)
+          </span>
+        )}
         {(caseData.guardrail_blocks ?? []).length > 0 && (
           <span className="status-badge blocked-badge">
             {caseData.guardrail_blocks.length} action

@@ -41,3 +41,18 @@ def test_sim_outcome_controls_the_simulated_result(sim_outcome):
     sim_outcome(False)
     llm = FakeLLM([Turn(calls=[Call("retry_payment", {"delay_minutes": 5})])], repeat_last=True)
     assert run_payment(llm, make_payment_case()).status != "resolved"
+
+
+def test_outside_network_is_blocked_but_loopback_is_allowed():
+    import socket
+
+    import pytest
+
+    with pytest.raises(RuntimeError, match="blocked"):
+        socket.create_connection(("example.com", 80), timeout=2)
+    with pytest.raises(RuntimeError, match="blocked"):
+        socket.socket().connect(("8.8.8.8", 53))
+    # Loopback is allowed through to the real socket (nothing listens on port 9, so it is refused).
+    with pytest.raises(OSError) as err:
+        socket.create_connection(("127.0.0.1", 9), timeout=1)
+    assert "blocked" not in str(err.value)

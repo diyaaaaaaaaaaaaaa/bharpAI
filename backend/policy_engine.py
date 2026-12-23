@@ -12,13 +12,14 @@ MAX_MESSAGES_PER_CASE = 1
 # AgentVault-style permission tiering. An AI agent moving money
 # shouldn't have blanket authority -- any money-moving action on a
 # transaction above this threshold gets flagged as `requires_approval`
-# in addition to the normal allowed/blocked check. In this batch
-# simulation the action still executes (there's no human-in-the-loop
-# UI in the demo), but the flag is recorded on the case, logged to the
-# audit trail, and surfaced on the dashboard as "would require human
-# sign-off in production." This is a second, independent axis from
-# allowed/blocked: an action can be allowed AND flagged for approval
-# at the same time.
+# in addition to the normal allowed/blocked check. Approval is checked
+# BEFORE the action runs: a flagged action never reaches the executor.
+# The case stops at status "pending_approval", the exact action and
+# arguments are saved on case.pending_action, and the flag is recorded
+# on the case, logged to the audit trail and shown on the dashboard.
+# (There is no approval queue to act on it yet -- that is Phase 4.)
+# This is a second, independent axis from allowed/blocked: policy is
+# checked first, and only an allowed action can then wait for approval.
 APPROVAL_THRESHOLD_AMOUNT = 5000
 
 # Which actions actually move money (or offer a channel that could),

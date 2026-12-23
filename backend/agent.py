@@ -10,7 +10,6 @@ import re
 import time
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeoutError
-from typing import Any
 
 from google import genai
 from google.genai import types
@@ -205,42 +204,7 @@ def run_case(client: genai.Client, case: RecoveryCase):
         for call in function_calls:
             allowed, reason = check_action_allowed(case, call.name, call.args)
 
-            if allowed:
-                result = execute_tool(call.name, call.args, case)
-                log_event(
-                    txn.transaction_id,
-                    "action_executed",
-                    {"action": call.name, "input": dict(call.args), "result": result},
-                )
-
-                # AgentVault-style permission tiering: allowed and
-                # blocked are one axis; requires-approval is a second,
-                # independent axis. This never stops the action here
-                # (there's no human-in-the-loop UI in this batch demo)
-                # -- it documents that a human would have to sign off
-                # in production, and shows up on the audit trail and
-                # dashboard regardless of the eventual outcome.
-                needs_approval = check_requires_approval(case, call.name)
-                if needs_approval:
-                    log_event(
-                        txn.transaction_id,
-                        "requires_approval",
-                        {
-                            "action": call.name,
-                            "input": dict(call.args),
-                            "amount": txn.amount,
-                        },
-                    )
-                    case.approval_flags.append(
-                        {
-                            "action": call.name,
-                            "input": dict(call.args),
-                            "amount": txn.amount,
-                        }
-                    )
-
-                _update_case_state(case, call.name, result, needs_approval)
-            else:
+            if not allowed:
                 result = {"error": "action_blocked", "reason": reason}
                 log_event(
                     txn.transaction_id,
@@ -258,6 +222,22 @@ def run_case(client: genai.Client, case: RecoveryCase):
                         "reason": reason,
                     }
                 )
+            elif check_requires_approval(case, call.name):
+                # Approval is checked BEFORE anything runs. A waiting action never
+                # reaches the executor: the case stops here and a human decides.
+                _hold_for_approval(case, call.name, dict(call.args))
+                response_parts.append(
+                    types.Part.from_function_response(name=call.name, response={"status": "pending_approval"})
+                )
+                break
+            else:
+                result = execute_tool(call.name, call.args, case)
+                log_event(
+                    txn.transaction_id,
+                    "action_executed",
+                    {"action": call.name, "input": dict(call.args), "result": result},
+                )
+                _update_case_state(case, call.name, result)
 
             response_parts.append(
                 types.Part.from_function_response(name=call.name, response=result)
@@ -281,7 +261,27 @@ def run_case(client: genai.Client, case: RecoveryCase):
     return case
 
 
-def _update_case_state(case: RecoveryCase, action_name: str, result: dict, needs_approval: bool = False):
+def _hold_for_approval(case: RecoveryCase, action_name: str, action_input: dict) -> None:
+    """
+    Park an action that needs human approval. Nothing is executed and no counter moves.
+    `pending_action` holds the exact action and arguments, so what a human approves is
+    exactly what would run.
+    """
+    amount = case.transaction.amount
+    log_event(
+        case.transaction.transaction_id,
+        "requires_approval",
+        {"action": action_name, "input": action_input, "amount": amount},
+    )
+    case.approval_flags.append({"action": action_name, "input": action_input, "amount": amount})
+    case.pending_action = {"action": action_name, "input": action_input}
+    case.status = "pending_approval"
+    case.history.append(
+        {"action": action_name, "result": {"status": "pending_approval"}, "requires_approval": True}
+    )
+
+
+def _update_case_state(case: RecoveryCase, action_name: str, result: dict):
     if action_name == "retry_payment":
         case.attempts_made += 1
         if result.get("status") == "succeeded":
@@ -298,7 +298,4 @@ def _update_case_state(case: RecoveryCase, action_name: str, result: dict, needs
     elif action_name == "mark_unresolved":
         case.status = "unresolved"
 
-    history_entry: dict[str, Any] = {"action": action_name, "result": result}
-    if needs_approval:
-        history_entry["requires_approval"] = True
-    case.history.append(history_entry)
+    case.history.append({"action": action_name, "result": result})

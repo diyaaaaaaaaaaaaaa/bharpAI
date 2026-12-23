@@ -170,9 +170,9 @@ flowchart TD
     Diagnose --> Gate{PolicyEngine check}
     Gate -->|Blocked| LogBlock[Log block + reason]
     LogBlock --> Diagnose
-    Gate -->|Requires approval| Flag["Flag for approval,<br/>execute anyway<br/>(batch simulation)"]
+    Gate -->|Requires approval| Flag["Stop at pending_approval,<br/>do not run"]
     Gate -->|Allowed, no flag| Execute["Execute action<br/>(simulated outcome)"]
-    Flag --> LogAction[Log action + outcome]
+    Flag --> Waiting([Case waits at pending_approval])
     Execute --> LogAction
     LogAction --> Check{"Resolved / escalated /<br/>unresolved / turn limit?"}
     Check -->|Continue| Observe
@@ -343,5 +343,5 @@ Four real incidents from across this build, in the order they surfaced:
 
 - **Extensibility beyond the two built triggers.** The TriggerSource / Diagnoser / PolicyEngine / ActionRegistry pattern is designed to generalize. B2B receivables chasing and mandate-retry sequencing would extend it directly. Promise-to-pay tracking needs a genuinely different (asynchronous, scheduled) execution model, not just a new trigger, and Hinglish voice recovery would need real telephony or a clearly-labeled text simulation.
 - **Guardrail *blocks* (as opposed to approval *flags*) haven't fired in a live batch yet on either engine.** Correctness is proven by unit test instead, which is arguably stronger evidence since it doesn't depend on a particular random batch happening to trigger the limit.
-- **No live human-in-the-loop UI for approval flags yet.** In this batch simulation, flagged actions still execute. Here, the flag documents what would require sign-off in production, it doesn't gate it yet.
+- **No approval queue yet.** An action that needs approval now stops before it runs and the case waits at `pending_approval`, but there is no screen to approve or reject it. Results reported below were produced before this change, so they will be re-run in Phase 2.
 - Synthetic data could be explicitly calibrated against a cited real industry benchmark for failure-cause distribution, strengthening realism without needing a mismatched external ML dataset.

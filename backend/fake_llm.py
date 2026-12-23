@@ -94,15 +94,46 @@ def make_checkout_case(
     return case
 
 
-def run_payment(llm: FakeLLM, case: RecoveryCase) -> RecoveryCase:
+class ExecutorSpy:
+    """Wraps the real simulated executor and records every call, so a test can prove
+    an action did (or did not) reach the executor, not just check the final status."""
+
+    def __init__(self, real: Any):
+        self.real = real
+        self.calls: list[tuple[Any, ...]] = []
+
+    def __call__(self, *args: Any, **kwargs: Any) -> Any:
+        self.calls.append(args)
+        return self.real(*args, **kwargs)
+
+    @property
+    def names(self) -> list[str]:
+        return [c[0] for c in self.calls]
+
+
+def payment_spy() -> ExecutorSpy:
+    return ExecutorSpy(agent.execute_tool)
+
+
+def checkout_spy() -> ExecutorSpy:
+    return ExecutorSpy(checkout_trigger.execute_checkout_action)
+
+
+def run_payment(llm: FakeLLM, case: RecoveryCase, spy: ExecutorSpy | None = None) -> RecoveryCase:
     """Run the payment loop against the fake model (no real client is needed)."""
     no_client: Any = None
     with patch.object(agent, "_call_with_retry", llm):
-        return agent.run_case(no_client, case)
+        if spy is None:
+            return agent.run_case(no_client, case)
+        with patch.object(agent, "execute_tool", spy):
+            return agent.run_case(no_client, case)
 
 
-def run_checkout(llm: FakeLLM, case: CheckoutCase) -> CheckoutCase:
+def run_checkout(llm: FakeLLM, case: CheckoutCase, spy: ExecutorSpy | None = None) -> CheckoutCase:
     """Run the checkout loop against the fake model (no real client is needed)."""
     no_client: Any = None
     with patch.object(checkout_trigger, "_call_with_retry", llm):
-        return checkout_trigger.run_checkout_case(no_client, case)
+        if spy is None:
+            return checkout_trigger.run_checkout_case(no_client, case)
+        with patch.object(checkout_trigger, "execute_checkout_action", spy):
+            return checkout_trigger.run_checkout_case(no_client, case)

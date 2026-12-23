@@ -77,7 +77,7 @@ class CheckoutSession:
 @dataclass
 class CheckoutCase:
     session: CheckoutSession
-    status: str = "open"   # "open" | "resolved" | "escalated" | "unresolved"
+    status: str = "open"   # "open" | "resolved" | "escalated" | "unresolved" | "pending_approval"
     reminders_sent: int = 0
     discounts_offered: int = 0
     history: list = field(default_factory=list)
@@ -87,6 +87,9 @@ class CheckoutCase:
     # escalate_to_human/mark_unresolved call. "" if the case closed
     # normally via one of those two actions.
     close_reason: str = ""
+    # Set when an action needs human approval: {"action": ..., "input": ...}.
+    # The action has NOT run. Status is "pending_approval" until a human decides.
+    pending_action: dict | None = None
 
 
 # --------------------------------------------------------------------
@@ -389,37 +392,7 @@ def run_checkout_case(client: genai.Client, case: CheckoutCase) -> CheckoutCase:
         for call in function_calls:
             allowed, reason = check_checkout_action_allowed(case, call.name, call.args)
 
-            if allowed:
-                result = execute_checkout_action(call.name, call.args, case)
-                log_event(
-                    session.session_id,
-                    "action_executed",
-                    {"action": call.name, "input": dict(call.args), "result": result, "trigger": "checkout_dropoff"},
-                )
-
-                needs_approval = check_checkout_requires_approval(case, call.name, call.args)
-                if needs_approval:
-                    discount_value = session.cart_value * (call.args.get("percent_off", 0) / 100.0)
-                    log_event(
-                        session.session_id,
-                        "requires_approval",
-                        {
-                            "action": call.name,
-                            "input": dict(call.args),
-                            "discount_value": round(discount_value, 2),
-                            "trigger": "checkout_dropoff",
-                        },
-                    )
-                    case.approval_flags.append(
-                        {
-                            "action": call.name,
-                            "input": dict(call.args),
-                            "discount_value": round(discount_value, 2),
-                        }
-                    )
-
-                _update_checkout_case_state(case, call.name, result, needs_approval)
-            else:
+            if not allowed:
                 result = {"error": "action_blocked", "reason": reason}
                 log_event(
                     session.session_id,
@@ -429,6 +402,22 @@ def run_checkout_case(client: genai.Client, case: CheckoutCase) -> CheckoutCase:
                 case.guardrail_blocks.append(
                     {"action": call.name, "input": dict(call.args), "reason": reason}
                 )
+            elif check_checkout_requires_approval(case, call.name, call.args):
+                # Approval is checked BEFORE anything runs. A waiting action never
+                # reaches the executor: the case stops here and a human decides.
+                _hold_for_approval(case, call.name, dict(call.args))
+                response_parts.append(
+                    types.Part.from_function_response(name=call.name, response={"status": "pending_approval"})
+                )
+                break
+            else:
+                result = execute_checkout_action(call.name, call.args, case)
+                log_event(
+                    session.session_id,
+                    "action_executed",
+                    {"action": call.name, "input": dict(call.args), "result": result, "trigger": "checkout_dropoff"},
+                )
+                _update_checkout_case_state(case, call.name, result)
 
             response_parts.append(types.Part.from_function_response(name=call.name, response=result))
 
@@ -453,7 +442,27 @@ def run_checkout_case(client: genai.Client, case: CheckoutCase) -> CheckoutCase:
     return case
 
 
-def _update_checkout_case_state(case: CheckoutCase, action_name: str, result: dict, needs_approval: bool = False):
+def _hold_for_approval(case: CheckoutCase, action_name: str, action_input: dict) -> None:
+    """
+    Park an action that needs human approval. Nothing is executed and no counter moves.
+    `pending_action` holds the exact action and arguments, so what a human approves is
+    exactly what would run.
+    """
+    discount_value = round(case.session.cart_value * (action_input.get("percent_off", 0) / 100.0), 2)
+    log_event(
+        case.session.session_id,
+        "requires_approval",
+        {"action": action_name, "input": action_input, "discount_value": discount_value, "trigger": "checkout_dropoff"},
+    )
+    case.approval_flags.append({"action": action_name, "input": action_input, "discount_value": discount_value})
+    case.pending_action = {"action": action_name, "input": action_input}
+    case.status = "pending_approval"
+    case.history.append(
+        {"action": action_name, "result": {"status": "pending_approval"}, "requires_approval": True}
+    )
+
+
+def _update_checkout_case_state(case: CheckoutCase, action_name: str, result: dict):
     if action_name == "send_cart_reminder":
         case.reminders_sent += 1
         if result.get("status") == "checkout_completed":
@@ -470,10 +479,7 @@ def _update_checkout_case_state(case: CheckoutCase, action_name: str, result: di
     elif action_name == "mark_unresolved":
         case.status = "unresolved"
 
-    history_entry: dict[str, Any] = {"action": action_name, "result": result}
-    if needs_approval:
-        history_entry["requires_approval"] = True
-    case.history.append(history_entry)
+    case.history.append({"action": action_name, "result": result})
 
 
 # --------------------------------------------------------------------
@@ -591,6 +597,7 @@ if __name__ == "__main__":
     escalated = sum(1 for r in results if r.status == "escalated")
     unresolved = sum(1 for r in results if r.status == "unresolved")
     errored = sum(1 for r in results if r.status == "error")
+    pending_approval = sum(1 for r in results if r.status == "pending_approval")
 
     cart_value_at_risk = sum(r.session.cart_value for r in results)
     cart_value_recovered = sum(r.session.cart_value for r in results if r.status == "resolved")
@@ -631,6 +638,8 @@ if __name__ == "__main__":
     print(f"Resolved:            {resolved} ({resolved/total:.0%})")
     print(f"Escalated:           {escalated} ({escalated/total:.0%})")
     print(f"Unresolved:          {unresolved} ({unresolved/total:.0%})")
+    if pending_approval:
+        print(f"Awaiting approval:   {pending_approval} ({pending_approval/total:.0%}) -- stopped before running")
     print(f"Errored:             {errored} ({errored/total:.0%})")
     print(f"Cart value at risk:  ₹{cart_value_at_risk:,.2f}")
     print(f"Cart value recovered:₹{cart_value_recovered:,.2f} ({cart_value_recovered/cart_value_at_risk:.0%})")
@@ -654,6 +663,7 @@ if __name__ == "__main__":
             "resolved": resolved,
             "escalated": escalated,
             "unresolved": unresolved,
+            "pending_approval": pending_approval,
             "errored": errored,
             "cart_value_at_risk": round(cart_value_at_risk, 2),
             "cart_value_recovered": round(cart_value_recovered, 2),

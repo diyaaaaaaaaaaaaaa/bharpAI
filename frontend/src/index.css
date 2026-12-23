@@ -165,6 +165,7 @@ body {
 .bar-segment.resolved { background: var(--accent-recovered); }
 .bar-segment.escalated { background: var(--accent-escalated); }
 .bar-segment.unresolved { background: var(--accent-unresolved); }
+.bar-segment.pending { background: var(--accent-approval); }
 
 .baseline-marker {
   position: absolute;
@@ -299,6 +300,7 @@ body {
 .status-dot.resolved { background: var(--accent-recovered); }
 .status-dot.escalated { background: var(--accent-escalated); }
 .status-dot.unresolved { background: var(--accent-unresolved); }
+.status-dot.pending_approval { background: var(--accent-approval); }
 .status-dot.error { background: var(--text-faint); }
 
 .case-row .id {
@@ -355,6 +357,12 @@ body {
   color: var(--accent-unresolved);
   border-color: var(--accent-unresolved);
   background: rgba(201, 99, 79, 0.1);
+}
+
+.status-pill.pending {
+  color: var(--accent-approval);
+  border-color: var(--accent-approval);
+  background: rgba(111, 143, 209, 0.1);
 }
 
 .status-pill.error {
