@@ -1,26 +1,21 @@
 """
-The "dumb" baseline your PRD promises to compare against: no
-diagnosis, no smarter alternate actions, just blindly retry every
-failed payment once. This exists purely to prove your agent is
-actually smarter, not just more complicated. Run it on the SAME batch
-your agent processed for a fair comparison.
+The "dumb" baseline the PRD promises to compare against: no diagnosis, just retry every failed
+payment once. It now runs through the real engine (policy, approval, caps), with the seeded
+simulation, as the "retry_once" baseline in baselines.py. There is no second "retry once"
+implementation. The rules of every baseline are in baseline_rules.py.
 
 Run with: python run_baseline.py
 """
 import json
 import os
-import random
 
-from tools import RETRY_SUCCESS_ODDS
+import baselines
+
+RUNS = 20      # seeds 0..19: the same batch, a different (but repeatable) luck each time
 
 
-def naive_retry_baseline(transactions):
-    resolved = 0
-    for txn in transactions:
-        odds = RETRY_SUCCESS_ODDS.get(txn["gateway_response"], 0.3)
-        if random.random() < odds:
-            resolved += 1
-    return resolved
+def retry_once_runs(transactions):
+    return [baselines.resolved_count("payment", "retry_once", transactions, seed) for seed in range(RUNS)]
 
 
 if __name__ == "__main__":
@@ -28,16 +23,11 @@ if __name__ == "__main__":
     with open(data_path) as f:
         transactions = json.load(f)
 
-    # Average over several runs since a single run of a random
-    # simulation can get lucky/unlucky -- this is the honest way to
-    # report it, not cherry-picking the best single run.
-    runs = 20
-    results = [naive_retry_baseline(transactions) for _ in range(runs)]
-    avg_resolved = sum(results) / runs
+    results = retry_once_runs(transactions)
+    avg_resolved = sum(results) / RUNS
     total = len(transactions)
 
-    print(f"Naive 'always retry once' baseline over {runs} runs on {total} cases:")
+    print(f"Baseline 'retry once' (through the real engine) over {RUNS} seeds on {total} cases:")
     print(f"Average resolved: {avg_resolved:.1f} ({avg_resolved/total:.0%})")
     print(f"Range across runs: {min(results)}-{max(results)} resolved")
-    print("\nCompare this to BharpAI's actual BATCH SUMMARY from main.py")
-    print("on the same data/sample_transactions.json file.")
+    print("\nCases over the approval amount wait for a human and are not counted as resolved.")

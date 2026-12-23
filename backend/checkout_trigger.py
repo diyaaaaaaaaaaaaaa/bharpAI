@@ -569,21 +569,14 @@ def generate_checkout_batch(count: int = COUNT, seed: int | None = None):
 
 def _naive_reminder_only_baseline(batch: list) -> float:
     """
-    Same honesty check as run_baseline.py: what would a dumb "always
-    send one reminder, nothing smarter" approach recover on this exact
-    batch? Averaged over several runs since it's a random simulation.
+    What would a dumb "always send one reminder, nothing smarter" approach recover on this exact
+    batch? It is the "reminder_once" baseline, run through this same engine (policy, approval,
+    caps) with the seeded simulation, averaged over 20 seeds. The rules are in baseline_rules.py.
     """
+    import baselines  # here, not at the top: baselines imports this module
+
     runs = 20
-    results = []
-    for _ in range(runs):
-        resolved = 0
-        for row in batch:
-            base = STAGE_BASE_INTENT.get(row["drop_off_stage"], STAGE_BASE_INTENT["browsing_cart"])
-            odds = min(base * ACTION_MULTIPLIER["send_cart_reminder"], 0.9)
-            if random.random() < odds:
-                resolved += 1
-        results.append(resolved)
-    return sum(results) / runs
+    return sum(baselines.resolved_count("checkout", "reminder_once", batch, seed) for seed in range(runs)) / runs
 
 
 # --------------------------------------------------------------------

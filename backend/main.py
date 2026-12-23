@@ -15,13 +15,13 @@ from collections import defaultdict
 from dotenv import load_dotenv
 from google import genai
 
+import baselines
 import trail
 from agent import run_case
 from audit_log import log_event
 from limits import UNKNOWN_CAUSE, classify_cause, retry_limit_for
 from models import RecoveryCase, Transaction
 from policy_engine import APPROVAL_THRESHOLD_AMOUNT
-from run_baseline import naive_retry_baseline
 
 load_dotenv()
 
@@ -139,8 +139,10 @@ def main():
     )
 
     # Baseline comparison, computed on the exact same batch, averaged
-    # over several runs since it's a random simulation.
-    baseline_runs = [naive_retry_baseline(raw_transactions) for _ in range(20)]
+    # over several seeds since it's a random simulation.
+    baseline_runs = [
+        baselines.resolved_count("payment", "retry_once", raw_transactions, seed) for seed in range(20)
+    ]
     baseline_avg = sum(baseline_runs) / len(baseline_runs)
 
     print(f"\nNaive retry-only baseline on same batch: {baseline_avg:.1f}/{total} ({baseline_avg/total:.0%})")
