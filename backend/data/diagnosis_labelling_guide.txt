@@ -1,0 +1,58 @@
+LABELLING GUIDE: why did this payment fail?
+===========================================
+
+You are given the text a payment gateway returned for a failed payment. For each row in
+diagnosis_messages_to_label.csv, fill in the "label" column with exactly ONE of the six labels below.
+Do not change any other column. Label alone, from the message text only.
+
+How to decide
+-------------
+1. Use only what the message says. Do not look anything up and do not guess what a bare code means.
+   A code with no words that explain it shows no cause.
+2. Messages in Hindi, Hinglish (Hindi in English letters) or English are labelled by their meaning.
+3. Pick the label for the cause the message shows. It does not matter what you think should be done
+   about the payment.
+4. If the message shows two different causes, or none, the label is "unclear" (see below).
+
+The six labels (type them exactly like this, in lower case)
+-----------------------------------------------------------
+
+network_timeout
+  The request or the answer did not get through in time: a timeout, a dropped or reset connection,
+  a slow or broken network between the customer, the gateway and the bank. The message talks about
+  the connection or the waiting, not about the bank's own system failing.
+  Examples: "no answer received before the deadline"; "connection to the gateway was lost".
+
+bank_server_error
+  The bank's (or issuer's, or the payment network's) own system reported that it is down, broken
+  or under maintenance. The failure is on their side, and the message says so.
+  Examples: "the bank's system is temporarily unavailable"; "HTTP 502 from the issuing host".
+
+insufficient_funds
+  The customer's account, card limit or wallet does not hold enough money for this payment.
+  Examples: "account balance too low for this debit"; "available credit is less than the amount".
+
+card_declined
+  The card itself was refused: the bank or issuer declined the card, or the card is expired,
+  blocked, restricted, not allowed for this kind of payment, or its details or authentication
+  (such as a wrong security code) did not pass.
+  Examples: "the issuer refused this card"; "card details did not match".
+
+other
+  The message clearly shows a cause, and that cause is NOT one of the four above. For example a
+  problem with the payee, the merchant, a limit, a duplicate, or the customer stopping the payment.
+  Examples: "payee does not accept this kind of payment"; "this order was already paid".
+
+unclear
+  The message does not show one cause. Use it when:
+  - the text says nothing about the cause (only "failed", an error number, or a generic sentence);
+  - the text names two different causes and does not say which one happened;
+  - you cannot tell what the text means.
+  Examples: "request not completed"; "error 4410".
+
+Check your work
+---------------
+When you have filled in every row, run from the backend folder:
+    python check_labels.py
+It only checks that every row has one of the six labels and that no message, id or split was changed.
+It does not tell you whether a label is right.
