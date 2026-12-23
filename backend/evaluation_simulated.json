@@ -1,0 +1,841 @@
+{
+  "meta": {
+    "date": "2026-12-23",
+    "decided_on": "2026-12-23",
+    "commit": "de9e14906fc966a0805e98dbd5b1da5066e8277e",
+    "uncommitted_changes": [
+      "backend/evaluate.py",
+      "backend/stats.py",
+      "backend/test_evaluate.py",
+      "backend/test_stats.py"
+    ],
+    "seeds": {
+      "first": 0,
+      "last": 999,
+      "count": 1000
+    },
+    "cases_per_batch": {
+      "payment": 70,
+      "checkout": 40
+    },
+    "command": "python evaluate.py --seeds 1000 --out evaluation_simulated.json",
+    "confidence_level": 0.95,
+    "interval_method": "normal approximation over batches (mean +/- 1.96 standard errors); rates clipped to 0-100",
+    "primary_measure": "recovery rate: cases resolved / cases. A case waiting for approval is counted as NOT recovered (it is reported separately as waiting for approval).",
+    "main_baseline": {
+      "payment": "retry_once",
+      "checkout": "reminder_once"
+    },
+    "data": "simulated (no live model)",
+    "baseline_rules_date": "2026-12-23",
+    "baseline_rules_fingerprint": "02cd4a1f6e3c28eb42e03445f0b1d7d27ad6e268eaea0ab3dfd259fac53507fb",
+    "units": "rates and differences are in percent / percentage points; money in rupees"
+  },
+  "agent": {
+    "payment": "not measured (needs live Gemini)",
+    "checkout": "not measured (needs live Gemini)"
+  },
+  "results": {
+    "payment": {
+      "retry_once": {
+        "is_main_baseline": true,
+        "cases_total": 70000,
+        "recovery_rate": {
+          "mean": 27.85,
+          "low": 27.54241264590293,
+          "high": 28.157587354097075
+        },
+        "batch_spread": {
+          "sd": 4.962726999494977,
+          "p2_5": 18.571428571428573,
+          "p97_5": 38.57142857142858
+        },
+        "waiting_rate": {
+          "mean": 35.01571428571428,
+          "low": 34.682508161250944,
+          "high": 35.34892041017762
+        },
+        "paired_diff_vs_main": null,
+        "rupees_recovered_per_batch": {
+          "mean": 47020.90023,
+          "low": 46365.57792272429,
+          "high": 47676.22253727571
+        },
+        "per_batch": {
+          "messages": 0.0,
+          "retries": 45.489,
+          "alt_offers": 0.0,
+          "ads": 0.0,
+          "discounts": 0.0,
+          "discount_rupees": 0.0,
+          "actions": 45.489
+        },
+        "actions_per_recovered_case": 2.3333675301359325,
+        "by_group": {
+          "bank_server_error": {
+            "cases": 9552,
+            "recovery_rate": {
+              "mean": 36.47403685092127,
+              "low": 35.489705012395376,
+              "high": 37.45836868944717
+            },
+            "waiting_rate": {
+              "mean": 38.347989949748744,
+              "low": 37.36598729565633,
+              "high": 39.329992603841156
+            }
+          },
+          "card_declined": {
+            "cases": 16017,
+            "recovery_rate": {
+              "mean": 6.049822064056939,
+              "low": 5.678300617539434,
+              "high": 6.421343510574444
+            },
+            "waiting_rate": {
+              "mean": 38.32178310545046,
+              "low": 37.60564706387258,
+              "high": 39.03791914702833
+            }
+          },
+          "insufficient_funds": {
+            "cases": 19141,
+            "recovery_rate": {
+              "mean": 21.325949532417322,
+              "low": 20.76750746254817,
+              "high": 21.884391602286478
+            },
+            "waiting_rate": {
+              "mean": 38.11190637897707,
+              "low": 37.427632966617715,
+              "high": 38.79617979133642
+            }
+          },
+          "network_timeout": {
+            "cases": 18790,
+            "recovery_rate": {
+              "mean": 51.857370941990425,
+              "low": 51.16878175454542,
+              "high": 52.54596012943542
+            },
+            "waiting_rate": {
+              "mean": 26.3225119744545,
+              "low": 25.72933942951192,
+              "high": 26.915684519397075
+            }
+          },
+          "unknown": {
+            "cases": 6500,
+            "recovery_rate": {
+              "mean": 18.70769230769231,
+              "low": 17.773760891246987,
+              "high": 19.64162372413763
+            },
+            "waiting_rate": {
+              "mean": 37.98461538461538,
+              "low": 36.75577978128485,
+              "high": 39.21345098794592
+            }
+          }
+        }
+      },
+      "retry_to_limit": {
+        "is_main_baseline": false,
+        "cases_total": 70000,
+        "recovery_rate": {
+          "mean": 36.135714285714286,
+          "low": 35.81289019560786,
+          "high": 36.45853837582072
+        },
+        "batch_spread": {
+          "sd": 5.208562077467562,
+          "p2_5": 25.71428571428571,
+          "p97_5": 47.14285714285714
+        },
+        "waiting_rate": {
+          "mean": 35.01571428571428,
+          "low": 34.682508161250944,
+          "high": 35.34892041017762
+        },
+        "paired_diff_vs_main": {
+          "mean": 8.285714285714288,
+          "low": 8.082158116967713,
+          "high": 8.489270454460861
+        },
+        "rupees_recovered_per_batch": {
+          "mean": 60845.846079999996,
+          "low": 60123.330338128624,
+          "high": 61568.36182187137
+        },
+        "per_batch": {
+          "messages": 0.0,
+          "retries": 54.1,
+          "alt_offers": 0.0,
+          "ads": 0.0,
+          "discounts": 0.0,
+          "discount_rupees": 0.0,
+          "actions": 54.1
+        },
+        "actions_per_recovered_case": 2.1387626013046055,
+        "by_group": {
+          "bank_server_error": {
+            "cases": 9552,
+            "recovery_rate": {
+              "mean": 57.87269681742043,
+              "low": 56.89422047319093,
+              "high": 58.85117316164994
+            },
+            "waiting_rate": {
+              "mean": 38.347989949748744,
+              "low": 37.36598729565633,
+              "high": 39.329992603841156
+            }
+          },
+          "card_declined": {
+            "cases": 16017,
+            "recovery_rate": {
+              "mean": 6.049822064056939,
+              "low": 5.678300617539434,
+              "high": 6.421343510574444
+            },
+            "waiting_rate": {
+              "mean": 38.32178310545046,
+              "low": 37.60564706387258,
+              "high": 39.03791914702833
+            }
+          },
+          "insufficient_funds": {
+            "cases": 19141,
+            "recovery_rate": {
+              "mean": 21.325949532417322,
+              "low": 20.76750746254817,
+              "high": 21.884391602286478
+            },
+            "waiting_rate": {
+              "mean": 38.11190637897707,
+              "low": 37.427632966617715,
+              "high": 38.79617979133642
+            }
+          },
+          "network_timeout": {
+            "cases": 18790,
+            "recovery_rate": {
+              "mean": 71.84672698243747,
+              "low": 71.23716568038043,
+              "high": 72.4562882844945
+            },
+            "waiting_rate": {
+              "mean": 26.3225119744545,
+              "low": 25.72933942951192,
+              "high": 26.915684519397075
+            }
+          },
+          "unknown": {
+            "cases": 6500,
+            "recovery_rate": {
+              "mean": 18.70769230769231,
+              "low": 17.773760891246987,
+              "high": 19.64162372413763
+            },
+            "waiting_rate": {
+              "mean": 37.98461538461538,
+              "low": 36.75577978128485,
+              "high": 39.21345098794592
+            }
+          }
+        }
+      },
+      "rule_per_cause": {
+        "is_main_baseline": false,
+        "cases_total": 70000,
+        "recovery_rate": {
+          "mean": 51.20714285714286,
+          "low": 50.85823170315232,
+          "high": 51.5560540111334
+        },
+        "batch_spread": {
+          "sd": 5.629460318408663,
+          "p2_5": 40.0,
+          "p97_5": 62.857142857142854
+        },
+        "waiting_rate": {
+          "mean": 31.87714285714286,
+          "low": 31.55041128313347,
+          "high": 32.203874431152244
+        },
+        "paired_diff_vs_main": {
+          "mean": 23.357142857142858,
+          "low": 23.000396735660996,
+          "high": 23.713888978624716
+        },
+        "rupees_recovered_per_batch": {
+          "mean": 96786.03673,
+          "low": 95869.10458743628,
+          "high": 97702.96887256374
+        },
+        "per_batch": {
+          "messages": 24.566,
+          "retries": 32.375,
+          "alt_offers": 18.117,
+          "ads": 0.0,
+          "discounts": 0.0,
+          "discount_rupees": 0.0,
+          "actions": 75.058
+        },
+        "actions_per_recovered_case": 2.093960106011996,
+        "by_group": {
+          "bank_server_error": {
+            "cases": 9552,
+            "recovery_rate": {
+              "mean": 57.87269681742043,
+              "low": 56.89422047319093,
+              "high": 58.85117316164994
+            },
+            "waiting_rate": {
+              "mean": 38.347989949748744,
+              "low": 37.36598729565633,
+              "high": 39.329992603841156
+            }
+          },
+          "card_declined": {
+            "cases": 16017,
+            "recovery_rate": {
+              "mean": 38.44040706749079,
+              "low": 37.678497121880525,
+              "high": 39.20231701310106
+            },
+            "waiting_rate": {
+              "mean": 38.32178310545046,
+              "low": 37.60564706387258,
+              "high": 39.03791914702833
+            }
+          },
+          "insufficient_funds": {
+            "cases": 19141,
+            "recovery_rate": {
+              "mean": 49.33911498876757,
+              "low": 48.653430508957484,
+              "high": 50.024799468577655
+            },
+            "waiting_rate": {
+              "mean": 26.63392717203908,
+              "low": 26.011505469825767,
+              "high": 27.25634887425239
+            }
+          },
+          "network_timeout": {
+            "cases": 18790,
+            "recovery_rate": {
+              "mean": 71.84672698243747,
+              "low": 71.23716568038043,
+              "high": 72.4562882844945
+            },
+            "waiting_rate": {
+              "mean": 26.3225119744545,
+              "low": 25.72933942951192,
+              "high": 26.915684519397075
+            }
+          },
+          "unknown": {
+            "cases": 6500,
+            "recovery_rate": {
+              "mean": 18.70769230769231,
+              "low": 17.773760891246987,
+              "high": 19.64162372413763
+            },
+            "waiting_rate": {
+              "mean": 37.98461538461538,
+              "low": 36.75577978128485,
+              "high": 39.21345098794592
+            }
+          }
+        }
+      },
+      "try_every_action": {
+        "is_main_baseline": false,
+        "cases_total": 70000,
+        "recovery_rate": {
+          "mean": 64.46428571428572,
+          "low": 64.11708360690712,
+          "high": 64.81148782166433
+        },
+        "batch_spread": {
+          "sd": 5.601885934574459,
+          "p2_5": 54.25,
+          "p97_5": 75.71428571428571
+        },
+        "waiting_rate": {
+          "mean": 24.46,
+          "low": 24.1532923129345,
+          "high": 24.7667076870655
+        },
+        "paired_diff_vs_main": {
+          "mean": 36.614285714285714,
+          "low": 36.24136831650983,
+          "high": 36.9872031120616
+        },
+        "rupees_recovered_per_batch": {
+          "mean": 141020.13543,
+          "low": 139860.38003396013,
+          "high": 142179.89082603986
+        },
+        "per_batch": {
+          "messages": 70.0,
+          "retries": 37.808,
+          "alt_offers": 14.019,
+          "ads": 0.0,
+          "discounts": 0.0,
+          "discount_rupees": 0.0,
+          "actions": 121.827
+        },
+        "actions_per_recovered_case": 2.6997673130193904,
+        "by_group": {
+          "bank_server_error": {
+            "cases": 9552,
+            "recovery_rate": {
+              "mean": 71.5033500837521,
+              "low": 70.56936146882626,
+              "high": 72.43733869867793
+            },
+            "waiting_rate": {
+              "mean": 26.92629815745394,
+              "low": 26.005330449523324,
+              "high": 27.84726586538455
+            }
+          },
+          "card_declined": {
+            "cases": 16017,
+            "recovery_rate": {
+              "mean": 52.46300805394269,
+              "low": 51.68959778275093,
+              "high": 53.23641832513444
+            },
+            "waiting_rate": {
+              "mean": 26.615471061996626,
+              "low": 25.960447868589902,
+              "high": 27.27049425540335
+            }
+          },
+          "insufficient_funds": {
+            "cases": 19141,
+            "recovery_rate": {
+              "mean": 57.682461731362,
+              "low": 56.9983927050689,
+              "high": 58.3665307576551
+            },
+            "waiting_rate": {
+              "mean": 26.63392717203908,
+              "low": 26.011505469825767,
+              "high": 27.25634887425239
+            }
+          },
+          "network_timeout": {
+            "cases": 18790,
+            "recovery_rate": {
+              "mean": 80.79297498669506,
+              "low": 80.24474400953518,
+              "high": 81.34120596385492
+            },
+            "waiting_rate": {
+              "mean": 18.451303885045238,
+              "low": 17.91247372018865,
+              "high": 18.990134049901826
+            }
+          },
+          "unknown": {
+            "cases": 6500,
+            "recovery_rate": {
+              "mean": 56.46153846153846,
+              "low": 55.283571428425304,
+              "high": 57.63950549465162
+            },
+            "waiting_rate": {
+              "mean": 26.492307692307694,
+              "low": 25.410897086475785,
+              "high": 27.5737182981396
+            }
+          }
+        }
+      }
+    },
+    "checkout": {
+      "reminder_once": {
+        "is_main_baseline": true,
+        "cases_total": 40000,
+        "recovery_rate": {
+          "mean": 22.537499999999998,
+          "low": 22.12837228433581,
+          "high": 22.94662771566419
+        },
+        "batch_spread": {
+          "sd": 6.601016373799354,
+          "p2_5": 10.0,
+          "p97_5": 35.0
+        },
+        "waiting_rate": {
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "paired_diff_vs_main": null,
+        "rupees_recovered_per_batch": {
+          "mean": 28285.361699999998,
+          "low": 27686.914241848932,
+          "high": 28883.809158151063
+        },
+        "per_batch": {
+          "messages": 40.0,
+          "retries": 0.0,
+          "alt_offers": 0.0,
+          "ads": 0.0,
+          "discounts": 0.0,
+          "discount_rupees": 0.0,
+          "actions": 40.0
+        },
+        "actions_per_recovered_case": 4.437049362174154,
+        "by_group": {
+          "browsing_cart": {
+            "cases": 14131,
+            "recovery_rate": {
+              "mean": 8.888259854221216,
+              "low": 8.403830355858062,
+              "high": 9.37268935258437
+            },
+            "waiting_rate": {
+              "mean": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            }
+          },
+          "otp_verification": {
+            "cases": 6034,
+            "recovery_rate": {
+              "mean": 38.96254557507458,
+              "low": 37.70792437578292,
+              "high": 40.21716677436623
+            },
+            "waiting_rate": {
+              "mean": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            }
+          },
+          "payment_details": {
+            "cases": 9938,
+            "recovery_rate": {
+              "mean": 33.12537733950493,
+              "low": 32.20466369650807,
+              "high": 34.04609098250179
+            },
+            "waiting_rate": {
+              "mean": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            }
+          },
+          "shipping_details": {
+            "cases": 9897,
+            "recovery_rate": {
+              "mean": 21.380216227139538,
+              "low": 20.554079612817567,
+              "high": 22.20635284146151
+            },
+            "waiting_rate": {
+              "mean": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            }
+          }
+        }
+      },
+      "ladder": {
+        "is_main_baseline": false,
+        "cases_total": 40000,
+        "recovery_rate": {
+          "mean": 40.4775,
+          "low": 40.00026776094059,
+          "high": 40.95473223905941
+        },
+        "batch_spread": {
+          "sd": 7.699839691920948,
+          "p2_5": 25.0,
+          "p97_5": 55.00000000000001
+        },
+        "waiting_rate": {
+          "mean": 41.0275,
+          "low": 40.54367690503939,
+          "high": 41.51132309496061
+        },
+        "paired_diff_vs_main": {
+          "mean": 17.94,
+          "low": 17.568744432338587,
+          "high": 18.311255567661412
+        },
+        "rupees_recovered_per_batch": {
+          "mean": 40155.642909999995,
+          "low": 39546.06317630477,
+          "high": 40765.22264369522
+        },
+        "per_batch": {
+          "messages": 40.0,
+          "retries": 0.0,
+          "alt_offers": 0.0,
+          "ads": 8.0,
+          "discounts": 14.574,
+          "discount_rupees": 2404.1716060000003,
+          "actions": 62.574
+        },
+        "actions_per_recovered_case": 3.864739670187141,
+        "by_group": {
+          "browsing_cart": {
+            "cases": 14131,
+            "recovery_rate": {
+              "mean": 18.455877149529403,
+              "low": 17.799019744830318,
+              "high": 19.11273455422849
+            },
+            "waiting_rate": {
+              "mean": 48.305144717288236,
+              "low": 47.49461299084769,
+              "high": 49.11567644372878
+            }
+          },
+          "otp_verification": {
+            "cases": 6034,
+            "recovery_rate": {
+              "mean": 63.93768644348691,
+              "low": 62.740558807726806,
+              "high": 65.13481407924701
+            },
+            "waiting_rate": {
+              "mean": 32.64832615180643,
+              "low": 31.48085433821403,
+              "high": 33.81579796539882
+            }
+          },
+          "payment_details": {
+            "cases": 9938,
+            "recovery_rate": {
+              "mean": 57.637351579794725,
+              "low": 56.644323664439035,
+              "high": 58.63037949515042
+            },
+            "waiting_rate": {
+              "mean": 35.07748037834574,
+              "low": 34.100161216930715,
+              "high": 36.05479953976077
+            }
+          },
+          "shipping_details": {
+            "cases": 9897,
+            "recovery_rate": {
+              "mean": 40.3859755481459,
+              "low": 39.41418270496355,
+              "high": 41.35776839132825
+            },
+            "waiting_rate": {
+              "mean": 41.71971304435688,
+              "low": 40.764211173822474,
+              "high": 42.67521491489128
+            }
+          }
+        }
+      },
+      "rule_per_stage": {
+        "is_main_baseline": false,
+        "cases_total": 40000,
+        "recovery_rate": {
+          "mean": 35.47,
+          "low": 34.99518770017572,
+          "high": 35.94481229982428
+        },
+        "batch_spread": {
+          "sd": 7.660795506198282,
+          "p2_5": 20.0,
+          "p97_5": 52.5
+        },
+        "waiting_rate": {
+          "mean": 13.639999999999999,
+          "low": 13.296902476484206,
+          "high": 13.983097523515791
+        },
+        "paired_diff_vs_main": {
+          "mean": 12.9325,
+          "low": 12.60440521385146,
+          "high": 13.260594786148538
+        },
+        "rupees_recovered_per_batch": {
+          "mean": 39056.962060000005,
+          "low": 38410.048506858635,
+          "high": 39703.875613141376
+        },
+        "per_batch": {
+          "messages": 40.0,
+          "retries": 0.0,
+          "alt_offers": 0.0,
+          "ads": 20.656,
+          "discounts": 4.873,
+          "discount_rupees": 799.473339,
+          "actions": 65.529
+        },
+        "actions_per_recovered_case": 4.618621370171977,
+        "by_group": {
+          "browsing_cart": {
+            "cases": 14131,
+            "recovery_rate": {
+              "mean": 13.148397141037435,
+              "low": 12.577900983573123,
+              "high": 13.718893298501747
+            },
+            "waiting_rate": {
+              "mean": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            }
+          },
+          "otp_verification": {
+            "cases": 6034,
+            "recovery_rate": {
+              "mean": 63.17533974146503,
+              "low": 61.98206294643182,
+              "high": 64.36861653649825
+            },
+            "waiting_rate": {
+              "mean": 32.64832615180643,
+              "low": 31.48085433821403,
+              "high": 33.81579796539882
+            }
+          },
+          "payment_details": {
+            "cases": 9938,
+            "recovery_rate": {
+              "mean": 56.29905413564097,
+              "low": 55.30491610181677,
+              "high": 57.293192169465165
+            },
+            "waiting_rate": {
+              "mean": 35.07748037834574,
+              "low": 34.100161216930715,
+              "high": 36.05479953976077
+            }
+          },
+          "shipping_details": {
+            "cases": 9897,
+            "recovery_rate": {
+              "mean": 29.534202283520262,
+              "low": 28.61951303891892,
+              "high": 30.448891528121603
+            },
+            "waiting_rate": {
+              "mean": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            }
+          }
+        }
+      },
+      "try_every_action": {
+        "is_main_baseline": false,
+        "cases_total": 40000,
+        "recovery_rate": {
+          "mean": 44.837500000000006,
+          "low": 44.35450477521648,
+          "high": 45.32049522478353
+        },
+        "batch_spread": {
+          "sd": 7.792821813811851,
+          "p2_5": 30.0,
+          "p97_5": 60.0
+        },
+        "waiting_rate": {
+          "mean": 36.6675,
+          "low": 36.1882177002683,
+          "high": 37.146782299731704
+        },
+        "paired_diff_vs_main": {
+          "mean": 22.3,
+          "low": 21.89760000410521,
+          "high": 22.70239999589479
+        },
+        "rupees_recovered_per_batch": {
+          "mean": 48062.96578,
+          "low": 47401.16799305699,
+          "high": 48724.76356694301
+        },
+        "per_batch": {
+          "messages": 40.0,
+          "retries": 0.0,
+          "alt_offers": 0.0,
+          "ads": 30.985,
+          "discounts": 13.077,
+          "discount_rupees": 2154.286211,
+          "actions": 84.062
+        },
+        "actions_per_recovered_case": 4.687036520769445,
+        "by_group": {
+          "browsing_cart": {
+            "cases": 14131,
+            "recovery_rate": {
+              "mean": 20.805321633288514,
+              "low": 20.114322286722274,
+              "high": 21.496320979854755
+            },
+            "waiting_rate": {
+              "mean": 45.95570023352912,
+              "low": 45.13500721431674,
+              "high": 46.776393252741514
+            }
+          },
+          "otp_verification": {
+            "cases": 6034,
+            "recovery_rate": {
+              "mean": 70.68279748094133,
+              "low": 69.56761395513375,
+              "high": 71.79798100674891
+            },
+            "waiting_rate": {
+              "mean": 25.903215114352008,
+              "low": 24.823099975818355,
+              "high": 26.983330252885658
+            }
+          },
+          "payment_details": {
+            "cases": 9938,
+            "recovery_rate": {
+              "mean": 63.54397263030791,
+              "low": 62.58445178809537,
+              "high": 64.50349347252045
+            },
+            "waiting_rate": {
+              "mean": 29.17085932783256,
+              "low": 28.24957923120321,
+              "high": 30.092139424461912
+            }
+          },
+          "shipping_details": {
+            "cases": 9897,
+            "recovery_rate": {
+              "mean": 44.60947761948065,
+              "low": 43.628949655890274,
+              "high": 45.59000558307103
+            },
+            "waiting_rate": {
+              "mean": 37.49621097302212,
+              "low": 36.55891410002031,
+              "high": 38.43350784602394
+            }
+          }
+        }
+      }
+    }
+  },
+  "limitations": [
+    "Only retry odds depend on the failure cause. Every other action has one fixed chance of working, whatever the cause or stage.",
+    "All odds are invented placeholders, not measured from real payments or customers.",
+    "Delay has no effect: retrying after 1 minute or after 60 minutes has the same chance.",
+    "Approval is undecided: a case waiting for approval is counted as not recovered. It is neither approved nor rejected, so the rates for actions that need approval are a floor, not a forecast.",
+    "The agent cannot be run here without live Gemini, so it has no measured row.",
+    "Discount size does not change the chance of success, so a 1% and a 15% discount look the same.",
+    "Trying more actions always looks good, because annoying the customer has no cost here."
+  ]
+}
