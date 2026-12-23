@@ -7,9 +7,9 @@ ACTUALLY performs the action -- the model never touches this
 directly. It only ever requests a call; your code decides whether to
 run it (see policy_engine.py) and then runs it here.
 """
-import random
 from typing import Any
 
+import sim
 from limits import (
     MAX_ALT_METHOD_OFFERS_PER_CASE,
     MAX_ALT_METHODS,
@@ -145,14 +145,14 @@ def execute_tool(name: str, tool_input: dict, case) -> dict:
         gateway_response = case.transaction.gateway_response
         # (gateway_response comes from outside and may not be text, so it is never used as a key unchecked)
         odds = RETRY_SUCCESS_ODDS.get(gateway_response, 0.3) if isinstance(gateway_response, str) else 0.3
-        succeeded = random.random() < odds
+        succeeded = sim.draw("payment", case.transaction.transaction_id, name) < odds
         return {
             "status": "succeeded" if succeeded else "failed",
             "delay_minutes": tool_input["delay_minutes"],
         }
 
     if name == "send_recovery_message":
-        succeeded = random.random() < MESSAGE_SUCCESS_PROBABILITY
+        succeeded = sim.draw("payment", case.transaction.transaction_id, name) < MESSAGE_SUCCESS_PROBABILITY
         return {
             "status": "payment_completed" if succeeded else "sent_no_response",
             "channel": tool_input["channel"],
@@ -161,7 +161,7 @@ def execute_tool(name: str, tool_input: dict, case) -> dict:
         }
 
     if name == "offer_alt_method":
-        succeeded = random.random() < ALT_METHOD_SUCCESS_PROBABILITY
+        succeeded = sim.draw("payment", case.transaction.transaction_id, name) < ALT_METHOD_SUCCESS_PROBABILITY
         return {
             "status": "payment_completed" if succeeded else "offered_no_response",
             "methods": tool_input["methods"],

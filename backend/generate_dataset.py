@@ -2,7 +2,7 @@
 Generates a synthetic batch of failed-payment transactions for
 BharpAI to process (PRD section 10). Run this whenever you want a
 fresh batch, or tweak COUNT / CAUSES / AMBIGUOUS_STRINGS below to
-reshape it. Re-running gives you a different random batch each time --
+reshape it. Re-running gives you a different random batch each time (unless you pass a seed) --
 useful for checking your agent doesn't just get lucky on one dataset.
 
 Run with: python generate_dataset.py
@@ -10,6 +10,7 @@ Run with: python generate_dataset.py
 import json
 import random
 from datetime import datetime, timedelta, timezone
+from typing import Any
 
 COUNT = 70  # PRD target: 60-100 cases -- quality over quantity
 
@@ -29,15 +30,20 @@ _LAST_NAMES = [
 _PAYMENT_METHODS = ["UPI", "Debit Card", "Credit Card", "Netbanking", "Wallet", "EMI"]
 
 
-def random_customer_name() -> str:
-    return f"{random.choice(_FIRST_NAMES)} {random.choice(_LAST_NAMES)}"
+# The helpers take `rng`: the `random` module (the default, as before) or a seeded random.Random.
+# A seeded batch also uses a fixed "now", so the whole batch repeats exactly.
+SEEDED_NOW = datetime(2026, 1, 1, tzinfo=timezone.utc)
 
 
-def random_created_at() -> str:
+def random_customer_name(rng: Any = random) -> str:
+    return f"{rng.choice(_FIRST_NAMES)} {rng.choice(_LAST_NAMES)}"
+
+
+def random_created_at(rng: Any = random, now: datetime | None = None) -> str:
     # Spread across the last ~36 hours so a sorted case list looks like
     # a live feed rather than everything stamped at the same instant.
-    delta = timedelta(minutes=random.randint(0, 36 * 60))
-    return (datetime.now(timezone.utc) - delta).isoformat()
+    delta = timedelta(minutes=rng.randint(0, 36 * 60))
+    return ((now or datetime.now(timezone.utc)) - delta).isoformat()
 
 # Weighted distribution of root causes. Weights don't need to sum to
 # 100 -- random.choices normalizes them. This mix is meant to look
@@ -65,36 +71,39 @@ AMBIGUOUS_STRINGS = [
 ]
 
 
-def random_gateway_response(cause: str) -> str:
+def random_gateway_response(cause: str, rng: Any = random) -> str:
     if cause == "ambiguous_error":
-        return random.choice(AMBIGUOUS_STRINGS)
+        return rng.choice(AMBIGUOUS_STRINGS)
     return cause
 
 
-def generate_batch(count: int):
+def generate_batch(count: int, seed: int | None = None):
+    """A seed makes the whole batch repeatable (and leaves the global random numbers alone)."""
+    rng: Any = random if seed is None else random.Random(seed)
+    now = None if seed is None else SEEDED_NOW
     causes = [c for c, _ in CAUSES]
     weights = [w for _, w in CAUSES]
     batch = []
 
     for i in range(1, count + 1):
-        cause = random.choices(causes, weights=weights, k=1)[0]
+        cause = rng.choices(causes, weights=weights, k=1)[0]
         batch.append({
             "transaction_id": f"TXN{i:04d}",
-            "customer_id": f"CUST{random.randint(1000, 9999)}",
-            "customer_name": random_customer_name(),
-            "payment_method": random.choice(_PAYMENT_METHODS),
-            "created_at": random_created_at(),
-            "amount": round(random.uniform(200, 8000), 2),
-            "gateway_response": random_gateway_response(cause),
+            "customer_id": f"CUST{rng.randint(1000, 9999)}",
+            "customer_name": random_customer_name(rng),
+            "payment_method": rng.choice(_PAYMENT_METHODS),
+            "created_at": random_created_at(rng, now),
+            "amount": round(rng.uniform(200, 8000), 2),
+            "gateway_response": random_gateway_response(cause, rng),
         })
 
     # Inject one deliberate cluster of the same root cause in a row --
     # simulates an issuer outage (the "payment degradation" pattern
     # from the PRD), rather than only isolated independent failures.
-    cluster_start = random.randint(0, max(count - 8, 0))
+    cluster_start = rng.randint(0, max(count - 8, 0))
     for i in range(cluster_start, min(cluster_start + 6, count)):
         batch[i]["gateway_response"] = "network_timeout"
-        batch[i]["amount"] = round(random.uniform(500, 3000), 2)
+        batch[i]["amount"] = round(rng.uniform(500, 3000), 2)
 
     return batch
 

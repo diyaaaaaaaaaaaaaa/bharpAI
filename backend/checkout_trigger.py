@@ -49,6 +49,7 @@ from dotenv import load_dotenv
 from google import genai
 from google.genai import types
 
+import sim
 import trail
 import untrusted
 from audit_log import log_event
@@ -340,7 +341,7 @@ def execute_checkout_action(name: str, tool_input: dict, case: CheckoutCase) -> 
     if name in ("send_cart_reminder", "offer_discount_code", "send_retarget_ad"):
         base = STAGE_BASE_INTENT[_stage_for(session)]
         odds = min(base * ACTION_MULTIPLIER[name], 0.9)
-        succeeded = random.random() < odds
+        succeeded = sim.draw("checkout", session.session_id, name) < odds
 
         if name == "send_cart_reminder":
             return {
@@ -506,12 +507,13 @@ AMBIGUOUS_SESSION_SIGNALS = [
 ]
 
 
-def _random_session_signal(stage: str) -> str:
+def _random_session_signal(stage: str, rng: Any = random) -> str:
     # ~30% of sessions get a messy raw signal instead of the clean
     # stage label -- forces the model to interpret, same reasoning as
     # generate_dataset.py's AMBIGUOUS_STRINGS.
-    if random.random() < 0.3:
-        return random.choice(AMBIGUOUS_SESSION_SIGNALS)
+    # `rng` is the `random` module, or a seeded random.Random (same calls, same order).
+    if rng.random() < 0.3:
+        return rng.choice(AMBIGUOUS_SESSION_SIGNALS)
     return stage
 
 
@@ -545,20 +547,22 @@ def case_record(r: CheckoutCase) -> dict:
     }
 
 
-def generate_checkout_batch(count: int = COUNT):
+def generate_checkout_batch(count: int = COUNT, seed: int | None = None):
+    """A seed makes the whole batch repeatable (and leaves the global random numbers alone)."""
+    rng: Any = random if seed is None else random.Random(seed)
     stages = [s for s, _ in DROPOFF_STAGES]
     weights = [w for _, w in DROPOFF_STAGES]
     batch = []
     for i in range(1, count + 1):
-        stage = random.choices(stages, weights=weights, k=1)[0]
+        stage = rng.choices(stages, weights=weights, k=1)[0]
         batch.append({
             "session_id": f"CART{i:04d}",
-            "customer_id": f"CUST{random.randint(1000, 9999)}",
-            "cart_value": round(random.uniform(300, 6000), 2),
+            "customer_id": f"CUST{rng.randint(1000, 9999)}",
+            "cart_value": round(rng.uniform(300, 6000), 2),
             "drop_off_stage": stage,
-            "device_type": random.choice(["mobile", "desktop"]),
-            "minutes_since_dropoff": random.randint(5, 180),
-            "session_signal": _random_session_signal(stage),
+            "device_type": rng.choice(["mobile", "desktop"]),
+            "minutes_since_dropoff": rng.randint(5, 180),
+            "session_signal": _random_session_signal(stage, rng),
         })
     return batch
 
