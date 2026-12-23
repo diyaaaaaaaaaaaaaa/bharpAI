@@ -48,6 +48,7 @@ from google import genai
 from google.genai import types
 
 import trail
+import untrusted
 from agent import MAX_LOOP_ITERATIONS, _call_with_retry, _reply_name, _skip_reply
 from audit_log import log_event
 from limits import (
@@ -263,11 +264,11 @@ def check_checkout_action_allowed(case: CheckoutCase, action_name: str, action_i
             )
     if action_name == "send_cart_reminder":
         stages = TEMPLATES[action_input["template_id"]].stages if action_input.get("template_id") in TEMPLATES else None
-        if stages is not None and case.session.drop_off_stage not in stages:
+        stage = case.session.drop_off_stage      # from outside: the RAW value is checked, and it may not be text
+        if stages is not None and not (isinstance(stage, str) and stage in stages):
             return False, (
                 f"Template {action_input['template_id']} is only for customers who left at the payment "
-                f"or OTP stage. This customer left at '{case.session.drop_off_stage}'. "
-                f"Choose a different template."
+                f"or OTP stage, and this customer did not. Choose a different template."
             )
     if action_name == "send_retarget_ad" and case.ads_sent >= MAX_RETARGET_ADS_PER_SESSION:
         return False, (
@@ -318,7 +319,8 @@ ACTION_MULTIPLIER = {
 
 
 def _stage_for(session: CheckoutSession) -> str:
-    return session.drop_off_stage if session.drop_off_stage in STAGE_BASE_INTENT else "browsing_cart"
+    stage = session.drop_off_stage      # from outside: it may not be text, so check before using it as a key
+    return stage if isinstance(stage, str) and stage in STAGE_BASE_INTENT else "browsing_cart"
 
 
 def execute_checkout_action(name: str, tool_input: dict, case: CheckoutCase) -> dict:
@@ -426,17 +428,7 @@ def run_checkout_case(client: genai.Client, case: CheckoutCase) -> CheckoutCase:
         types.Content(
             role="user",
             parts=[
-                types.Part.from_text(text=(
-                    f"Abandoned checkout session:\n"
-                    f"session_id: {session.session_id}\n"
-                    f"cart_value: {session.cart_value}\n"
-                    f"drop_off_stage: {session.drop_off_stage}\n"
-                    f"device_type: {session.device_type}\n"
-                    f"minutes_since_dropoff: {session.minutes_since_dropoff}\n"
-                    f"session_signal: {session.session_signal}\n"
-                    f"reminders_sent_so_far: {case.reminders_sent}\n\n"
-                    f"Diagnose the drop-off cause and take the best recovery action."
-                ))
+                types.Part.from_text(text=untrusted.checkout_user_message(case))
             ],
         )
     ]

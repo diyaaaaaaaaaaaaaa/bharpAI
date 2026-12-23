@@ -46,6 +46,9 @@ MAX_REASONING_LENGTH = 1000   # the model's reasoning per turn; longer text is c
 MAX_SKIPPED_SAVED_PER_TURN = 3  # skipped calls saved one by one in a reply; the rest become ONE summary entry
 MAX_TRAIL_NAME_LENGTH = 64    # an action name the model made up is cut to this
 
+# ---- untrusted text (untrusted.py) -----------------------------------------------------------------
+MAX_UNTRUSTED_TEXT_LENGTH = 200   # each outside text field, before it reaches the model; cut and marked if longer
+
 # ---- customer messages (messages.py) -----------------------------------------------------------
 SMS_MAX_SEPTETS = 160       # GSM-7 length of a filled-in SMS (some characters count as two)
 MAX_FIELD_LENGTH = 40       # longest business name etc. allowed in a message

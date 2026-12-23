@@ -164,7 +164,7 @@ def _check_link(value: Any) -> str:
         raise MessageNotSent("link is missing")
     if len(value) > MAX_LINK_LENGTH:
         raise MessageNotSent("link is too long")
-    if not _LINK_PATTERN.match(value):
+    if not _LINK_PATTERN.fullmatch(value):
         raise MessageNotSent("link must be a plain https address")
     parts = urlsplit(value)
     if parts.netloc != parts.hostname or parts.hostname not in ALLOWED_LINK_HOSTS:
@@ -203,12 +203,23 @@ def new_discount_code() -> str:
     return "BH-" + "".join(secrets.choice(_CODE_ALPHABET) for _ in range(DISCOUNT_CODE_LENGTH))
 
 
+# ---- IDs that go into links ------------------------------------------------------------------
+_PLAIN_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+
+
+def _safe_id(value: Any) -> str:
+    """An ID may go into a customer link only if it is plain letters, digits, - and _. IDs come from outside."""
+    if not isinstance(value, str) or not _PLAIN_ID.fullmatch(value):
+        raise MessageNotSent("the case ID is not plain enough to put in a link")
+    return value
+
+
 # ---- turning a validated action into what the executor receives ----------------------------------
 def prepare_payment_action(case: Any, name: str, args: dict) -> dict:
     if name == "send_recovery_message":
         text = render(
             args["template_id"], args["channel"],
-            business=BUSINESS_NAME, link=f"{LINK_BASE}/pay/{case.transaction.transaction_id}",
+            business=BUSINESS_NAME, link=f"{LINK_BASE}/pay/{_safe_id(case.transaction.transaction_id)}",
             amount=case.transaction.amount,
         )
         return {**args, "message": text}
@@ -219,7 +230,7 @@ def prepare_checkout_action(case: Any, name: str, args: dict) -> dict:
     if name == "send_cart_reminder":
         text = render(
             args["template_id"], args["channel"],
-            business=BUSINESS_NAME, link=f"{LINK_BASE}/cart/{case.session.session_id}",
+            business=BUSINESS_NAME, link=f"{LINK_BASE}/cart/{_safe_id(case.session.session_id)}",
         )
         return {**args, "message": text}
     if name == "offer_discount_code":

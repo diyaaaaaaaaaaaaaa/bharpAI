@@ -16,6 +16,7 @@ from google import genai
 from google.genai import types
 
 import trail
+import untrusted
 from audit_log import log_event
 from limits import MAX_SKIPPED_SAVED_PER_TURN
 from messages import MessageNotSent, mask_codes, prepare_payment_action
@@ -182,14 +183,7 @@ def run_case(client: genai.Client, case: RecoveryCase):
         types.Content(
             role="user",
             parts=[
-                types.Part.from_text(text=(
-                    f"Failed transaction:\n"
-                    f"transaction_id: {txn.transaction_id}\n"
-                    f"amount: {txn.amount}\n"
-                    f"gateway_response: {txn.gateway_response}\n"
-                    f"attempts_so_far: {case.attempts_made}\n\n"
-                    f"Diagnose the cause and take the best recovery action."
-                ))
+                types.Part.from_text(text=untrusted.payment_user_message(case))
             ],
         )
     ]

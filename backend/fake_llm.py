@@ -76,7 +76,8 @@ def make_payment_case(
     txn = Transaction("TESTTXN001", "CUSTTEST", amount, gateway_response)
     case = RecoveryCase(transaction=txn)
     for name, value in fields.items():
-        setattr(case, name, value)
+        # a field of the transaction (such as transaction_id) is set there, anything else on the case
+        setattr(txn if hasattr(txn, name) else case, name, value)
     return case
 
 
@@ -93,7 +94,8 @@ def make_checkout_case(
     )
     case = CheckoutCase(session=session)
     for name, value in fields.items():
-        setattr(case, name, value)
+        # a field of the session (such as session_signal) is set there, anything else on the case
+        setattr(session if hasattr(session, name) else case, name, value)
     return case
 
 

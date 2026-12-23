@@ -143,7 +143,8 @@ def execute_tool(name: str, tool_input: dict, case) -> dict:
     """
     if name == "retry_payment":
         gateway_response = case.transaction.gateway_response
-        odds = RETRY_SUCCESS_ODDS.get(gateway_response, 0.3)
+        # (gateway_response comes from outside and may not be text, so it is never used as a key unchecked)
+        odds = RETRY_SUCCESS_ODDS.get(gateway_response, 0.3) if isinstance(gateway_response, str) else 0.3
         succeeded = random.random() < odds
         return {
             "status": "succeeded" if succeeded else "failed",
