@@ -21,3 +21,25 @@ def _no_api_key_no_network(monkeypatch):
 
     monkeypatch.setattr(socket.socket, "connect", _blocked)
     monkeypatch.setattr(socket, "create_connection", _blocked)
+
+
+@pytest.fixture(autouse=True)
+def _audit_log_in_tmp(monkeypatch, tmp_path):
+    """Tests must never write to backend/audit_log.jsonl."""
+    import audit_log
+
+    monkeypatch.setattr(audit_log, "LOG_PATH", str(tmp_path / "audit_log.jsonl"))
+
+
+@pytest.fixture
+def sim_outcome(monkeypatch):
+    """
+    The simulated executors roll random.random() against an odds table.
+    sim_outcome(True) makes every roll succeed; sim_outcome(False) makes every roll fail.
+    """
+    import random
+
+    def _set(success: bool) -> None:
+        monkeypatch.setattr(random, "random", lambda: 0.0 if success else 0.999)
+
+    return _set
