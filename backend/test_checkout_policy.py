@@ -8,13 +8,13 @@ to run this file.
 Run with: pytest  (from the backend/ folder)
 """
 from checkout_trigger import (
-    CheckoutSession,
+    DISCOUNT_VALUE_APPROVAL_THRESHOLD,
+    MAX_DISCOUNTS_PER_SESSION,
+    MAX_REMINDERS_PER_SESSION,
     CheckoutCase,
+    CheckoutSession,
     check_checkout_action_allowed,
     check_checkout_requires_approval,
-    MAX_REMINDERS_PER_SESSION,
-    MAX_DISCOUNTS_PER_SESSION,
-    DISCOUNT_VALUE_APPROVAL_THRESHOLD,
 )
 
 

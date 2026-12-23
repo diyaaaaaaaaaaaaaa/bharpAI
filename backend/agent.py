@@ -6,19 +6,20 @@ Read this file top to bottom once it runs -- everything else in the
 project just feeds into this loop: observe -> reason -> act ->
 update -> repeat, until a stopping condition fires.
 """
-import json
 import re
 import time
-from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeoutError
+from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FutureTimeoutError
+from typing import Any
 
 from google import genai
 from google.genai import types
 
-from tools import TOOLS, execute_tool
+from audit_log import log_event
+from models import RecoveryCase
 from policy_engine import check_action_allowed, check_requires_approval
 from prompts import SYSTEM_PROMPT
-from models import RecoveryCase
-from audit_log import log_event
+from tools import TOOLS, execute_tool
 
 # Using the "-latest" alias instead of a pinned version on purpose:
 # Google has renamed/retired the underlying Flash model twice already
@@ -95,7 +96,9 @@ _GENERATE_CONFIG = types.GenerateContentConfig(
 )
 
 
-def _generate_with_timeout(client: genai.Client, model: str, contents, config: types.GenerateContentConfig = None):
+def _generate_with_timeout(
+    client: genai.Client, model: str, contents, config: types.GenerateContentConfig | None = None
+):
     """
     Runs the API call in a background thread and gives up after
     CALL_TIMEOUT_SECONDS no matter what the SDK is doing internally.
@@ -119,7 +122,7 @@ def _generate_with_timeout(client: genai.Client, model: str, contents, config: t
     return future.result(timeout=CALL_TIMEOUT_SECONDS)
 
 
-def _call_with_retry(client: genai.Client, contents, config: types.GenerateContentConfig = None):
+def _call_with_retry(client: genai.Client, contents, config: types.GenerateContentConfig | None = None):
     """
     Free-tier models get overloaded (503 'high demand') and rate-limited
     (429) fairly often. This retries each model in MODEL_FALLBACK_CHAIN
@@ -136,7 +139,7 @@ def _call_with_retry(client: genai.Client, contents, config: types.GenerateConte
     needs this too, promote it to a shared llm_client.py rather than
     importing agent internals a second time.
     """
-    last_error = None
+    last_error: Exception | None = None
     for model in MODEL_FALLBACK_CHAIN:
         for attempt in range(MAX_RETRIES_PER_MODEL):
             try:
@@ -161,7 +164,8 @@ def _call_with_retry(client: genai.Client, contents, config: types.GenerateConte
     # Every model in the chain failed -- raise so the caller can decide
     # what to do (see main.py, which now marks the case as errored
     # instead of crashing the whole batch).
-    raise last_error
+    # last_error is always set by here: the chain and per-model retry count are never empty.
+    raise last_error  # type: ignore[misc]
 
 
 def run_case(client: genai.Client, case: RecoveryCase):
@@ -294,7 +298,7 @@ def _update_case_state(case: RecoveryCase, action_name: str, result: dict, needs
     elif action_name == "mark_unresolved":
         case.status = "unresolved"
 
-    history_entry = {"action": action_name, "result": result}
+    history_entry: dict[str, Any] = {"action": action_name, "result": result}
     if needs_approval:
         history_entry["requires_approval"] = True
     case.history.append(history_entry)

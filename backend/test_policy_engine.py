@@ -6,13 +6,13 @@ shows the mechanism is correct by construction, not by luck.
 
 Run with: pytest  (from the backend/ folder)
 """
-from models import Transaction, RecoveryCase
+from models import RecoveryCase, Transaction
 from policy_engine import (
+    APPROVAL_THRESHOLD_AMOUNT,
+    MAX_MESSAGES_PER_CASE,
+    MAX_RETRY_ATTEMPTS,
     check_action_allowed,
     check_requires_approval,
-    MAX_RETRY_ATTEMPTS,
-    MAX_MESSAGES_PER_CASE,
-    APPROVAL_THRESHOLD_AMOUNT,
 )
 
 

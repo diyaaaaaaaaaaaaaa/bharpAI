@@ -9,9 +9,9 @@ Run with: python run_baseline.py
 """
 import json
 import os
+import random
 
 from tools import RETRY_SUCCESS_ODDS
-import random
 
 
 def naive_retry_baseline(transactions):
