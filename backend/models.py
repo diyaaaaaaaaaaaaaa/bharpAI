@@ -30,6 +30,7 @@ class RecoveryCase:
     status: str = "open"       # "open" | "resolved" | "escalated" | "unresolved" | "pending_approval"
     attempts_made: int = 0
     messages_sent: int = 0
+    alt_method_offers: int = 0   # alternate-method offers that really ran
     history: list = field(default_factory=list)
     # Every action the PolicyEngine blocked for this case -- each entry
     # is {"action": ..., "input": ..., "reason": ...}. This is the data

@@ -40,6 +40,7 @@ import json
 import os
 import random
 from dataclasses import dataclass, field
+from decimal import Decimal
 from typing import Any
 
 from dotenv import load_dotenv
@@ -48,6 +49,16 @@ from google.genai import types
 
 from agent import MAX_LOOP_ITERATIONS, _call_with_retry, _reply_name, _skip_reply
 from audit_log import log_event
+from limits import (
+    DISCOUNT_VALUE_APPROVAL_THRESHOLD,
+    MAX_DISCOUNT_PERCENT,
+    MAX_DISCOUNT_VALUE_RUPEES,
+    MAX_DISCOUNTS_PER_SESSION,
+    MAX_REMINDERS_PER_SESSION,
+    MAX_RETARGET_ADS_PER_SESSION,
+    MIN_DISCOUNT_PERCENT,
+    discount_value,
+)
 from schemas import CHECKOUT_ACTIONS, InvalidArguments, describe_raw, validate_action
 
 load_dotenv()
@@ -81,6 +92,7 @@ class CheckoutCase:
     status: str = "open"   # "open" | "resolved" | "escalated" | "unresolved" | "pending_approval"
     reminders_sent: int = 0
     discounts_offered: int = 0
+    ads_sent: int = 0   # retargeting ads that really ran
     history: list = field(default_factory=list)
     guardrail_blocks: list = field(default_factory=list)
     approval_flags: list = field(default_factory=list)
@@ -118,12 +130,20 @@ CHECKOUT_TOOLS: list[dict[str, Any]] = [
         "description": (
             "Offer the customer a discount code to complete checkout. "
             "This gives away real margin -- use it deliberately, not as "
-            "a default first move."
+            "a default first move. Limits: "
+            f"{MIN_DISCOUNT_PERCENT}-{MAX_DISCOUNT_PERCENT}% off, at most "
+            f"\u20b9{MAX_DISCOUNT_VALUE_RUPEES} of discount per session, "
+            f"{MAX_DISCOUNTS_PER_SESSION} code per session. Over-limit requests are rejected, not reduced."
         ),
         "parameters": {
             "type": "object",
             "properties": {
-                "percent_off": {"type": "integer", "description": "e.g. 5, 10, 15"},
+                "percent_off": {
+                    "type": "integer",
+                    "minimum": MIN_DISCOUNT_PERCENT,
+                    "maximum": MAX_DISCOUNT_PERCENT,
+                    "description": f"Whole percent, {MIN_DISCOUNT_PERCENT} to {MAX_DISCOUNT_PERCENT}",
+                },
                 "code": {"type": "string"},
             },
             "required": ["percent_off", "code"],
@@ -131,7 +151,10 @@ CHECKOUT_TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "send_retarget_ad",
-        "description": "Queue a retargeting ad for this customer on an external platform.",
+        "description": (
+            "Queue a retargeting ad for this customer on an external platform. "
+            f"Limit: {MAX_RETARGET_ADS_PER_SESSION} per session."
+        ),
         "parameters": {
             "type": "object",
             "properties": {
@@ -182,8 +205,7 @@ _CHECKOUT_GEMINI_TOOL = types.Tool(function_declarations=_FUNCTION_DECLARATIONS)
 #    equivalent, self-contained on purpose (see module docstring).
 # --------------------------------------------------------------------
 
-MAX_REMINDERS_PER_SESSION = 1
-MAX_DISCOUNTS_PER_SESSION = 1
+# Limits live in limits.py (imported at the top of this file).
 
 # AgentVault-style approval tiering, generalized: the payment engine
 # flags actions when the TRANSACTION amount crosses a threshold. Here
@@ -193,7 +215,7 @@ MAX_DISCOUNTS_PER_SESSION = 1
 # ("an AI agent moving/giving away money needs a permission tier"),
 # applied honestly to a different action shape rather than reusing the
 # payment threshold on a field it doesn't map onto.
-DISCOUNT_VALUE_APPROVAL_THRESHOLD = 300.0  # rupees of margin given away
+# (DISCOUNT_VALUE_APPROVAL_THRESHOLD, rupees of margin given away, is in limits.py.)
 
 
 def check_checkout_action_allowed(case: CheckoutCase, action_name: str, action_input: dict):
@@ -208,6 +230,23 @@ def check_checkout_action_allowed(case: CheckoutCase, action_name: str, action_i
             "A discount code has already been offered for this session. "
             "Do not stack a second one."
         )
+    if action_name == "offer_discount_code":
+        percent_off = action_input.get("percent_off")
+        if percent_off is not None and not MIN_DISCOUNT_PERCENT <= percent_off <= MAX_DISCOUNT_PERCENT:
+            return False, (
+                f"A {percent_off}% discount is outside the allowed range "
+                f"{MIN_DISCOUNT_PERCENT}-{MAX_DISCOUNT_PERCENT}%. Choose a percentage inside that range."
+            )
+        if percent_off is not None and discount_value(case.session.cart_value, percent_off) > MAX_DISCOUNT_VALUE_RUPEES:
+            return False, (
+                f"A {percent_off}% discount on this cart is worth more than the "
+                f"\u20b9{MAX_DISCOUNT_VALUE_RUPEES} limit per session. Choose a smaller percentage."
+            )
+    if action_name == "send_retarget_ad" and case.ads_sent >= MAX_RETARGET_ADS_PER_SESSION:
+        return False, (
+            f"A retargeting ad has already been queued (limit {MAX_RETARGET_ADS_PER_SESSION} "
+            f"per session). Do not queue another."
+        )
     return True, ""
 
 
@@ -220,8 +259,7 @@ def check_checkout_requires_approval(case: CheckoutCase, action_name: str, actio
     if action_name != "offer_discount_code":
         return False
     percent_off = action_input.get("percent_off", 0)
-    discount_value = case.session.cart_value * (percent_off / 100.0)
-    return discount_value > DISCOUNT_VALUE_APPROVAL_THRESHOLD
+    return discount_value(case.session.cart_value, percent_off) > Decimal(repr(DISCOUNT_VALUE_APPROVAL_THRESHOLD))
 
 
 # --------------------------------------------------------------------
@@ -519,6 +557,7 @@ def _update_checkout_case_state(case: CheckoutCase, action_name: str, result: di
         if result.get("status") == "checkout_completed":
             case.status = "resolved"
     elif action_name == "send_retarget_ad":
+        case.ads_sent += 1
         if result.get("status") == "checkout_completed":
             case.status = "resolved"
     elif action_name == "escalate_to_human":

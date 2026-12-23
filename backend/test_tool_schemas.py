@@ -5,6 +5,7 @@ These tests fail if either side changes without the other.
 """
 import pytest
 
+import limits
 from checkout_trigger import CHECKOUT_TOOLS
 from schemas import CHECKOUT_ACTIONS, PAYMENT_ACTIONS
 from tools import TOOLS
@@ -62,3 +63,65 @@ def test_the_schema_catches_drift():
     derived = CHECKOUT_ACTIONS["send_retarget_ad"].model_json_schema()["properties"]["platform"]["enum"]
     assert set(tool["parameters"]["properties"]["platform"]["enum"]) == set(derived)
     assert set(drifted["enum"]) != set(derived)
+
+
+# ---- the limits from limits.py are told to Gemini, and must match --------------------------
+
+def _tool(tools, name):
+    return next(t for t in tools if t["name"] == name)
+
+
+# (tools, action, argument) -> the keywords Gemini is told, taken from limits.py
+EXPECTED_BOUNDS = {
+    (id(TOOLS), "retry_payment", "delay_minutes"): {
+        "minimum": limits.MIN_RETRY_DELAY_MINUTES,
+        "maximum": limits.MAX_RETRY_DELAY_MINUTES,
+    },
+    (id(TOOLS), "offer_alt_method", "methods"): {
+        "minItems": limits.MIN_ALT_METHODS,
+        "maxItems": limits.MAX_ALT_METHODS,
+    },
+    (id(CHECKOUT_TOOLS), "offer_discount_code", "percent_off"): {
+        "minimum": limits.MIN_DISCOUNT_PERCENT,
+        "maximum": limits.MAX_DISCOUNT_PERCENT,
+    },
+}
+BOUND_KEYWORDS = ("minimum", "maximum", "minItems", "maxItems")
+
+
+def test_numeric_bounds_in_tool_definitions_match_limits_py():
+    for (tools_id, action, arg), expected in EXPECTED_BOUNDS.items():
+        tools = TOOLS if tools_id == id(TOOLS) else CHECKOUT_TOOLS
+        spec = _tool(tools, action)["parameters"]["properties"][arg]
+        for keyword, value in expected.items():
+            told = spec.get(keyword)
+            assert told == value, f"{action}.{arg}: {keyword} should be {value}, tool says {told}"
+
+
+def test_no_bound_in_a_tool_definition_is_missing_from_the_expected_list():
+    for tools in (TOOLS, CHECKOUT_TOOLS):
+        for tool in tools:
+            for arg, spec in tool["parameters"]["properties"].items():
+                found = {k for k in BOUND_KEYWORDS if k in spec}
+                expected = set(EXPECTED_BOUNDS.get((id(tools), tool["name"], arg), {}))
+                assert found == expected, f"{tool['name']}.{arg}: bounds {found} vs expected {expected}"
+
+
+def test_descriptions_state_the_limits_in_words():
+    wording = [
+        (TOOLS, "retry_payment", [limits.MIN_RETRY_DELAY_MINUTES, limits.MAX_RETRY_DELAY_MINUTES]),
+        (TOOLS, "offer_alt_method", [limits.MAX_ALT_METHODS, limits.MAX_ALT_METHOD_OFFERS_PER_CASE]),
+        (
+            CHECKOUT_TOOLS,
+            "offer_discount_code",
+            [limits.MAX_DISCOUNT_PERCENT, limits.MAX_DISCOUNT_VALUE_RUPEES, limits.MAX_DISCOUNTS_PER_SESSION],
+        ),
+        (CHECKOUT_TOOLS, "send_retarget_ad", [limits.MAX_RETARGET_ADS_PER_SESSION]),
+    ]
+    for tools, action, numbers in wording:
+        tool = _tool(tools, action)
+        words = tool["description"] + " " + " ".join(
+            s.get("description", "") for s in tool["parameters"]["properties"].values()
+        )
+        for number in numbers:
+            assert str(number) in words, f"{action}: the limit {number} is not mentioned in its description"

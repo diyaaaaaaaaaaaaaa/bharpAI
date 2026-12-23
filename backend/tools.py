@@ -10,18 +10,33 @@ run it (see policy_engine.py) and then runs it here.
 import random
 from typing import Any
 
+from limits import (
+    MAX_ALT_METHOD_OFFERS_PER_CASE,
+    MAX_ALT_METHODS,
+    MAX_RETRY_DELAY_MINUTES,
+    MIN_ALT_METHODS,
+    MIN_RETRY_DELAY_MINUTES,
+)
 from schemas import PAYMENT_METHODS
 
 TOOLS: list[dict[str, Any]] = [
     {
         "name": "retry_payment",
-        "description": "Retry a failed payment after a cooldown period.",
+        "description": (
+            "Retry a failed payment after a cooldown period. "
+            f"Delay must be {MIN_RETRY_DELAY_MINUTES} to {MAX_RETRY_DELAY_MINUTES} minutes."
+        ),
         "parameters": {
             "type": "object",
             "properties": {
                 "delay_minutes": {
                     "type": "integer",
-                    "description": "Minutes to wait before retrying",
+                    "minimum": MIN_RETRY_DELAY_MINUTES,
+                    "maximum": MAX_RETRY_DELAY_MINUTES,
+                    "description": (
+                        f"Minutes to wait before retrying, {MIN_RETRY_DELAY_MINUTES} "
+                        f"to {MAX_RETRY_DELAY_MINUTES}"
+                    ),
                 }
             },
             "required": ["delay_minutes"],
@@ -47,13 +62,19 @@ TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "offer_alt_method",
-        "description": "Offer the customer an alternate payment method.",
+        "description": (
+            "Offer the customer an alternate payment method. "
+            f"Offer {MIN_ALT_METHODS} to {MAX_ALT_METHODS} methods, "
+            f"{MAX_ALT_METHOD_OFFERS_PER_CASE} offer per case."
+        ),
         "parameters": {
             "type": "object",
             "properties": {
                 "methods": {
                     "type": "array",
                     "items": {"type": "string", "enum": list(PAYMENT_METHODS)},
+                    "minItems": MIN_ALT_METHODS,
+                    "maxItems": MAX_ALT_METHODS,
                     "description": "e.g. ['upi', 'wallet', 'netbanking']",
                 }
             },

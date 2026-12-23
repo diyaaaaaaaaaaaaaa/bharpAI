@@ -336,6 +336,7 @@ def _update_case_state(case: RecoveryCase, action_name: str, result: dict):
         if result.get("status") == "payment_completed":
             case.status = "resolved"
     elif action_name == "offer_alt_method":
+        case.alt_method_offers += 1
         if result.get("status") == "payment_completed":
             case.status = "resolved"
     elif action_name == "escalate_to_human":

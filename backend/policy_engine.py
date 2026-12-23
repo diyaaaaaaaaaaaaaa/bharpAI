@@ -6,8 +6,19 @@ exactly what the buildathon rubric is grading you on. Keep this file
 pure Python, no API calls, ever.
 """
 
-MAX_RETRY_ATTEMPTS = 3
-MAX_MESSAGES_PER_CASE = 1
+from limits import (
+    APPROVAL_THRESHOLD_AMOUNT,
+    MAX_ALT_METHOD_OFFERS_PER_CASE,
+    MAX_ALT_METHODS,
+    MAX_MESSAGES_PER_CASE,
+    MAX_RETRY_ATTEMPTS,
+    MAX_RETRY_DELAY_MINUTES,
+    MIN_ALT_METHODS,
+    MIN_RETRY_DELAY_MINUTES,
+)
+
+# The numbers live in limits.py. The approval rule, in words: any money-moving action on a
+# transaction above APPROVAL_THRESHOLD_AMOUNT waits for approval.
 
 # AgentVault-style permission tiering. An AI agent moving money
 # shouldn't have blanket authority -- any money-moving action on a
@@ -20,7 +31,6 @@ MAX_MESSAGES_PER_CASE = 1
 # (There is no approval queue to act on it yet -- that is Phase 4.)
 # This is a second, independent axis from allowed/blocked: policy is
 # checked first, and only an allowed action can then wait for approval.
-APPROVAL_THRESHOLD_AMOUNT = 5000
 
 # Which actions actually move money (or offer a channel that could),
 # and therefore need the amount-based approval check. Escalation and
@@ -42,6 +52,26 @@ def check_action_allowed(case, action_name: str, action_input: dict):
             return False, (
                 f"Max retry attempts ({MAX_RETRY_ATTEMPTS}) already "
                 f"reached for this case. Do not retry again."
+            )
+        delay = action_input.get("delay_minutes")
+        if delay is not None and not MIN_RETRY_DELAY_MINUTES <= delay <= MAX_RETRY_DELAY_MINUTES:
+            return False, (
+                f"Retry delay of {delay} minutes is outside the allowed range "
+                f"{MIN_RETRY_DELAY_MINUTES}-{MAX_RETRY_DELAY_MINUTES} minutes. "
+                f"Choose a delay inside that range."
+            )
+
+    if action_name == "offer_alt_method":
+        if case.alt_method_offers >= MAX_ALT_METHOD_OFFERS_PER_CASE:
+            return False, (
+                f"An alternate payment method has already been offered "
+                f"(limit {MAX_ALT_METHOD_OFFERS_PER_CASE} per case). Do not offer another."
+            )
+        methods = action_input.get("methods")
+        if methods is not None and not MIN_ALT_METHODS <= len(methods) <= MAX_ALT_METHODS:
+            return False, (
+                f"{len(methods)} payment methods is outside the allowed range "
+                f"{MIN_ALT_METHODS}-{MAX_ALT_METHODS}. Offer at most {MAX_ALT_METHODS} methods."
             )
 
     if action_name == "send_recovery_message":

@@ -23,10 +23,10 @@ from typing import Annotated, Any, Literal, get_args
 
 from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, ValidationError, field_validator
 
-MAX_TEXT = 500      # messages
-MAX_REASON = 300    # escalation / close-out reasons
-MAX_CODE = 32       # discount codes
-MAX_ERROR = 300     # length of the reason we send back to the model
+from limits import MAX_CODE_LENGTH as MAX_CODE
+from limits import MAX_ERROR_LENGTH as MAX_ERROR
+from limits import MAX_REASON_LENGTH as MAX_REASON
+from limits import MAX_TEXT_LENGTH as MAX_TEXT
 
 PaymentMethod = Literal["upi", "card", "netbanking", "wallet", "emi"]
 PaymentChannel = Literal["sms", "whatsapp", "email"]
