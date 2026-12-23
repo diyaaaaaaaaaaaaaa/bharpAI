@@ -14,7 +14,7 @@ Built solo by Prachi Choudhary, B.Tech ECE, IIIT Naya Raipur.
 
 Failed payments and abandoned checkouts are two of the most common and most sloppily handled sources of revenue leakage for online businesses. Most systems either retry every failure identically regardless of cause, or push everything to manual review. Neither is precise, and both scale badly.
 
-**BharpAI** is an agent that diagnoses *why* a payment failed or a checkout was abandoned, and takes exactly one bounded, policy-gated action to try to recover it, either retry, offer an alternate method, send a reminder, escalate, or honestly give up. It runs the same underlying engine across **two working trigger sources** (payment failure recovery and checkout drop-off), proving the architecture generalizes with working code, not a slide. Every money-adjacent decision passes through a deterministic policy layer including an amount-based approval tier modeled on the idea that an AI agent shouldn't have blanket authority over real money and that policy layer is proven correct by **19 passing unit tests**, independent of the LLM. On the payment-recovery batch, BharpAI resolves **60%** of cases versus a naive "always retry once" baseline's **46%**, on the identical dataset.
+**BharpAI** is an agent that diagnoses *why* a payment failed or a checkout was abandoned, and takes exactly one bounded, policy-gated action to try to recover it, either retry, offer an alternate method, send a reminder, escalate, or honestly give up. It runs the same underlying engine across **two working trigger sources** (payment failure recovery and checkout drop-off), proving the architecture generalizes with working code, not a slide. Every money-adjacent decision passes through a deterministic policy layer including an amount-based approval tier modeled on the idea that an AI agent shouldn't have blanket authority over real money and that policy layer is proven correct by **800+ automated tests**, none of which call the LLM. The model only proposes: every proposal is validated, then checked against policy and the approval rule before anything runs, customer messages use fixed approved templates (the model cannot write its own text), and both agents run on one shared engine. On the payment-recovery batch, BharpAI resolves **60%** of cases versus a naive "always retry once" baseline's **46%**, on the identical dataset.
 
 ---
 
@@ -94,7 +94,7 @@ Then open `.env` and replace `your-key-here` with your Gemini API key.
 
 ```bash
 cd backend
-pytest              # 19 tests; no API key, .env or network needed
+pytest              # 800+ tests; no API key, .env or network needed
 ruff check .        # lint
 mypy .              # type check
 
@@ -113,8 +113,8 @@ We're stating this explicitly rather than leaving a reviewer to infer it — it'
 | Criterion | What we did | Where to look |
 |---|---|---|
 | **Problem taste**- did you pick something that actually matters | Went deep on payment failure recovery instead of spreading thin across all seven example directions in the track brief. Proved the architecture generalizes with a second, fully-built trigger (checkout drop-off) instead of just claiming breadth. | §1, §2 |
-| **Build quality**-  does it run, is it structured, would you trust it | 19 deterministic unit tests, none of which touch the LLM, proving the guardrail and approval-tiering logic is correct by construction. A measured, reproducible comparison against a naive baseline on the identical dataset — not just our own numbers in isolation. Clean separation between diagnosis (LLM), policy (deterministic), and execution (simulated). | §3, §6 |
-| **AI judgment**— the right tool in the right place, and where you chose not to use one | The LLM only ever diagnoses a cause and proposes one action from a small, bounded list. Every rule deciding whether that action is *allowed to run*. retry caps, no-repeat-contact, amount-based approval tiering is plain deterministic Python, on purpose. We deliberately kept the LLM out of any decision where a wrong probabilistic guess could mean an unwanted charge or a spammed customer. | §3 ("Key design decisions"), §7 (incident #1) |
+| **Build quality**-  does it run, is it structured, would you trust it | 800+ automated tests, none of which call Gemini, Razorpay or any messaging API, proving the validation, guardrail, approval, message-template and one-action-per-turn logic is correct by construction. A measured, reproducible comparison against a naive baseline on the identical dataset — not just our own numbers in isolation. Clean separation between diagnosis (LLM), policy (deterministic), and execution (simulated). | §3, §6 |
+| **AI judgment**— the right tool in the right place, and where you chose not to use one | The LLM only ever diagnoses a cause and proposes one action from a small, bounded list. Every rule deciding whether that action is *allowed to run*. argument validation, retry caps, discount caps, no-repeat-contact, amount-based approval tiering is plain deterministic Python, on purpose. We deliberately kept the LLM out of any decision where a wrong probabilistic guess could mean an unwanted charge or a spammed customer. | §3 ("Key design decisions"), §7 (incident #1) |
 | **Failure recovery**— what broke, and what you did about it | Four real, technically substantive incidents, documented honestly including one that exposed a genuine reasoning gap in our own evaluation design, not just infrastructure flakiness. Numbers still pending re-verification (the checkout batch) are disclosed as pending, not hidden or quietly patched over. | §7, §8 |
  
 ---
@@ -134,9 +134,9 @@ BharpAI is a pluggable recovery engine, not a single-purpose script. Two trigger
 | **Payment failure recovery** | Failed transactions: card declines, insufficient funds, network timeouts, bank server errors, and messy/ambiguous gateway error strings | Fully built, tested, benchmarked |
 | **Checkout drop-off recovery** | Abandoned checkout sessions across cart / shipping / payment-details / OTP-verification stages | Fully built, tested, benchmarked |
 
-Both follow the identical loop: **diagnose (LLM) → propose one bounded action (LLM) → gate the action (deterministic policy) → execute (simulated outcome) → log (audit trail) → repeat until resolved, escalated, or honestly marked unresolved.**
+Both run on **one shared engine** (`engine.py`) and follow the identical loop: **diagnose (LLM) → propose one bounded action (LLM) → validate → policy → approval → execute (simulated outcome) → log (audit trail) → repeat until resolved, escalated, or honestly marked unresolved.** The engine fixes that order in one place: a trigger supplies only its own case, tools, validation, policy, approval rule, executor, prompt and first message, and it cannot be built without a policy and an approval rule.
 
-The LLM's job is deliberately narrow: interpret a messy signal into a likely cause, and pick one action from a short, fixed list. It never decides whether that action is *allowed* to run. That's a separate, deterministic, unit-tested policy layer. The model proposes; policy decides.
+The LLM's job is deliberately narrow: interpret a messy signal into a likely cause, and pick one action from a short, fixed list. It never decides whether that action is *allowed* to run. That's a separate, deterministic, unit-tested policy layer. The model proposes; policy decides. Only the first action in a turn is judged, an action that needs approval does not run (the case waits at `pending_approval`), and a customer message is a fixed template the model picks by ID, filled in by the system.
 
 ## 3. Architecture
 
@@ -152,9 +152,14 @@ flowchart LR
     A1 --> B[TriggerSource]
     A2 --> B
     B --> C["Diagnoser (LLM)<br/>Gemini, via model-fallback<br/>+ per-call timeout"]
-    C --> D["PolicyEngine<br/>(deterministic)<br/>retry/contact caps +<br/>amount-based approval tier"]
-    D -->|allowed| E["ActionRegistry / Executor<br/>(simulated outcomes)"]
-    D -->|blocked| F[AuditLog]
+    C --> V["Validation (deterministic)<br/>action name + arguments"]
+    V -->|invalid| F[AuditLog]
+    V --> D["PolicyEngine<br/>(deterministic)<br/>retry/contact/discount caps"]
+    D -->|blocked| F
+    D -->|allowed| AP{"Approval rule<br/>(deterministic)"}
+    AP -->|needs approval| W["Stop at pending_approval<br/>(nothing runs)"]
+    AP -->|no approval needed| E["Fixed message templates +<br/>Executor (simulated outcomes)"]
+    W --> F
     E --> F
     F --> G[results.json]
     G --> H[FastAPI]
@@ -167,11 +172,15 @@ flowchart LR
 flowchart TD
     Start([New case]) --> Observe[Observe current case state]
     Observe --> Diagnose["LLM: diagnose cause,<br/>propose ONE action"]
-    Diagnose --> Gate{PolicyEngine check}
+    Diagnose --> Valid{"Valid action<br/>and arguments?"}
+    Valid -->|No| LogInvalid[Log invalid, tell the model why]
+    LogInvalid --> Diagnose
+    Valid -->|Yes| Gate{PolicyEngine check}
     Gate -->|Blocked| LogBlock[Log block + reason]
     LogBlock --> Diagnose
-    Gate -->|Requires approval| Flag["Stop at pending_approval,<br/>do not run"]
-    Gate -->|Allowed, no flag| Execute["Execute action<br/>(simulated outcome)"]
+    Gate -->|Allowed| Approval{Needs approval?}
+    Approval -->|Yes| Flag["Stop at pending_approval,<br/>do not run"]
+    Approval -->|No| Execute["Fill in fixed template, then<br/>execute action (simulated outcome)"]
     Flag --> Waiting([Case waits at pending_approval])
     Execute --> LogAction
     LogAction --> Check{"Resolved / escalated /<br/>unresolved / turn limit?"}
@@ -193,9 +202,13 @@ classDiagram
         status
         attempts_made
         messages_sent
+        alt_method_offers
         guardrail_blocks
         approval_flags
+        pending_action
+        close_reason
         history[]
+        trail[]
     }
     class HistoryEntry {
         action
@@ -204,30 +217,50 @@ classDiagram
         blocked
         requires_approval
     }
+    class TrailEntry {
+        kind
+        turn
+        action
+        outcome
+        reason
+    }
     Transaction --> RecoveryCase
     RecoveryCase --> "many" HistoryEntry
+    RecoveryCase --> "many" TrailEntry
 ```
 
 ### Files
 
 ```
 backend/
-├── models.py               # Transaction, RecoveryCase (payment engine)
-├── tools.py                 # Payment action registry + simulated executor
-├── policy_engine.py         # Payment guardrails: retry/message caps,
+├── engine.py                  # The ONE agent loop, shared by both triggers.
+│                             #   Fixes the order: case open -> validate ->
+│                             #   policy -> approval -> prepare -> execute
+├── llm_client.py              # Gemini calls: model fallback chain,
+│                             #   per-call timeout, retry and wait
+├── agent.py                   # Payment trigger: tools, prompt, policy,
+│                             #   approval rule, executor, first message
+├── checkout_trigger.py        # Checkout trigger: own case model, actions,
+│                             #   policy, prompt, dataset, batch runner
+├── models.py                  # Transaction, RecoveryCase (payment)
+├── tools.py                   # Payment action registry + simulated executor
+├── policy_engine.py           # Payment guardrails: retry/message caps,
 │                             #   amount-based approval tier
-├── prompts.py                # Payment diagnosis system prompt
-├── agent.py                  # Payment engine's core loop + shared LLM
-│                             #   plumbing (fallback chain, timeout, retry)
+├── prompts.py                 # Payment diagnosis system prompt
+├── schemas.py                 # Validation of every action the model proposes
+├── limits.py                  # Every numeric limit, in one place
+├── messages.py                # Fixed message templates, discount codes, masking
+├── trail.py                   # The per-case trail of what happened
+├── untrusted.py               # Cleans outside text before the model sees it
 ├── audit_log.py               # Shared JSON-lines audit logger
 ├── generate_dataset.py        # Payment batch generator
 ├── run_baseline.py            # Naive "always retry once" baseline
-├── test_policy_engine.py      # 9 deterministic guardrail tests
 ├── main.py                    # Payment batch entry point -> results.json
 ├── api.py                     # FastAPI serving results.json to the dashboard
-├── checkout_trigger.py        # Second trigger: own case model, actions,
-│                             #   policy, prompt, dataset, run loop
-└── test_checkout_policy.py    # 10 deterministic guardrail tests
+├── fake_llm.py, conftest.py   # Test support: a fake model, no network, no key
+└── test_*.py                  # 800+ automated tests (policy, validation,
+                               #   approval, templates, retry limits, trail,
+                               #   untrusted text, the engine, the API)
 
 frontend/
 └── src/
@@ -243,17 +276,22 @@ frontend/
 
 - **LLM vs. deterministic split.** The model diagnoses and picks from a bounded list; a separate policy layer, plain Python, decides what's actually allowed to run.
 - **Every action type has a real simulated success chance**, not just one "primary" action — see §7 for why this mattered.
-- **AgentVault-style approval tiering, applied per-domain.** An AI agent shouldn't have blanket authority over real money. In the payment engine, actions on transactions above ₹5,000 get flagged `requires_approval`. In the checkout engine, there's no transaction amount to gate on, so the tier keys on discount value given away (`cart_value × percent_off`), flagged above ₹300- same idea, two honest, independently-implemented applications.
+- **AgentVault-style approval tiering, applied per-domain.** An AI agent shouldn't have blanket authority over real money. In the payment engine, actions on transactions above ₹5,000 are held for a human: they do not run, and the case waits at `pending_approval`. In the checkout engine, there's no transaction amount to gate on, so the tier keys on discount value given away (`cart_value × percent_off`), held above ₹300- same idea, two honest, independently-implemented applications.
 - **Model fallback chain, ordered by quota, not capability.** Lite-tier models lead the chain since flagship "-latest" aliases get a much smaller free-tier daily quota.
 - **Hard per-call timeout** via a background executor, so the SDK's own internal retries can never silently stack with ours into a multi-hour hang.
-- **Guardrails are proven by unit test**, not assumed from a live example — see §6.
+- **One shared engine, one fixed order.** `engine.py` is the only loop. For every action it checks that the case is open, validates the name and arguments, applies policy, applies the approval rule, prepares the action and only then executes it. A trigger cannot skip or reorder a step, and a trigger with no policy or no approval rule refuses to start.
+- **The model proposes, it never writes customer text.** It picks a message template and channel by ID from a short approved list; the system fills in the wording. A discount code is generated by the system, never by the model.
+- **Over-limit means rejected, never trimmed.** An action over a cap (discount percent, retries, offers) is refused with a reason, not reduced to fit. Retry limits depend on the failure cause (see `limits.py`).
+- **One action per turn.** Only the first call in a model reply is judged; any others get a `skipped` reply.
+- **Outside text is untrusted.** Gateway messages and session signals are cleaned and sent to the model as data, and policy decisions use the raw values, never the model's reading of them.
+- **Guardrails are proven by automated test**, not assumed from a live example — see §6.
 
 ## 4. Core Features
 
 - Two working trigger sources on one pluggable engine (payment failures, checkout drop-off)
 - Bounded action registry per domain: the model can never invent an action outside the fixed list
-- Deterministic policy engine with retry caps, no-repeat-contact rules, and amount-based approval tiering
-- Full audit trail: every decision, blocked or not, with the model's stated reasoning
+- Deterministic validation and policy with retry caps by cause, discount caps, no-repeat-contact rules, and amount-based approval tiering; an action that needs approval never runs
+- Full audit trail: every decision (invalid, blocked, waiting for approval or executed), with the model's stated reasoning, and a per-case trail the dashboard shows
 - Naive-baseline comparison computed on the identical dataset, not asserted in isolation
 - Dashboard: command-center stats, outcome distribution with baseline marker, guardrail activity panel, approval-tiering panel, revenue-leakage-by-category breakdown, filterable case list with status badges, per-case reasoning trail
 
@@ -276,16 +314,15 @@ frontend/
 
 > **Note:** the results in this section were produced before the Phase 1 safety fixes and will be re-run in Phase 2.
 
-### Tested Guardrails 
+### Automated tests
 
 ```
-$ cd backend && pytest
-test_checkout_policy.py ..........   (10 checkout guardrail tests)
-test_policy_engine.py .........      (9 payment guardrail tests)
-19 passed
+cd backend && pytest        # 800+ tests; the count grows, run it to see the current number
 ```
 
-Covers: retry/reminder caps at and below the limit, no-repeat-contact rules, escalation never being blockable, and the approval-tiering boundary in both engines- including the exact-threshold edge case, and confirming non-money-moving actions are never flagged regardless of size.
+No test calls Gemini, Razorpay or any messaging API: a fake model plays back scripted replies, and the test setup blocks `.env`, API keys and the network.
+
+Covers: validation of every action the model proposes (wrong names, types, extra or missing arguments), retry, reminder, discount and offer caps at and below the limit, retry limits by failure cause, no-repeat-contact rules, escalation never being blockable, the approval-tiering boundary in both engines (including the exact-threshold edge case) and that a waiting action never reaches the executor, fixed message templates and their checks, one action per turn, the case trail, outside-text attacks (including Hindi text), and the shared engine itself (the order of the steps, and that a trigger with no policy or approval rule cannot start).
 
 ### Payment failure recovery (70 cases)
 
@@ -343,7 +380,7 @@ Four real incidents from across this build, in the order they surfaced:
 
 ## 8. Future Improvements & Known Limitations
 
-- **Extensibility beyond the two built triggers.** The TriggerSource / Diagnoser / PolicyEngine / ActionRegistry pattern is designed to generalize. B2B receivables chasing and mandate-retry sequencing would extend it directly. Promise-to-pay tracking needs a genuinely different (asynchronous, scheduled) execution model, not just a new trigger, and Hinglish voice recovery would need real telephony or a clearly-labeled text simulation.
+- **Extensibility beyond the two built triggers.** The TriggerSource / Diagnoser / PolicyEngine / ActionRegistry pattern is designed to generalize, and a new trigger only supplies its own pieces to the shared engine in `engine.py`. B2B receivables chasing and mandate-retry sequencing would extend it directly. Promise-to-pay tracking needs a genuinely different (asynchronous, scheduled) execution model, not just a new trigger, and Hinglish voice recovery would need real telephony or a clearly-labeled text simulation.
 - **Guardrail *blocks* (as opposed to approval *flags*) haven't fired in a live batch yet on either engine.** Correctness is proven by unit test instead, which is arguably stronger evidence since it doesn't depend on a particular random batch happening to trigger the limit.
 - **No approval queue yet.** An action that needs approval now stops before it runs and the case waits at `pending_approval`, but there is no screen to approve or reject it. Results reported below were produced before this change, so they will be re-run in Phase 2.
 - Synthetic data could be explicitly calibrated against a cited real industry benchmark for failure-cause distribution, strengthening realism without needing a mismatched external ML dataset.
