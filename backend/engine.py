@@ -14,6 +14,7 @@ proposed action goes through, live here and only here:
   Triggers are built when their module is imported, so this fails at startup, never mid-run.
 - Only the first call of a turn is judged. Extra calls get a `skipped` reply (one action per turn).
 """
+import copy
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
@@ -33,6 +34,26 @@ MAX_LOOP_ITERATIONS = 5      # hard safety cap so a bug can never loop forever
 
 class EngineConfigError(ValueError):
     """A trigger was built with a missing or wrong piece. Raised at startup, never mid-run."""
+
+
+class EngineError(RuntimeError):
+    """
+    A trigger's own code broke a rule while the engine was running it. The run stops with this
+    error BEFORE the action executes. The case is left as it was (still open), nothing is run.
+    The messages never repeat what the trigger or the model sent, only what kind of mistake it was.
+    """
+
+
+class BadPolicyAnswer(EngineError):
+    """The policy did not answer with (a real True/False, a text reason)."""
+
+
+class BadApprovalAnswer(EngineError):
+    """The approval rule did not answer with a real True or False."""
+
+
+class PrepareChangedArguments(EngineError):
+    """prepare changed or removed a validated argument, or did not return a dict."""
 
 
 class _NeverNeedsApproval:
@@ -155,8 +176,12 @@ def _judge_and_run(trigger: Trigger, case: Any, case_id: str, turn: int, call: A
         )
         return {"error": "invalid_arguments", "reason": str(problem)}
 
-    # 2. policy
-    allowed, reason = trigger.policy(case, call.name, clean_args)
+    # 2. policy. The answer must be exactly (True or False, text). Anything else (None, "yes", 1, a
+    #    wrong-length tuple) stops the run: a broken policy is never read as "allowed".
+    answer = trigger.policy(case, call.name, clean_args)
+    if not (isinstance(answer, tuple) and len(answer) == 2 and type(answer[0]) is bool and isinstance(answer[1], str)):
+        raise BadPolicyAnswer(f"the policy of trigger {trigger.name!r} did not answer (True or False, reason)")
+    allowed, reason = answer
     if not allowed:
         trail.add_action(case, turn, call.name, clean_args, "blocked", reason)
         _log(trigger, case_id, "action_blocked", {"action": call.name, "input": dict(clean_args), "reason": reason})
@@ -167,16 +192,23 @@ def _judge_and_run(trigger: Trigger, case: Any, case_id: str, turn: int, call: A
 
     # 3. approval -- checked BEFORE anything runs. A waiting action never reaches the executor:
     #    the case stops here and a human decides.
-    if trigger.approval is not NEVER_NEEDS_APPROVAL and trigger.approval(case, call.name, clean_args):  # type: ignore[operator]
+    #    The answer must be a real True or False, never "something truthy" or None.
+    needs_approval = False
+    if trigger.approval is not NEVER_NEEDS_APPROVAL:
+        needs_approval = trigger.approval(case, call.name, clean_args)  # type: ignore[operator]
+        if type(needs_approval) is not bool:
+            raise BadApprovalAnswer(f"the approval rule of trigger {trigger.name!r} did not answer True or False")
+    if needs_approval:
         _hold_for_approval(trigger, case, case_id, call.name, dict(clean_args))
         trail.add_action(
             case, turn, call.name, clean_args, "pending_approval", "Needs human approval before it can run."
         )
         return {"status": "pending_approval"}
 
-    # 4. prepare
+    # 4. prepare. It may ADD fields (a message text, a code). It gets a copy, and what comes back
+    #    must still hold every validated argument exactly (same value, same type).
     try:
-        run_args = trigger.prepare(case, call.name, clean_args)
+        run_args = trigger.prepare(case, call.name, copy.deepcopy(clean_args))
     except MessageNotSent as problem:
         # Our own data was missing or unsafe. Not a model mistake, not a policy
         # block, not a contact: nothing is counted and nothing is recorded as sent.
@@ -191,6 +223,12 @@ def _judge_and_run(trigger: Trigger, case: Any, case_id: str, turn: int, call: A
             },
         )
         return {"error": "message_not_sent", "reason": str(problem)}
+
+    if not isinstance(run_args, dict) or any(
+        key not in run_args or type(run_args[key]) is not type(value) or run_args[key] != value
+        for key, value in clean_args.items()
+    ):
+        raise PrepareChangedArguments(f"prepare in trigger {trigger.name!r} changed or removed a validated argument")
 
     # 5. execute
     result = trigger.execute(call.name, run_args, case)
@@ -239,7 +277,7 @@ def run(trigger: Trigger, client: genai.Client, case: Any) -> Any:
                     trail.add_action(case, turn, call.name, None, "skipped", result["reason"])
                     _log(
                         trigger, case_id, "action_skipped",
-                        {"action": call.name, "input": dict(call.args), "reason": result["reason"]},
+                        {"action": call.name, "input": describe_raw(call.args), "reason": result["reason"]},
                     )
             else:
                 result = _judge_and_run(trigger, case, case_id, turn, call)
