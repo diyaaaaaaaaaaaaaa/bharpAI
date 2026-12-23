@@ -107,7 +107,7 @@ def main():
     baseline_avg = sum(baseline_runs) / len(baseline_runs)
 
     print(f"\nNaive retry-only baseline on same batch: {baseline_avg:.1f}/{total} ({baseline_avg/total:.0%})")
-    print(f"RecoverAI resolved rate:                 {resolved}/{total} ({resolved/total:.0%})")
+    print(f"BharpAI resolved rate:                   {resolved}/{total} ({resolved/total:.0%})")
 
     # Money-at-risk / recovered totals -- useful headline numbers for
     # the pitch deck and dashboard command center.
