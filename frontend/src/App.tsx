@@ -45,7 +45,7 @@ export default function App() {
     <div className="app">
       <header className="header">
         <div>
-          <h1>RecoverAI</h1>
+          <h1>BharpAI</h1>
           <div className="subtitle">Revenue recovery command center</div>
         </div>
         <button className="refresh-btn" onClick={loadAll} disabled={loading}>

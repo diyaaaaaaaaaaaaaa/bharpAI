@@ -40,12 +40,13 @@ import json
 import os
 import random
 from dataclasses import dataclass, field
+from typing import Any
 
 from dotenv import load_dotenv
 from google import genai
 from google.genai import types
 
-from agent import _call_with_retry, MAX_LOOP_ITERATIONS
+from agent import MAX_LOOP_ITERATIONS, _call_with_retry
 from audit_log import log_event
 
 load_dotenv()
@@ -95,7 +96,7 @@ class CheckoutCase:
 #    engine.
 # --------------------------------------------------------------------
 
-CHECKOUT_TOOLS = [
+CHECKOUT_TOOLS: list[dict[str, Any]] = [
     {
         "name": "send_cart_reminder",
         "description": "Send a reminder nudge about the abandoned cart.",
@@ -200,8 +201,8 @@ def check_checkout_action_allowed(case: CheckoutCase, action_name: str, action_i
         )
     if action_name == "offer_discount_code" and case.discounts_offered >= MAX_DISCOUNTS_PER_SESSION:
         return False, (
-            f"A discount code has already been offered for this session. "
-            f"Do not stack a second one."
+            "A discount code has already been offered for this session. "
+            "Do not stack a second one."
         )
     return True, ""
 
@@ -365,7 +366,7 @@ def run_checkout_case(client: genai.Client, case: CheckoutCase) -> CheckoutCase:
         )
     ]
 
-    for iteration in range(MAX_LOOP_ITERATIONS):
+    for _iteration in range(MAX_LOOP_ITERATIONS):
         response = _call_with_retry(client, contents, config=_CHECKOUT_GENERATE_CONFIG)
 
         if response.text:
@@ -469,7 +470,7 @@ def _update_checkout_case_state(case: CheckoutCase, action_name: str, result: di
     elif action_name == "mark_unresolved":
         case.status = "unresolved"
 
-    history_entry = {"action": action_name, "result": result}
+    history_entry: dict[str, Any] = {"action": action_name, "result": result}
     if needs_approval:
         history_entry["requires_approval"] = True
     case.history.append(history_entry)
@@ -603,7 +604,7 @@ if __name__ == "__main__":
     # payment engine's gateway_response, drop_off_stage is always one
     # of the 4 known stages (the messy raw text lives in
     # session_signal, a separate field), so no normalization needed.
-    breakdown = {}
+    breakdown: dict[str, dict[str, float]] = {}
     for r in results:
         stage = r.session.drop_off_stage
         b = breakdown.setdefault(stage, {"total": 0, "resolved": 0, "amount_at_risk": 0.0, "amount_recovered": 0.0})

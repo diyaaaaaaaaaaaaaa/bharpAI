@@ -4,15 +4,15 @@ ever happens to trigger them in a given batch run. This is arguably
 better evidence for the buildathon rubric than a live example -- it
 shows the mechanism is correct by construction, not by luck.
 
-Run with: python test_policy_engine.py
+Run with: pytest  (from the backend/ folder)
 """
-from models import Transaction, RecoveryCase
+from models import RecoveryCase, Transaction
 from policy_engine import (
+    APPROVAL_THRESHOLD_AMOUNT,
+    MAX_MESSAGES_PER_CASE,
+    MAX_RETRY_ATTEMPTS,
     check_action_allowed,
     check_requires_approval,
-    MAX_RETRY_ATTEMPTS,
-    MAX_MESSAGES_PER_CASE,
-    APPROVAL_THRESHOLD_AMOUNT,
 )
 
 
@@ -99,29 +99,3 @@ def test_non_money_moving_action_never_requires_approval():
         "Non-money-moving actions must never be flagged for approval, "
         "regardless of transaction amount"
     )
-
-
-if __name__ == "__main__":
-    tests = [
-        test_retry_allowed_below_limit,
-        test_retry_blocked_at_limit,
-        test_message_allowed_first_time,
-        test_message_blocked_second_time,
-        test_escalation_never_gated,
-        test_high_amount_requires_approval,
-        test_low_amount_does_not_require_approval,
-        test_amount_exactly_at_threshold_does_not_require_approval,
-        test_non_money_moving_action_never_requires_approval,
-    ]
-    failures = 0
-    for test in tests:
-        try:
-            test()
-            print(f"PASS  {test.__name__}")
-        except AssertionError as e:
-            failures += 1
-            print(f"FAIL  {test.__name__}: {e}")
-
-    print(f"\n{len(tests) - failures}/{len(tests)} guardrail tests passed")
-    if failures:
-        raise SystemExit(1)

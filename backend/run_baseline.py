@@ -9,9 +9,9 @@ Run with: python run_baseline.py
 """
 import json
 import os
+import random
 
 from tools import RETRY_SUCCESS_ODDS
-import random
 
 
 def naive_retry_baseline(transactions):
@@ -39,5 +39,5 @@ if __name__ == "__main__":
     print(f"Naive 'always retry once' baseline over {runs} runs on {total} cases:")
     print(f"Average resolved: {avg_resolved:.1f} ({avg_resolved/total:.0%})")
     print(f"Range across runs: {min(results)}-{max(results)} resolved")
-    print("\nCompare this to RecoverAI's actual BATCH SUMMARY from main.py")
+    print("\nCompare this to BharpAI's actual BATCH SUMMARY from main.py")
     print("on the same data/sample_transactions.json file.")

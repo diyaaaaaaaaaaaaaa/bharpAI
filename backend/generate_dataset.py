@@ -1,6 +1,6 @@
 """
 Generates a synthetic batch of failed-payment transactions for
-RecoverAI to process (PRD section 10). Run this whenever you want a
+BharpAI to process (PRD section 10). Run this whenever you want a
 fresh batch, or tweak COUNT / CAUSES / AMBIGUOUS_STRINGS below to
 reshape it. Re-running gives you a different random batch each time --
 useful for checking your agent doesn't just get lucky on one dataset.

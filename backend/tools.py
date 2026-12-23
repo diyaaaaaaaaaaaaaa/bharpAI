@@ -8,8 +8,9 @@ directly. It only ever requests a call; your code decides whether to
 run it (see policy_engine.py) and then runs it here.
 """
 import random
+from typing import Any
 
-TOOLS = [
+TOOLS: list[dict[str, Any]] = [
     {
         "name": "retry_payment",
         "description": "Retry a failed payment after a cooldown period.",

@@ -1,5 +1,5 @@
 """
-Data models for RecoverAI.
+Data models for BharpAI.
 Plain dataclasses on purpose -- no ORM, no database yet. You want to
 be able to print(case) and read it while you're learning how the
 agent behaves, before you add any real persistence.

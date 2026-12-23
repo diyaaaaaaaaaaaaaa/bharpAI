@@ -14,7 +14,95 @@ Built solo by Prachi Choudhary, B.Tech ECE, IIIT Naya Raipur.
 
 Failed payments and abandoned checkouts are two of the most common and most sloppily handled sources of revenue leakage for online businesses. Most systems either retry every failure identically regardless of cause, or push everything to manual review. Neither is precise, and both scale badly.
 
-**BharpAI** is an agent that diagnoses *why* a payment failed or a checkout was abandoned, and takes exactly one bounded, policy-gated action to try to recover it, either retry, offer an alternate method, send a reminder, escalate, or honestly give up. It runs the same underlying engine across **two working trigger sources** (payment failure recovery and checkout drop-off), proving the architecture generalizes with working code, not a slide. Every money-adjacent decision passes through a deterministic policy layer including an amount-based approval tier modeled on the idea that an AI agent shouldn't have blanket authority over real money and that policy layer is proven correct by **19 passing unit tests**, independent of the LLM. On the payment-recovery batch, BharpAI resolves **60%** of cases versus a naive "always retry once" baseline's **29%**, on the identical dataset.
+**BharpAI** is an agent that diagnoses *why* a payment failed or a checkout was abandoned, and takes exactly one bounded, policy-gated action to try to recover it, either retry, offer an alternate method, send a reminder, escalate, or honestly give up. It runs the same underlying engine across **two working trigger sources** (payment failure recovery and checkout drop-off), proving the architecture generalizes with working code, not a slide. Every money-adjacent decision passes through a deterministic policy layer including an amount-based approval tier modeled on the idea that an AI agent shouldn't have blanket authority over real money and that policy layer is proven correct by **19 passing unit tests**, independent of the LLM. On the payment-recovery batch, BharpAI resolves **60%** of cases versus a naive "always retry once" baseline's **46%**, on the identical dataset.
+
+---
+
+## Setup
+
+**Requirements:** Python 3.10 or newer, Node 24 (see `frontend/.nvmrc`) and Git. A Gemini API key is only needed to re-run the agent (see below), not to view the dashboard.
+
+### Install
+
+Backend (run from the repo root):
+
+```bash
+# macOS / Linux
+cd backend
+python3 -m venv venv
+source venv/bin/activate
+python -m pip install --require-hashes -r requirements.txt -r requirements-dev.txt
+```
+
+```powershell
+# Windows PowerShell
+cd backend
+python -m venv venv
+# If activation is blocked: Set-ExecutionPolicy -Scope Process RemoteSigned
+.\venv\Scripts\Activate.ps1
+python -m pip install --require-hashes -r requirements.txt -r requirements-dev.txt
+```
+
+In every new terminal, activate the venv again (`source venv/bin/activate` or `.\venv\Scripts\Activate.ps1`) before running backend commands.
+
+Frontend:
+
+```bash
+cd frontend
+npm ci
+```
+
+`requirements.in` lists the direct packages. `requirements.txt` (runtime) and `requirements-dev.txt` (pytest, ruff, mypy) are hashed lockfiles made with `uv pip compile --universal --python-version 3.10 --generate-hashes`, so every machine installs the same versions. To install only what the app needs, leave out `-r requirements-dev.txt`.
+
+### Run the dashboard (no Gemini key needed)
+
+The repo includes saved results (`backend/results.json`), so the API and dashboard work without a key. Use two terminals:
+
+```bash
+# Terminal 1: API (with the backend venv active)
+cd backend
+uvicorn api:app --reload        # http://127.0.0.1:8000/docs
+
+# Terminal 2: dashboard
+cd frontend
+npm run dev                     # http://localhost:5173
+```
+
+The dashboard expects the API at `http://127.0.0.1:8000` (set in `frontend/src/api.ts`).
+
+### Re-run the agent (uses Gemini quota)
+
+> **Warning:** `python main.py` and `python checkout_trigger.py` call Gemini and **overwrite the saved results** (`results.json` and `checkout_results.json`). The free tier's daily quota is small, so a full batch can run out. `python generate_dataset.py` overwrites `data/sample_transactions.json`. Only run these on purpose.
+
+They need a key in `backend/.env`. The file is git-ignored, so never commit it:
+
+```bash
+# macOS / Linux
+cd backend
+cp .env.example .env
+```
+
+```powershell
+# Windows PowerShell
+cd backend
+Copy-Item .env.example .env
+```
+
+Then open `.env` and replace `your-key-here` with your Gemini API key.
+
+### Test, lint, type-check, build
+
+```bash
+cd backend
+pytest              # 19 tests; no API key, .env or network needed
+ruff check .        # lint
+mypy .              # type check
+
+cd ../frontend
+npm run build       # tsc + vite build
+```
+
+These are the same commands the GitHub Actions workflow runs on every pull request.
 
 ---
 
@@ -189,11 +277,10 @@ frontend/
 ### Tested Guardrails 
 
 ```
-$ python test_policy_engine.py
-9/9 guardrail tests passed
-
-$ python test_checkout_policy.py
-10/10 checkout guardrail tests passed
+$ cd backend && pytest
+test_checkout_policy.py ..........   (10 checkout guardrail tests)
+test_policy_engine.py .........      (9 payment guardrail tests)
+19 passed
 ```
 
 Covers: retry/reminder caps at and below the limit, no-repeat-contact rules, escalation never being blockable, and the approval-tiering boundary in both engines- including the exact-threshold edge case, and confirming non-money-moving actions are never flagged regardless of size.
@@ -209,8 +296,8 @@ Covers: retry/reminder caps at and below the limit, no-repeat-contact rules, esc
 | Approval flags | 20 actions across 19 cases (amount > ₹5,000) |
 | ₹ at risk | ₹2,66,150.86 |
 | ₹ recovered | ₹1,61,185.17 (61%) |
-| **Naive retry-only baseline** | **20.3/70 (29%)** |
-| **RecoverAI vs. baseline** | **+14 points** |
+| **Naive retry-only baseline** | **31.9/70 (46%)** |
+| **BharpAI vs. baseline** | **+14 points** |
 
 **Leakage by root cause:**
 

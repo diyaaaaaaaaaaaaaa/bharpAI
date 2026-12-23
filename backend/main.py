@@ -11,16 +11,15 @@ Run it with:  python main.py
 import json
 import os
 from collections import defaultdict
-from dataclasses import asdict
 
 from dotenv import load_dotenv
 from google import genai
 
-from models import Transaction, RecoveryCase
 from agent import run_case
-from run_baseline import naive_retry_baseline
-from policy_engine import APPROVAL_THRESHOLD_AMOUNT
 from generate_dataset import CAUSES
+from models import RecoveryCase, Transaction
+from policy_engine import APPROVAL_THRESHOLD_AMOUNT
+from run_baseline import naive_retry_baseline
 
 load_dotenv()
 
@@ -97,7 +96,10 @@ def main():
     if errored:
         print(f"API errors:       {errored} ({errored/total:.0%}) -- these never got a real answer, investigate")
     print(f"Guardrail blocks: {guardrail_activations} (across {cases_with_a_block} case(s))")
-    print(f"Approval flags:   {approval_activations} (across {cases_requiring_approval} case(s), amount > ₹{APPROVAL_THRESHOLD_AMOUNT:,})")
+    print(
+        f"Approval flags:   {approval_activations} "
+        f"(across {cases_requiring_approval} case(s), amount > ₹{APPROVAL_THRESHOLD_AMOUNT:,})"
+    )
 
     # Baseline comparison, computed on the exact same batch, averaged
     # over several runs since it's a random simulation.
@@ -105,7 +107,7 @@ def main():
     baseline_avg = sum(baseline_runs) / len(baseline_runs)
 
     print(f"\nNaive retry-only baseline on same batch: {baseline_avg:.1f}/{total} ({baseline_avg/total:.0%})")
-    print(f"RecoverAI resolved rate:                 {resolved}/{total} ({resolved/total:.0%})")
+    print(f"BharpAI resolved rate:                   {resolved}/{total} ({resolved/total:.0%})")
 
     # Money-at-risk / recovered totals -- useful headline numbers for
     # the pitch deck and dashboard command center.
@@ -119,7 +121,9 @@ def main():
     # per case, just grouped by root cause instead of left flat. Lets
     # the dashboard/pitch show *where* the money at risk actually
     # concentrates, not just the aggregate total.
-    breakdown = defaultdict(lambda: {"total": 0, "resolved": 0, "amount_at_risk": 0.0, "amount_recovered": 0.0})
+    breakdown: defaultdict[str, dict[str, float]] = defaultdict(
+        lambda: {"total": 0, "resolved": 0, "amount_at_risk": 0.0, "amount_recovered": 0.0}
+    )
     for r in results:
         cat = _leakage_category(r.transaction.gateway_response)
         b = breakdown[cat]

@@ -1,0 +1,17 @@
+[tool.ruff]
+target-version = "py310"
+line-length = 120
+extend-exclude = ["venv"]
+
+[tool.ruff.lint]
+# Lint only. We do not run the formatter, so the code is never mass-reformatted.
+select = ["E", "F", "W", "I", "B", "UP"]
+
+[tool.mypy]
+python_version = "3.10"
+files = ["."]
+exclude = ["^venv/"]
+check_untyped_defs = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+ignore_missing_imports = false

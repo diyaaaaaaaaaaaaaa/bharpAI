@@ -1,5 +1,5 @@
 """
-Minimal API serving RecoverAI's results to a dashboard. Deliberately
+Minimal API serving BharpAI's results to a dashboard. Deliberately
 does NOT call the LLM live -- it reads results.json, which main.py
 writes after a full batch run. This keeps your dashboard demo fast,
 free, and reproducible instead of depending on live API latency (and
@@ -14,7 +14,7 @@ import os
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
-app = FastAPI(title="RecoverAI API")
+app = FastAPI(title="BharpAI API")
 
 # Allows your React dashboard (running on a different port during
 # development, e.g. localhost:5173) to call this API from the browser.

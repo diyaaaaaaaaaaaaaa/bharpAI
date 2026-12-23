@@ -1,0 +1,6 @@
+# Development-only tools. Install after the runtime lockfile:
+#   pip install -r requirements.txt -r requirements-dev.txt
+-c requirements.txt
+pytest>=8.0
+ruff>=0.8
+mypy>=1.13

@@ -5,16 +5,16 @@ correct on its own, independent of whatever the LLM happens to do in
 any given live batch run. No API key, no network call, no LLM needed
 to run this file.
 
-Run with: python test_checkout_policy.py
+Run with: pytest  (from the backend/ folder)
 """
 from checkout_trigger import (
-    CheckoutSession,
+    DISCOUNT_VALUE_APPROVAL_THRESHOLD,
+    MAX_DISCOUNTS_PER_SESSION,
+    MAX_REMINDERS_PER_SESSION,
     CheckoutCase,
+    CheckoutSession,
     check_checkout_action_allowed,
     check_checkout_requires_approval,
-    MAX_REMINDERS_PER_SESSION,
-    MAX_DISCOUNTS_PER_SESSION,
-    DISCOUNT_VALUE_APPROVAL_THRESHOLD,
 )
 
 
@@ -110,27 +110,3 @@ def test_retarget_ad_never_requires_approval():
     case = make_case(cart_value=100000.0)
     requires = check_checkout_requires_approval(case, "send_retarget_ad", {"platform": "meta"})
     assert not requires, "send_retarget_ad must never require approval"
-
-
-if __name__ == "__main__":
-    tests = [
-        test_reminder_allowed_below_limit,
-        test_reminder_blocked_at_limit,
-        test_discount_allowed_below_limit,
-        test_discount_blocked_at_limit,
-        test_escalation_never_gated,
-        test_high_value_discount_requires_approval,
-        test_low_value_discount_does_not_require_approval,
-        test_discount_value_exactly_at_threshold_does_not_require_approval,
-        test_reminder_never_requires_approval_regardless_of_cart_value,
-        test_retarget_ad_never_requires_approval,
-    ]
-    passed = 0
-    for t in tests:
-        try:
-            t()
-            print(f"PASS  {t.__name__}")
-            passed += 1
-        except AssertionError as e:
-            print(f"FAIL  {t.__name__}: {e}")
-    print(f"\n{passed}/{len(tests)} checkout guardrail tests passed")
