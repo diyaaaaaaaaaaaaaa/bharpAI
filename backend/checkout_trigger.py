@@ -46,7 +46,7 @@ from dotenv import load_dotenv
 from google import genai
 from google.genai import types
 
-from agent import MAX_LOOP_ITERATIONS, _call_with_retry
+from agent import MAX_LOOP_ITERATIONS, _call_with_retry, _skip_reply
 from audit_log import log_event
 
 load_dotenv()
@@ -349,6 +349,10 @@ _CHECKOUT_GENERATE_CONFIG = types.GenerateContentConfig(
 # --------------------------------------------------------------------
 
 def run_checkout_case(client: genai.Client, case: CheckoutCase) -> CheckoutCase:
+    # A case that is already closed (or waiting for a human) is never touched again.
+    if case.status != "open":
+        return case
+
     session = case.session
     contents = [
         types.Content(
@@ -389,7 +393,24 @@ def run_checkout_case(client: genai.Client, case: CheckoutCase) -> CheckoutCase:
         contents.append(response.candidates[0].content)
 
         response_parts = []
-        for call in function_calls:
+        for index, call in enumerate(function_calls):
+            if index > 0:
+                # One action per turn: only the first call is judged and run. Every
+                # other call still gets a reply (Gemini requires one per call, in order).
+                result = _skip_reply()
+                log_event(
+                    session.session_id,
+                    "action_skipped",
+                    {
+                        "action": call.name,
+                        "input": dict(call.args),
+                        "reason": result["reason"],
+                        "trigger": "checkout_dropoff",
+                    },
+                )
+                response_parts.append(types.Part.from_function_response(name=call.name, response=result))
+                continue
+
             allowed, reason = check_checkout_action_allowed(case, call.name, call.args)
 
             if not allowed:
@@ -406,10 +427,7 @@ def run_checkout_case(client: genai.Client, case: CheckoutCase) -> CheckoutCase:
                 # Approval is checked BEFORE anything runs. A waiting action never
                 # reaches the executor: the case stops here and a human decides.
                 _hold_for_approval(case, call.name, dict(call.args))
-                response_parts.append(
-                    types.Part.from_function_response(name=call.name, response={"status": "pending_approval"})
-                )
-                break
+                result = {"status": "pending_approval"}
             else:
                 result = execute_checkout_action(call.name, call.args, case)
                 log_event(
