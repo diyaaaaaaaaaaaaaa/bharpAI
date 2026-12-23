@@ -17,12 +17,16 @@ This is a full second vertical, not a stub:
   - its own run loop and its own honest metrics
 
 What it deliberately reuses rather than re-derives:
-  - agent._call_with_retry / agent._generate_with_timeout: the
-    model-fallback-chain + per-call-timeout + backoff machinery. That
-    plumbing is fragile infrastructure that took real debugging to get
-    right (see the payment engine's "what broke" story) -- a second
-    trigger source shouldn't have to re-learn those lessons from
-    scratch just because it needs a different tool schema and prompt.
+  - engine.py: the one agent loop, and the order every action goes
+    through (open -> validate -> policy -> approval -> prepare ->
+    execute). This file only supplies its own case, tools, validation,
+    policy, approval rule, executor, prompt and first message.
+  - llm_client.py (used by the engine): the model-fallback-chain +
+    per-call-timeout + backoff machinery. That plumbing is fragile
+    infrastructure that took real debugging to get right (see the
+    payment engine's "what broke" story) -- a second trigger source
+    shouldn't have to re-learn those lessons from scratch just because
+    it needs a different tool schema and prompt.
   - audit_log.log_event: the same JSON-lines audit trail, so a judge
     (or you) can see payment-recovery and checkout-recovery decisions
     interleaved in one place, tagged by trigger, instead of two
@@ -49,8 +53,8 @@ from google.genai import types
 
 import trail
 import untrusted
-from agent import MAX_LOOP_ITERATIONS, _call_with_retry, _reply_name, _skip_reply
 from audit_log import log_event
+from engine import Trigger, run
 from limits import (
     DISCOUNT_VALUE_APPROVAL_THRESHOLD,
     MAX_DISCOUNT_PERCENT,
@@ -58,19 +62,16 @@ from limits import (
     MAX_DISCOUNTS_PER_SESSION,
     MAX_REMINDERS_PER_SESSION,
     MAX_RETARGET_ADS_PER_SESSION,
-    MAX_SKIPPED_SAVED_PER_TURN,
     MIN_DISCOUNT_PERCENT,
     discount_value,
 )
 from messages import (
     TEMPLATES,
-    MessageNotSent,
-    mask_codes,
     prepare_checkout_action,
     template_ids,
     template_menu,
 )
-from schemas import CHECKOUT_ACTIONS, InvalidArguments, describe_raw, validate_action
+from schemas import CHECKOUT_ACTIONS
 
 load_dotenv()
 
@@ -412,198 +413,37 @@ _CHECKOUT_GENERATE_CONFIG = types.GenerateContentConfig(
 
 
 # --------------------------------------------------------------------
-# 6. Run loop -- structurally identical to agent.run_case (diagnose ->
-#    propose -> gate -> execute -> log -> repeat until a stopping
-#    condition), reusing agent._call_with_retry for the actual API
-#    call so the fallback/timeout/backoff behavior is identical too.
+# 6. Run loop -- the loop itself is engine.py's, shared with the payment
+#    trigger. This trigger only hands the engine its own pieces; the
+#    engine runs them in its one fixed order. Built when this module is
+#    imported, so a missing policy or approval rule stops the program at
+#    startup.
 # --------------------------------------------------------------------
 
+def _hold_details(case: CheckoutCase, args: dict) -> dict:
+    # Saved with an approval request: the value of the discount that made it need approval.
+    return {"discount_value": round(case.session.cart_value * (args.get("percent_off", 0) / 100.0), 2)}
+
+
+CHECKOUT_TRIGGER = Trigger(
+    name="checkout_recovery",
+    log_extra={"trigger": "checkout_dropoff"},
+    case_id=lambda case: case.session.session_id,
+    config=_CHECKOUT_GENERATE_CONFIG,
+    first_message=untrusted.checkout_user_message,
+    actions=CHECKOUT_ACTIONS,
+    policy=lambda case, name, args: check_checkout_action_allowed(case, name, args),
+    approval=lambda case, name, args: check_checkout_requires_approval(case, name, args),
+    approval_details=_hold_details,
+    prepare=prepare_checkout_action,
+    # Looked up when called (not captured now), so tests can swap the executor for a spy.
+    execute=lambda name, args, case: execute_checkout_action(name, args, case),
+    update_state=lambda case, name, result: _update_checkout_case_state(case, name, result),
+)
+
+
 def run_checkout_case(client: genai.Client, case: CheckoutCase) -> CheckoutCase:
-    # A case that is already closed (or waiting for a human) is never touched again.
-    if case.status != "open":
-        return case
-
-    session = case.session
-    contents = [
-        types.Content(
-            role="user",
-            parts=[
-                types.Part.from_text(text=untrusted.checkout_user_message(case))
-            ],
-        )
-    ]
-
-    for turn in range(1, MAX_LOOP_ITERATIONS + 1):
-        response = _call_with_retry(client, contents, config=_CHECKOUT_GENERATE_CONFIG)
-
-        if response.text:
-            log_event(session.session_id, "reasoning", {"text": response.text, "trigger": "checkout_dropoff"})
-            trail.add_reasoning(case, turn, response.text)
-
-        function_calls = response.function_calls or []
-        if not function_calls:
-            # The model ended its turn without calling a tool -- distinct
-            # from actually exhausting MAX_LOOP_ITERATIONS. Logging these
-            # separately is what caught the bug where most "unresolved"
-            # cases were mislabeled "max_iterations_reached" after just
-            # one turn; see checkout_trigger.py's module docstring / the
-            # README's "what broke" section for the real story.
-            case.close_reason = "model_ended_turn_without_further_action"
-            break
-
-        contents.append(response.candidates[0].content)
-
-        response_parts = []
-        skipped_calls = 0
-        for index, call in enumerate(function_calls):
-            if index > 0:
-                # One action per turn: only the first call is judged and run. Every
-                # other call still gets a reply (Gemini requires one per call, in order).
-                result = _skip_reply()
-                skipped_calls += 1
-                if skipped_calls <= MAX_SKIPPED_SAVED_PER_TURN:
-                    trail.add_action(case, turn, call.name, None, "skipped", result["reason"])
-                    log_event(
-                        session.session_id,
-                        "action_skipped",
-                        {
-                            "action": call.name,
-                            "input": dict(call.args),
-                            "reason": result["reason"],
-                            "trigger": "checkout_dropoff",
-                        },
-                    )
-                response_parts.append(types.Part.from_function_response(name=_reply_name(call), response=result))
-                continue
-
-            try:
-                clean_args = validate_action(CHECKOUT_ACTIONS, call.name, call.args)
-            except InvalidArguments as problem:
-                # Bad arguments never reach policy, approval or the executor, and are not
-                # counted as an attempt, a block or an approval request. The bad turn still
-                # uses up one of the turns, so a model that keeps doing this ends safely.
-                result = {"error": "invalid_arguments", "reason": str(problem)}
-                trail.add_action(case, turn, call.name, None, "invalid", str(problem))
-                log_event(
-                    session.session_id,
-                    "action_invalid",
-                    {
-                        "action": str(call.name),
-                        "input": describe_raw(call.args),
-                        "reason": str(problem),
-                        "trigger": "checkout_dropoff",
-                    },
-                )
-            else:
-                allowed, reason = check_checkout_action_allowed(case, call.name, clean_args)
-
-                if not allowed:
-                    result = {"error": "action_blocked", "reason": reason}
-                    trail.add_action(case, turn, call.name, clean_args, "blocked", reason)
-                    log_event(
-                        session.session_id,
-                        "action_blocked",
-                        {
-                            "action": call.name,
-                            "input": dict(clean_args),
-                            "reason": reason,
-                            "trigger": "checkout_dropoff",
-                        },
-                    )
-                    case.guardrail_blocks.append(
-                        {"action": call.name, "input": dict(clean_args), "reason": reason}
-                    )
-                elif check_checkout_requires_approval(case, call.name, clean_args):
-                    # Approval is checked BEFORE anything runs. A waiting action never
-                    # reaches the executor: the case stops here and a human decides.
-                    _hold_for_approval(case, call.name, dict(clean_args))
-                    result = {"status": "pending_approval"}
-                    trail.add_action(
-                        case, turn, call.name, clean_args, "pending_approval", "Needs human approval before it can run."
-                    )
-                else:
-                    try:
-                        run_args = prepare_checkout_action(case, call.name, clean_args)
-                    except MessageNotSent as problem:
-                        # Our own data was missing or unsafe. Not a model mistake, not a policy
-                        # block, not a contact: nothing is counted and nothing is recorded as sent.
-                        result = {"error": "message_not_sent", "reason": str(problem)}
-                        trail.add_action(case, turn, call.name, clean_args, "message_not_sent", str(problem))
-                        log_event(
-                            session.session_id,
-                            "message_not_sent",
-                            {
-                                "action": call.name,
-                                "template_id": clean_args.get("template_id"),
-                                "channel": clean_args.get("channel"),
-                                "reason": str(problem),
-                                "trigger": "checkout_dropoff",
-                            },
-                        )
-                    else:
-                        result = execute_checkout_action(call.name, run_args, case)
-                        result = mask_codes(result)      # the real code is never saved, logged or shown to the model
-                        trail.add_action(case, turn, call.name, clean_args, "executed", "", result.get("status"))
-                        log_event(
-                            session.session_id,
-                            "action_executed",
-                            {
-                                "action": call.name,
-                                "input": dict(run_args),
-                                "result": result,
-                                "trigger": "checkout_dropoff",
-                            },
-                        )
-                        _update_checkout_case_state(case, call.name, result)
-
-            response_parts.append(types.Part.from_function_response(name=_reply_name(call), response=result))
-
-        if skipped_calls > MAX_SKIPPED_SAVED_PER_TURN:
-            # A flood of extra calls: every one still got its reply above, but only the first few
-            # are saved one by one. One summary keeps the trail and the log small.
-            more = skipped_calls - MAX_SKIPPED_SAVED_PER_TURN
-            trail.add_skipped_summary(case, turn, more)
-            log_event(session.session_id, "action_skipped_more", {"count": more, "trigger": "checkout_dropoff"})
-
-        contents.append(types.Content(role="user", parts=response_parts))
-
-        if case.status != "open":
-            break
-
-    if case.status == "open":
-        case.status = "unresolved"
-        # Honest reason: either the model genuinely used up every turn
-        # without closing (rare, and a real bug if it happens often),
-        # or it ended its turn early without proposing a further tool
-        # call (the actual common case -- see close_reason set above).
-        reason = case.close_reason or "max_iterations_reached"
-        log_event(
-            session.session_id,
-            "case_closed",
-            {"status": "unresolved", "reason": reason, "trigger": "checkout_dropoff"},
-        )
-
-    return case
-
-
-def _hold_for_approval(case: CheckoutCase, action_name: str, action_input: dict) -> None:
-    """
-    Park an action that needs human approval. Nothing is executed and no counter moves.
-    `pending_action` holds the exact action and arguments, so what a human approves is
-    exactly what would run.
-    """
-    discount_value = round(case.session.cart_value * (action_input.get("percent_off", 0) / 100.0), 2)
-    log_event(
-        case.session.session_id,
-        "requires_approval",
-        {"action": action_name, "input": action_input, "discount_value": discount_value, "trigger": "checkout_dropoff"},
-    )
-    case.approval_flags.append({"action": action_name, "input": action_input, "discount_value": discount_value})
-    case.pending_action = {"action": action_name, "input": action_input}
-    case.status = "pending_approval"
-    case.history.append(
-        {"action": action_name, "result": {"status": "pending_approval"}, "requires_approval": True}
-    )
+    return run(CHECKOUT_TRIGGER, client, case)
 
 
 def _update_checkout_case_state(case: CheckoutCase, action_name: str, result: dict):

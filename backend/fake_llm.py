@@ -1,13 +1,12 @@
 """
 Test support: a fake LLM and case builders. Never calls Gemini.
 
-The agent loops call `_call_with_retry(client, contents, ...)` and read
+The engine (engine.py) calls `call_with_retry(client, contents, config)` and reads
 `.text`, `.function_calls` and `.candidates[0].content` from the reply.
 FakeLLM stands in for that function and plays back a script of turns.
 
 Tests should go through `run_payment` and `run_checkout` below instead of
-calling the loops directly, so that when the two loops are merged into one
-engine only this file needs to change.
+calling the loop directly, so that only this file knows how the model is patched.
 """
 from dataclasses import dataclass, field
 from types import SimpleNamespace
@@ -18,6 +17,7 @@ from google.genai import types
 
 import agent
 import checkout_trigger
+import engine
 from checkout_trigger import CheckoutCase, CheckoutSession
 from models import RecoveryCase, Transaction
 
@@ -127,7 +127,7 @@ def checkout_spy() -> ExecutorSpy:
 def run_payment(llm: FakeLLM, case: RecoveryCase, spy: ExecutorSpy | None = None) -> RecoveryCase:
     """Run the payment loop against the fake model (no real client is needed)."""
     no_client: Any = None
-    with patch.object(agent, "_call_with_retry", llm):
+    with patch.object(engine, "call_with_retry", llm):
         if spy is None:
             return agent.run_case(no_client, case)
         with patch.object(agent, "execute_tool", spy):
@@ -137,7 +137,7 @@ def run_payment(llm: FakeLLM, case: RecoveryCase, spy: ExecutorSpy | None = None
 def run_checkout(llm: FakeLLM, case: CheckoutCase, spy: ExecutorSpy | None = None) -> CheckoutCase:
     """Run the checkout loop against the fake model (no real client is needed)."""
     no_client: Any = None
-    with patch.object(checkout_trigger, "_call_with_retry", llm):
+    with patch.object(engine, "call_with_retry", llm):
         if spy is None:
             return checkout_trigger.run_checkout_case(no_client, case)
         with patch.object(checkout_trigger, "execute_checkout_action", spy):

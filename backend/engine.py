@@ -1,0 +1,269 @@
+"""
+The one agent loop, shared by every trigger (payment recovery, checkout recovery).
+
+A trigger supplies a `Trigger` (below): its case, tools, validation, policy, approval rule,
+executor, prompt and first message. It never supplies the loop. The loop, and the order every
+proposed action goes through, live here and only here:
+
+    case still open -> validate -> policy -> approval -> prepare -> execute
+
+- The LLM proposes. Nothing it says skips a step.
+- A trigger cannot skip or reorder a step: it only hands over the functions for each step, and
+  `_judge_and_run` below is the only place that calls them.
+- A trigger with no policy, or no approval rule, cannot be built (see `Trigger.__post_init__`).
+  Triggers are built when their module is imported, so this fails at startup, never mid-run.
+- Only the first call of a turn is judged. Extra calls get a `skipped` reply (one action per turn).
+"""
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from typing import Any
+
+from google import genai
+from google.genai import types
+
+import trail
+from audit_log import log_event
+from limits import MAX_SKIPPED_SAVED_PER_TURN
+from llm_client import call_with_retry
+from messages import MessageNotSent, mask_codes
+from schemas import InvalidArguments, describe_raw, validate_action
+
+MAX_LOOP_ITERATIONS = 5      # hard safety cap so a bug can never loop forever
+
+
+class EngineConfigError(ValueError):
+    """A trigger was built with a missing or wrong piece. Raised at startup, never mid-run."""
+
+
+class _NeverNeedsApproval:
+    """The explicit way for a trigger to say "no action of mine ever needs a human"."""
+
+    def __repr__(self) -> str:
+        return "NEVER_NEEDS_APPROVAL"
+
+
+NEVER_NEEDS_APPROVAL = _NeverNeedsApproval()
+
+
+@dataclass(frozen=True)
+class Trigger:
+    """
+    Everything a trigger source supplies. Every field is required (there are no defaults), and
+    `policy` and `approval` must be real: a missing one fails when the Trigger is built.
+
+    name              label for error messages
+    log_extra         extra fields added to the END of every audit event ({} if none)
+    case_id           case -> id used in the audit log
+    config            Gemini config: this trigger's system prompt and tools
+    first_message     case -> the first user message
+    actions           the validation registry: action name -> Pydantic model (schemas.py)
+    policy            (case, name, args) -> (allowed, reason)
+    approval          (case, name, args) -> bool, or NEVER_NEEDS_APPROVAL (must be written out)
+    approval_details  (case, args) -> extra fields saved with an approval request
+    prepare           (case, name, args) -> args to run (may raise MessageNotSent)
+    execute           (name, args, case) -> result dict
+    update_state      (case, name, result) -> None: counters, status and history after a run
+    """
+
+    name: str
+    log_extra: Mapping[str, Any]
+    case_id: Callable[[Any], str]
+    config: types.GenerateContentConfig
+    first_message: Callable[[Any], str]
+    actions: Mapping[str, Any]
+    policy: Callable[[Any, Any, dict], tuple[bool, str]]
+    approval: Callable[[Any, Any, dict], bool] | _NeverNeedsApproval
+    approval_details: Callable[[Any, dict], dict]
+    prepare: Callable[[Any, str, dict], dict]
+    execute: Callable[[str, dict, Any], dict]
+    update_state: Callable[[Any, str, dict], None]
+
+    def __post_init__(self) -> None:
+        if not (isinstance(self.name, str) and self.name):
+            raise EngineConfigError("a trigger needs a name")
+        if not callable(self.policy):
+            raise EngineConfigError(f"trigger {self.name!r} has no policy: refusing to start")
+        if not (callable(self.approval) or self.approval is NEVER_NEEDS_APPROVAL):
+            raise EngineConfigError(
+                f"trigger {self.name!r} has no approval rule: refusing to start "
+                "(say NEVER_NEEDS_APPROVAL out loud if that is really intended)"
+            )
+        if not (isinstance(self.actions, Mapping) and self.actions):
+            raise EngineConfigError(f"trigger {self.name!r} has no actions to validate against")
+        if not isinstance(self.log_extra, Mapping):
+            raise EngineConfigError(f"trigger {self.name!r}: log_extra must be a mapping ({{}} if none)")
+        if self.config is None:
+            raise EngineConfigError(f"trigger {self.name!r} has no model config (prompt and tools)")
+        for step in ("case_id", "first_message", "approval_details", "prepare", "execute", "update_state"):
+            if not callable(getattr(self, step)):
+                raise EngineConfigError(f"trigger {self.name!r}: {step} must be a function")
+
+
+def _reply_name(call: Any) -> str:
+    # The reply must carry the call's name. A junk name (not text) gets an empty name, so
+    # building the reply can never crash and end the case.
+    return call.name if isinstance(call.name, str) else ""
+
+
+def _skip_reply() -> dict:
+    return {
+        "status": "skipped",
+        "reason": (
+            "Only one action runs per turn, and only your first call was judged. "
+            "Choose again if you still need this."
+        ),
+    }
+
+
+def _log(trigger: Trigger, case_id: str, event: str, details: dict) -> None:
+    log_event(case_id, event, {**details, **trigger.log_extra})
+
+
+def _hold_for_approval(trigger: Trigger, case: Any, case_id: str, action_name: str, action_input: dict) -> None:
+    """
+    Park an action that needs human approval. Nothing is executed and no counter moves.
+    `pending_action` holds the exact action and arguments, so what a human approves is
+    exactly what would run.
+    """
+    details = trigger.approval_details(case, action_input)
+    _log(trigger, case_id, "requires_approval", {"action": action_name, "input": action_input, **details})
+    case.approval_flags.append({"action": action_name, "input": action_input, **details})
+    case.pending_action = {"action": action_name, "input": action_input}
+    case.status = "pending_approval"
+    case.history.append(
+        {"action": action_name, "result": {"status": "pending_approval"}, "requires_approval": True}
+    )
+
+
+def _judge_and_run(trigger: Trigger, case: Any, case_id: str, turn: int, call: Any) -> dict:
+    """
+    THE ORDER, in one place. The case is open here (checked before the first turn, and the loop
+    stops as soon as it is not). Then, for the one call being judged:
+    validate -> policy -> approval -> prepare -> execute. Returns the reply for the model.
+    """
+    # 1. validate
+    try:
+        clean_args = validate_action(trigger.actions, call.name, call.args)
+    except InvalidArguments as problem:
+        # Bad arguments never reach policy, approval or the executor, and are not
+        # counted as an attempt, a block or an approval request. The bad turn still
+        # uses up one of the turns, so a model that keeps doing this ends safely.
+        trail.add_action(case, turn, call.name, None, "invalid", str(problem))
+        _log(
+            trigger, case_id, "action_invalid",
+            {"action": str(call.name), "input": describe_raw(call.args), "reason": str(problem)},
+        )
+        return {"error": "invalid_arguments", "reason": str(problem)}
+
+    # 2. policy
+    allowed, reason = trigger.policy(case, call.name, clean_args)
+    if not allowed:
+        trail.add_action(case, turn, call.name, clean_args, "blocked", reason)
+        _log(trigger, case_id, "action_blocked", {"action": call.name, "input": dict(clean_args), "reason": reason})
+        # Record the block on the case itself, not just in the log file -- this is what lets
+        # main.py surface a real "guardrail activations" count and the dashboard show it.
+        case.guardrail_blocks.append({"action": call.name, "input": dict(clean_args), "reason": reason})
+        return {"error": "action_blocked", "reason": reason}
+
+    # 3. approval -- checked BEFORE anything runs. A waiting action never reaches the executor:
+    #    the case stops here and a human decides.
+    if trigger.approval is not NEVER_NEEDS_APPROVAL and trigger.approval(case, call.name, clean_args):  # type: ignore[operator]
+        _hold_for_approval(trigger, case, case_id, call.name, dict(clean_args))
+        trail.add_action(
+            case, turn, call.name, clean_args, "pending_approval", "Needs human approval before it can run."
+        )
+        return {"status": "pending_approval"}
+
+    # 4. prepare
+    try:
+        run_args = trigger.prepare(case, call.name, clean_args)
+    except MessageNotSent as problem:
+        # Our own data was missing or unsafe. Not a model mistake, not a policy
+        # block, not a contact: nothing is counted and nothing is recorded as sent.
+        trail.add_action(case, turn, call.name, clean_args, "message_not_sent", str(problem))
+        _log(
+            trigger, case_id, "message_not_sent",
+            {
+                "action": call.name,
+                "template_id": clean_args.get("template_id"),
+                "channel": clean_args.get("channel"),
+                "reason": str(problem),
+            },
+        )
+        return {"error": "message_not_sent", "reason": str(problem)}
+
+    # 5. execute
+    result = trigger.execute(call.name, run_args, case)
+    result = mask_codes(result)      # the real code is never saved, logged or shown to the model
+    trail.add_action(case, turn, call.name, clean_args, "executed", "", result.get("status"))
+    _log(trigger, case_id, "action_executed", {"action": call.name, "input": dict(run_args), "result": result})
+    trigger.update_state(case, call.name, result)
+    return result
+
+
+def run(trigger: Trigger, client: genai.Client, case: Any) -> Any:
+    # A case that is already closed (or waiting for a human) is never touched again.
+    if case.status != "open":
+        return case
+
+    case_id = trigger.case_id(case)
+    contents = [types.Content(role="user", parts=[types.Part.from_text(text=trigger.first_message(case))])]
+
+    for turn in range(1, MAX_LOOP_ITERATIONS + 1):
+        response = call_with_retry(client, contents, trigger.config)
+
+        if response.text:
+            _log(trigger, case_id, "reasoning", {"text": response.text})
+            trail.add_reasoning(case, turn, response.text)
+
+        function_calls = response.function_calls or []
+        if not function_calls:
+            # The model ended its turn without calling a tool -- distinct from actually
+            # exhausting MAX_LOOP_ITERATIONS, and logged separately for that reason.
+            case.close_reason = "model_ended_turn_without_further_action"
+            break
+
+        # Gemini needs to see its own function_call turn reflected back
+        # alongside your function_response turn on the next call.
+        contents.append(response.candidates[0].content)
+
+        response_parts = []
+        skipped_calls = 0
+        for index, call in enumerate(function_calls):
+            if index > 0:
+                # One action per turn: only the first call is judged and run. Every
+                # other call still gets a reply (Gemini requires one per call, in order).
+                result = _skip_reply()
+                skipped_calls += 1
+                if skipped_calls <= MAX_SKIPPED_SAVED_PER_TURN:
+                    trail.add_action(case, turn, call.name, None, "skipped", result["reason"])
+                    _log(
+                        trigger, case_id, "action_skipped",
+                        {"action": call.name, "input": dict(call.args), "reason": result["reason"]},
+                    )
+            else:
+                result = _judge_and_run(trigger, case, case_id, turn, call)
+            response_parts.append(types.Part.from_function_response(name=_reply_name(call), response=result))
+
+        if skipped_calls > MAX_SKIPPED_SAVED_PER_TURN:
+            # A flood of extra calls: every one still got its reply above, but only the first few
+            # are saved one by one. One summary keeps the trail and the log small.
+            more = skipped_calls - MAX_SKIPPED_SAVED_PER_TURN
+            trail.add_skipped_summary(case, turn, more)
+            _log(trigger, case_id, "action_skipped_more", {"count": more})
+
+        contents.append(types.Content(role="user", parts=response_parts))
+
+        if case.status != "open":
+            break
+
+    if case.status == "open":
+        # Safety cap hit without a clean resolution, or the model stopped early -- always
+        # close honestly instead of leaving it in limbo.
+        case.status = "unresolved"
+        _log(
+            trigger, case_id, "case_closed",
+            {"status": "unresolved", "reason": case.close_reason or "max_iterations_reached"},
+        )
+
+    return case
