@@ -6,6 +6,7 @@ These tests fail if either side changes without the other.
 import pytest
 
 import limits
+import messages
 from checkout_trigger import CHECKOUT_TOOLS
 from schemas import CHECKOUT_ACTIONS, PAYMENT_ACTIONS
 from tools import TOOLS
@@ -125,3 +126,42 @@ def test_descriptions_state_the_limits_in_words():
         )
         for number in numbers:
             assert str(number) in words, f"{action}: the limit {number} is not mentioned in its description"
+
+
+# ---- the model picks a template and a channel, never text ----------------------------------
+
+def _all_property_names(tools):
+    return {(t["name"], p) for t in tools for p in t["parameters"]["properties"]}
+
+
+def test_no_tool_lets_the_model_send_free_text_or_a_code():
+    for name, prop in _all_property_names(TOOLS) | _all_property_names(CHECKOUT_TOOLS):
+        assert prop not in ("message", "code", "text", "body"), f"{name} still takes {prop!r}"
+
+
+def test_template_ids_in_the_tools_match_the_registry():
+    for tools, action, engine in ((TOOLS, "send_recovery_message", "payment"),
+                                  (CHECKOUT_TOOLS, "send_cart_reminder", "checkout")):
+        spec = _tool(tools, action)["parameters"]
+        registry_ids = sorted(i for i, t in messages.TEMPLATES.items() if t.engine == engine)
+        assert sorted(spec["properties"]["template_id"]["enum"]) == registry_ids
+        assert set(spec["required"]) == {"template_id", "channel"}
+        # the model is told what each template is for
+        description = _tool(tools, action)["description"]
+        for template_id in registry_ids:
+            assert template_id in description
+            assert messages.TEMPLATES[template_id].use in description
+
+
+def test_the_discount_tool_takes_only_a_percent():
+    spec = _tool(CHECKOUT_TOOLS, "offer_discount_code")["parameters"]
+    assert list(spec["properties"]) == ["percent_off"] and spec["required"] == ["percent_off"]
+
+
+def test_the_channels_in_the_tools_are_allowed_by_every_template():
+    for tools, action, engine in ((TOOLS, "send_recovery_message", "payment"),
+                                  (CHECKOUT_TOOLS, "send_cart_reminder", "checkout")):
+        channels = set(_tool(tools, action)["parameters"]["properties"]["channel"]["enum"])
+        for template in messages.TEMPLATES.values():
+            if template.engine == engine:
+                assert channels == set(template.channels)

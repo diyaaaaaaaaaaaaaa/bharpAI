@@ -17,6 +17,7 @@ from limits import (
     MIN_ALT_METHODS,
     MIN_RETRY_DELAY_MINUTES,
 )
+from messages import template_ids, template_menu
 from schemas import PAYMENT_METHODS
 
 TOOLS: list[dict[str, Any]] = [
@@ -44,7 +45,11 @@ TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "send_recovery_message",
-        "description": "Send a recovery nudge to the customer.",
+        "description": (
+            "Send the customer a recovery message. You choose a template and a channel; the "
+            "wording is fixed and filled in by the system, you cannot write your own text. "
+            f"Templates: {template_menu('payment')}"
+        ),
         "parameters": {
             "type": "object",
             "properties": {
@@ -52,12 +57,13 @@ TOOLS: list[dict[str, Any]] = [
                     "type": "string",
                     "enum": ["sms", "whatsapp", "email"],
                 },
-                "message": {
+                "template_id": {
                     "type": "string",
-                    "description": "The exact message to send",
+                    "enum": template_ids("payment"),
+                    "description": "Which approved message to send",
                 },
             },
-            "required": ["channel", "message"],
+            "required": ["channel", "template_id"],
         },
     },
     {
@@ -149,6 +155,8 @@ def execute_tool(name: str, tool_input: dict, case) -> dict:
         return {
             "status": "payment_completed" if succeeded else "sent_no_response",
             "channel": tool_input["channel"],
+            "template_id": tool_input["template_id"],
+            "message": tool_input["message"],
         }
 
     if name == "offer_alt_method":

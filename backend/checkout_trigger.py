@@ -59,6 +59,13 @@ from limits import (
     MIN_DISCOUNT_PERCENT,
     discount_value,
 )
+from messages import (
+    TEMPLATES,
+    MessageNotSent,
+    prepare_checkout_action,
+    template_ids,
+    template_menu,
+)
 from schemas import CHECKOUT_ACTIONS, InvalidArguments, describe_raw, validate_action
 
 load_dotenv()
@@ -115,14 +122,22 @@ class CheckoutCase:
 CHECKOUT_TOOLS: list[dict[str, Any]] = [
     {
         "name": "send_cart_reminder",
-        "description": "Send a reminder nudge about the abandoned cart.",
+        "description": (
+            "Send a reminder about the abandoned cart. You choose a template and a channel; the "
+            "wording is fixed and filled in by the system, you cannot write your own text. "
+            f"Templates: {template_menu('checkout')}"
+        ),
         "parameters": {
             "type": "object",
             "properties": {
                 "channel": {"type": "string", "enum": ["sms", "whatsapp", "email", "push"]},
-                "message": {"type": "string", "description": "The exact message to send"},
+                "template_id": {
+                    "type": "string",
+                    "enum": template_ids("checkout"),
+                    "description": "Which approved message to send",
+                },
             },
-            "required": ["channel", "message"],
+            "required": ["channel", "template_id"],
         },
     },
     {
@@ -133,7 +148,8 @@ CHECKOUT_TOOLS: list[dict[str, Any]] = [
             "a default first move. Limits: "
             f"{MIN_DISCOUNT_PERCENT}-{MAX_DISCOUNT_PERCENT}% off, at most "
             f"\u20b9{MAX_DISCOUNT_VALUE_RUPEES} of discount per session, "
-            f"{MAX_DISCOUNTS_PER_SESSION} code per session. Over-limit requests are rejected, not reduced."
+            f"{MAX_DISCOUNTS_PER_SESSION} code per session. Over-limit requests are rejected, not reduced. "
+            "You choose only the percent; the system creates the code."
         ),
         "parameters": {
             "type": "object",
@@ -144,9 +160,8 @@ CHECKOUT_TOOLS: list[dict[str, Any]] = [
                     "maximum": MAX_DISCOUNT_PERCENT,
                     "description": f"Whole percent, {MIN_DISCOUNT_PERCENT} to {MAX_DISCOUNT_PERCENT}",
                 },
-                "code": {"type": "string"},
             },
-            "required": ["percent_off", "code"],
+            "required": ["percent_off"],
         },
     },
     {
@@ -242,6 +257,14 @@ def check_checkout_action_allowed(case: CheckoutCase, action_name: str, action_i
                 f"A {percent_off}% discount on this cart is worth more than the "
                 f"\u20b9{MAX_DISCOUNT_VALUE_RUPEES} limit per session. Choose a smaller percentage."
             )
+    if action_name == "send_cart_reminder":
+        stages = TEMPLATES[action_input["template_id"]].stages if action_input.get("template_id") in TEMPLATES else None
+        if stages is not None and case.session.drop_off_stage not in stages:
+            return False, (
+                f"Template {action_input['template_id']} is only for customers who left at the payment "
+                f"or OTP stage. This customer left at '{case.session.drop_off_stage}'. "
+                f"Choose a different template."
+            )
     if action_name == "send_retarget_ad" and case.ads_sent >= MAX_RETARGET_ADS_PER_SESSION:
         return False, (
             f"A retargeting ad has already been queued (limit {MAX_RETARGET_ADS_PER_SESSION} "
@@ -305,6 +328,8 @@ def execute_checkout_action(name: str, tool_input: dict, case: CheckoutCase) -> 
             return {
                 "status": "checkout_completed" if succeeded else "sent_no_response",
                 "channel": tool_input["channel"],
+                "template_id": tool_input["template_id"],
+                "message": tool_input["message"],
             }
         if name == "offer_discount_code":
             return {
@@ -491,18 +516,36 @@ def run_checkout_case(client: genai.Client, case: CheckoutCase) -> CheckoutCase:
                     _hold_for_approval(case, call.name, dict(clean_args))
                     result = {"status": "pending_approval"}
                 else:
-                    result = execute_checkout_action(call.name, clean_args, case)
-                    log_event(
-                        session.session_id,
-                        "action_executed",
-                        {
-                            "action": call.name,
-                            "input": dict(clean_args),
-                            "result": result,
-                            "trigger": "checkout_dropoff",
-                        },
-                    )
-                    _update_checkout_case_state(case, call.name, result)
+                    try:
+                        run_args = prepare_checkout_action(case, call.name, clean_args)
+                    except MessageNotSent as problem:
+                        # Our own data was missing or unsafe. Not a model mistake, not a policy
+                        # block, not a contact: nothing is counted and nothing is recorded as sent.
+                        result = {"error": "message_not_sent", "reason": str(problem)}
+                        log_event(
+                            session.session_id,
+                            "message_not_sent",
+                            {
+                                "action": call.name,
+                                "template_id": clean_args.get("template_id"),
+                                "channel": clean_args.get("channel"),
+                                "reason": str(problem),
+                                "trigger": "checkout_dropoff",
+                            },
+                        )
+                    else:
+                        result = execute_checkout_action(call.name, run_args, case)
+                        log_event(
+                            session.session_id,
+                            "action_executed",
+                            {
+                                "action": call.name,
+                                "input": dict(run_args),
+                                "result": result,
+                                "trigger": "checkout_dropoff",
+                            },
+                        )
+                        _update_checkout_case_state(case, call.name, result)
 
             response_parts.append(types.Part.from_function_response(name=_reply_name(call), response=result))
 

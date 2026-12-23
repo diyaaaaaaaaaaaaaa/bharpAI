@@ -16,6 +16,7 @@ from google import genai
 from google.genai import types
 
 from audit_log import log_event
+from messages import MessageNotSent, prepare_payment_action
 from models import RecoveryCase
 from policy_engine import check_action_allowed, check_requires_approval
 from prompts import SYSTEM_PROMPT
@@ -260,13 +261,30 @@ def run_case(client: genai.Client, case: RecoveryCase):
                     _hold_for_approval(case, call.name, dict(clean_args))
                     result = {"status": "pending_approval"}
                 else:
-                    result = execute_tool(call.name, clean_args, case)
-                    log_event(
-                        txn.transaction_id,
-                        "action_executed",
-                        {"action": call.name, "input": dict(clean_args), "result": result},
-                    )
-                    _update_case_state(case, call.name, result)
+                    try:
+                        run_args = prepare_payment_action(case, call.name, clean_args)
+                    except MessageNotSent as problem:
+                        # Our own data was missing or unsafe. Not a model mistake, not a policy
+                        # block, not a contact: nothing is counted and nothing is recorded as sent.
+                        result = {"error": "message_not_sent", "reason": str(problem)}
+                        log_event(
+                            txn.transaction_id,
+                            "message_not_sent",
+                            {
+                                "action": call.name,
+                                "template_id": clean_args.get("template_id"),
+                                "channel": clean_args.get("channel"),
+                                "reason": str(problem),
+                            },
+                        )
+                    else:
+                        result = execute_tool(call.name, run_args, case)
+                        log_event(
+                            txn.transaction_id,
+                            "action_executed",
+                            {"action": call.name, "input": dict(run_args), "result": result},
+                        )
+                        _update_case_state(case, call.name, result)
 
             response_parts.append(
                 types.Part.from_function_response(name=_reply_name(call), response=result)

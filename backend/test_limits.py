@@ -11,7 +11,9 @@ def test_existing_values_are_unchanged():
     assert limits.MAX_REMINDERS_PER_SESSION == 1
     assert limits.MAX_DISCOUNTS_PER_SESSION == 1
     assert limits.DISCOUNT_VALUE_APPROVAL_THRESHOLD == 300.0
-    assert (limits.MAX_TEXT_LENGTH, limits.MAX_REASON_LENGTH, limits.MAX_CODE_LENGTH) == (500, 300, 32)
+    assert limits.MAX_REASON_LENGTH == 300
+    # MAX_TEXT_LENGTH (500) and MAX_CODE_LENGTH (32) are gone on purpose: the model no longer sends text or codes
+    assert not hasattr(limits, "MAX_TEXT_LENGTH") and not hasattr(limits, "MAX_CODE_LENGTH")
 
 
 def test_new_caps():
@@ -40,3 +42,11 @@ def test_the_modules_still_expose_their_old_names():
     assert checkout_trigger.MAX_REMINDERS_PER_SESSION == limits.MAX_REMINDERS_PER_SESSION
     assert checkout_trigger.MAX_DISCOUNTS_PER_SESSION == limits.MAX_DISCOUNTS_PER_SESSION
     assert checkout_trigger.DISCOUNT_VALUE_APPROVAL_THRESHOLD == limits.DISCOUNT_VALUE_APPROVAL_THRESHOLD
+
+
+def test_message_and_code_limits():
+    assert limits.SMS_MAX_SEPTETS == 160
+    assert limits.MAX_FIELD_LENGTH == 40
+    assert limits.MAX_DIGIT_RUN == 5            # a run of 6 or more digits in a field is refused
+    assert limits.MAX_LINK_LENGTH == 200
+    assert limits.DISCOUNT_CODE_LENGTH == 10

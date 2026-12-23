@@ -39,13 +39,14 @@ def test_retry_blocked_at_limit():
 
 def test_message_allowed_first_time():
     case = make_case(messages_sent=0)
-    allowed, _ = check_action_allowed(case, "send_recovery_message", {"channel": "sms", "message": "hi"})
+    allowed, _ = check_action_allowed(case, "send_recovery_message", {"channel": "sms", "template_id": "PAY_TRY_AGAIN"})
     assert allowed, "Expected the first message to be allowed"
 
 
 def test_message_blocked_second_time():
     case = make_case(messages_sent=MAX_MESSAGES_PER_CASE)
-    allowed, reason = check_action_allowed(case, "send_recovery_message", {"channel": "sms", "message": "hi"})
+    message = {"channel": "sms", "template_id": "PAY_TRY_AGAIN"}
+    allowed, reason = check_action_allowed(case, "send_recovery_message", message)
     assert not allowed, "Expected a second message to be BLOCKED, but it was allowed"
     assert reason
 

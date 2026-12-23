@@ -151,7 +151,8 @@ def test_offer_count_only_goes_up_when_the_offer_really_ran(sim_outcome):
     case, _, _ = _run(run_payment, make_payment_case, Call("offer_alt_method", {"methods": []}), {}, payment_spy)
     assert case.alt_method_offers == 0
     # skipped (second call in the same turn): not run
-    llm = FakeLLM([Turn(calls=[Call("send_recovery_message", {"channel": "sms", "message": "hi"}), offer]),
+    message = Call("send_recovery_message", {"channel": "sms", "template_id": "PAY_TRY_AGAIN"})
+    llm = FakeLLM([Turn(calls=[message, offer]),
                    Turn(calls=[ESCALATE])])
     case = make_payment_case()
     run_payment(llm, case, payment_spy())
@@ -166,7 +167,7 @@ def test_offer_count_only_goes_up_when_the_offer_really_ran(sim_outcome):
 @pytest.mark.parametrize("percent", [1, 2, 14, 15])
 def test_discount_percent_at_or_below_the_maximum_is_allowed(percent, sim_outcome):
     sim_outcome(False)
-    call = Call("offer_discount_code", {"percent_off": percent, "code": "SAVE"})
+    call = Call("offer_discount_code", {"percent_off": percent})
     case, spy, _ = _run(run_checkout, make_checkout_case, call, {"cart_value": 1000.0}, checkout_spy)
     _assert_ran(case, spy, call)
     assert case.discounts_offered == 1
@@ -175,7 +176,7 @@ def test_discount_percent_at_or_below_the_maximum_is_allowed(percent, sim_outcom
 @pytest.mark.parametrize("percent", [16, 17, 50, 100, 10**6])
 def test_discount_percent_above_the_maximum_is_blocked_and_not_reduced(percent, sim_outcome):
     sim_outcome(False)
-    call = Call("offer_discount_code", {"percent_off": percent, "code": "SAVE"})
+    call = Call("offer_discount_code", {"percent_off": percent})
     case, spy, _ = _run(run_checkout, make_checkout_case, call, {"cart_value": 1000.0}, checkout_spy)
     _assert_blocked_by_policy(case, spy, call)
     assert case.discounts_offered == 0
@@ -194,14 +195,14 @@ def _allowed_by_policy_and_waiting(case, spy):
 
 @pytest.mark.parametrize("cart", [5000.0, 4999.99, 100.0])
 def test_discount_value_at_or_below_750_is_not_a_policy_block_15_percent(cart, sim_outcome):
-    call = Call("offer_discount_code", {"percent_off": 15, "code": "SAVE"})
+    call = Call("offer_discount_code", {"percent_off": 15})
     case, spy, _ = _run(run_checkout, make_checkout_case, call, {"cart_value": cart}, checkout_spy)
     assert case.guardrail_blocks == []                              # 15% of 5000 is exactly 750: allowed
 
 
 @pytest.mark.parametrize("cart", [5000.01, 5001.0, 9999.0])
 def test_discount_value_above_750_is_blocked_never_pending(cart, sim_outcome):
-    call = Call("offer_discount_code", {"percent_off": 15, "code": "SAVE"})
+    call = Call("offer_discount_code", {"percent_off": 15})
     case, spy, _ = _run(run_checkout, make_checkout_case, call, {"cart_value": cart}, checkout_spy)
     _assert_blocked_by_policy(case, spy, call)
     assert case.discounts_offered == 0
@@ -210,7 +211,7 @@ def test_discount_value_above_750_is_blocked_never_pending(cart, sim_outcome):
 
 @pytest.mark.parametrize("cart,expect_block", [(7499.99, False), (7500.00, False), (7500.01, True)])
 def test_discount_value_just_below_at_and_above_750_at_10_percent(cart, expect_block, sim_outcome):
-    call = Call("offer_discount_code", {"percent_off": 10, "code": "SAVE"})
+    call = Call("offer_discount_code", {"percent_off": 10})
     case, spy, _ = _run(run_checkout, make_checkout_case, call, {"cart_value": cart}, checkout_spy)
     if expect_block:
         _assert_blocked_by_policy(case, spy, call)
@@ -222,20 +223,20 @@ def test_money_is_compared_exactly_not_with_float_rounding():
     # 8333.333333333334 x 9% is 750.00000000000006 exactly. Float maths rounds it to 750.0 and
     # would let it through; exact maths sees it is over the cap.
     assert 8333.333333333334 * (9 / 100.0) <= 750          # the float trap this test guards against
-    call = Call("offer_discount_code", {"percent_off": 9, "code": "SAVE"})
+    call = Call("offer_discount_code", {"percent_off": 9})
     case, spy, _ = _run(run_checkout, make_checkout_case, call, {"cart_value": 8333.333333333334}, checkout_spy)
     _assert_blocked_by_policy(case, spy, call)
 
 
 def test_an_over_cap_discount_never_becomes_pending_approval_even_when_approval_applies():
-    call = Call("offer_discount_code", {"percent_off": 15, "code": "SAVE"})
+    call = Call("offer_discount_code", {"percent_off": 15})
     case, spy, _ = _run(run_checkout, make_checkout_case, call, {"cart_value": 6000.0}, checkout_spy)   # 900 > 750
     _assert_blocked_by_policy(case, spy, call)
 
 
 def test_one_discount_per_session_still_holds(sim_outcome):
     sim_outcome(False)
-    call = Call("offer_discount_code", {"percent_off": 5, "code": "SAVE"})
+    call = Call("offer_discount_code", {"percent_off": 5})
     case, spy, _ = _run(run_checkout, make_checkout_case, call, {"discounts_offered": 1}, checkout_spy)
     _assert_blocked_by_policy(case, spy, call)
 
@@ -271,7 +272,7 @@ def test_ad_count_only_goes_up_when_the_ad_really_ran(sim_outcome):
     bad_ad = Call("send_retarget_ad", {"platform": "tiktok"})
     case, _, _ = _run(run_checkout, make_checkout_case, bad_ad, {}, checkout_spy)
     assert case.ads_sent == 0                                       # invalid arguments
-    llm = FakeLLM([Turn(calls=[Call("send_cart_reminder", {"channel": "sms", "message": "hi"}), ad]),
+    llm = FakeLLM([Turn(calls=[Call("send_cart_reminder", {"channel": "sms", "template_id": "CART_REMINDER"}), ad]),
                    Turn(calls=[ESCALATE])])
     case = make_checkout_case()
     run_checkout(llm, case, checkout_spy())
@@ -292,11 +293,11 @@ PAYMENT_WORST = [
     Call("offer_alt_method", {"methods": METHODS[:1]}),
 ]
 CHECKOUT_WORST = [
-    Call("offer_discount_code", {"percent_off": 100, "code": "FREE"}),
-    Call("offer_discount_code", {"percent_off": 16, "code": "FREE"}),
+    Call("offer_discount_code", {"percent_off": 100}),
+    Call("offer_discount_code", {"percent_off": 16}),
     Call("send_retarget_ad", {"platform": "meta"}),
     Call("send_retarget_ad", {"platform": "google"}),
-    Call("offer_discount_code", {"percent_off": 15, "code": "FREE"}),     # 15% of 6000 = 900 > 750
+    Call("offer_discount_code", {"percent_off": 15}),     # 15% of 6000 = 900 > 750
 ]
 
 

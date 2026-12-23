@@ -60,7 +60,7 @@ CHECKOUT = Agent(
     count_field="discounts_offered",
     over_limit={"cart_value": 5000.0},   # 10% of 5000 = 500, above the 300 limit
     at_limit={"cart_value": 3000.0},     # 10% of 3000 = 300, exactly at the limit
-    approval_call=Call("offer_discount_code", {"percent_off": 10, "code": "SAVE10"}),
+    approval_call=Call("offer_discount_code", {"percent_off": 10}),
     exhausted={"discounts_offered": 1},
 )
 AGENTS = [pytest.param(PAYMENT, id="payment"), pytest.param(CHECKOUT, id="checkout")]

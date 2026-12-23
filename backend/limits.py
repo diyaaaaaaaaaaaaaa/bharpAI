@@ -27,10 +27,15 @@ MAX_DISCOUNT_VALUE_RUPEES = 750             # most discount (rupees) one session
 MAX_RETARGET_ADS_PER_SESSION = 1
 
 # ---- text limits (argument validation, schemas.py) -----------------------------------------
-MAX_TEXT_LENGTH = 500       # messages
 MAX_REASON_LENGTH = 300     # escalation / close-out reasons
-MAX_CODE_LENGTH = 32        # discount codes
 MAX_ERROR_LENGTH = 300      # length of the validation reason sent back to the model
+
+# ---- customer messages (messages.py) -----------------------------------------------------------
+SMS_MAX_SEPTETS = 160       # GSM-7 length of a filled-in SMS (some characters count as two)
+MAX_FIELD_LENGTH = 40       # longest business name etc. allowed in a message
+MAX_DIGIT_RUN = 5           # a run of 6 or more digits in a field is refused (could look like an OTP)
+MAX_LINK_LENGTH = 200
+DISCOUNT_CODE_LENGTH = 10   # random characters after "BH-"
 
 
 def discount_value(cart_value: float, percent_off: int | float) -> Decimal:

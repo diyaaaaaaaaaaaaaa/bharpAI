@@ -46,7 +46,7 @@ LONG = "x" * 501
 
 PAYMENT_BAD = [
     ("unknown_action", Call("refund_everything", {"amount": 1})),
-    ("other_agents_action", Call("offer_discount_code", {"percent_off": 10, "code": "A"})),
+    ("other_agents_action", Call("offer_discount_code", {"percent_off": 10})),
     ("action_name_not_text", Call(123, {})),
     ("action_name_missing", Call(None, {})),
     ("no_arguments_at_all", Call("retry_payment", None)),
@@ -64,13 +64,18 @@ PAYMENT_BAD = [
     ("nan", Call("retry_payment", {"delay_minutes": math.nan})),
     ("infinity", Call("retry_payment", {"delay_minutes": math.inf})),
     ("negative_infinity", Call("retry_payment", {"delay_minutes": -math.inf})),
-    ("unknown_channel", Call("send_recovery_message", {"channel": "pigeon", "message": "hi"})),
-    ("channel_not_text", Call("send_recovery_message", {"channel": 7, "message": "hi"})),
-    ("empty_message", Call("send_recovery_message", {"channel": "sms", "message": ""})),
-    ("blank_message", Call("send_recovery_message", {"channel": "sms", "message": "   "})),
-    ("very_long_message", Call("send_recovery_message", {"channel": "sms", "message": LONG})),
-    ("message_not_text", Call("send_recovery_message", {"channel": "sms", "message": 5})),
-    ("missing_message", Call("send_recovery_message", {"channel": "sms"})),
+    ("unknown_channel", Call("send_recovery_message", {"channel": "pigeon", "template_id": "PAY_TRY_AGAIN"})),
+    ("channel_not_text", Call("send_recovery_message", {"channel": 7, "template_id": "PAY_TRY_AGAIN"})),
+    ("unknown_template", Call("send_recovery_message", {"channel": "sms", "template_id": "PAY_MADE_UP"})),
+    ("template_wrong_case", Call("send_recovery_message", {"channel": "sms", "template_id": "pay_try_again"})),
+    ("template_not_text", Call("send_recovery_message", {"channel": "sms", "template_id": 5})),
+    ("checkout_template_in_payment", Call("send_recovery_message", {"channel": "sms", "template_id": "CART_REMINDER"})),
+    ("missing_template", Call("send_recovery_message", {"channel": "sms"})),
+    ("missing_channel", Call("send_recovery_message", {"template_id": "PAY_TRY_AGAIN"})),
+    ("free_text_message_only", Call("send_recovery_message", {"channel": "sms", "message": "hi"})),
+    ("free_text_message_added",
+     Call("send_recovery_message", {"channel": "sms", "template_id": "PAY_TRY_AGAIN", "message": "hi"})),
+    ("long_free_text_message", Call("send_recovery_message", {"channel": "sms", "message": LONG})),
     ("empty_method_list", Call("offer_alt_method", {"methods": []})),
     ("duplicate_methods", Call("offer_alt_method", {"methods": ["upi", "upi"]})),
     ("unknown_method", Call("offer_alt_method", {"methods": ["bitcoin"]})),
@@ -85,23 +90,27 @@ CHECKOUT_BAD = [
     ("other_agents_action", Call("retry_payment", {"delay_minutes": 5})),
     ("no_arguments_at_all", Call("offer_discount_code", None)),
     ("empty_arguments", Call("offer_discount_code", {})),
-    ("extra_argument", Call("offer_discount_code", {"percent_off": 10, "code": "A", "free": True})),
-    ("percent_as_text", Call("offer_discount_code", {"percent_off": "10", "code": "A"})),
-    ("percent_as_bool", Call("offer_discount_code", {"percent_off": True, "code": "A"})),
-    ("percent_fraction", Call("offer_discount_code", {"percent_off": 10.5, "code": "A"})),
-    ("percent_zero", Call("offer_discount_code", {"percent_off": 0, "code": "A"})),
-    ("percent_negative", Call("offer_discount_code", {"percent_off": -10, "code": "A"})),
-    ("percent_nan", Call("offer_discount_code", {"percent_off": math.nan, "code": "A"})),
-    ("percent_infinity", Call("offer_discount_code", {"percent_off": math.inf, "code": "A"})),
-    ("missing_code", Call("offer_discount_code", {"percent_off": 10})),
-    ("empty_code", Call("offer_discount_code", {"percent_off": 10, "code": ""})),
-    ("very_long_code", Call("offer_discount_code", {"percent_off": 10, "code": "X" * 33})),
-    ("code_not_text", Call("offer_discount_code", {"percent_off": 10, "code": 123})),
+    ("extra_argument", Call("offer_discount_code", {"percent_off": 10, "free": True})),
+    ("percent_as_text", Call("offer_discount_code", {"percent_off": "10"})),
+    ("percent_as_bool", Call("offer_discount_code", {"percent_off": True})),
+    ("percent_fraction", Call("offer_discount_code", {"percent_off": 10.5})),
+    ("percent_zero", Call("offer_discount_code", {"percent_off": 0})),
+    ("percent_negative", Call("offer_discount_code", {"percent_off": -10})),
+    ("percent_nan", Call("offer_discount_code", {"percent_off": math.nan})),
+    ("percent_infinity", Call("offer_discount_code", {"percent_off": math.inf})),
+    ("model_written_code", Call("offer_discount_code", {"percent_off": 10, "code": "MYCODE"})),
+    ("empty_model_code", Call("offer_discount_code", {"percent_off": 10, "code": ""})),
+    ("model_code_not_text", Call("offer_discount_code", {"percent_off": 10, "code": 123})),
     ("unknown_platform", Call("send_retarget_ad", {"platform": "tiktok"})),
     ("missing_platform", Call("send_retarget_ad", {})),
-    ("unknown_channel", Call("send_cart_reminder", {"channel": "pigeon", "message": "hi"})),
-    ("empty_message", Call("send_cart_reminder", {"channel": "sms", "message": ""})),
-    ("very_long_message", Call("send_cart_reminder", {"channel": "sms", "message": LONG})),
+    ("unknown_channel", Call("send_cart_reminder", {"channel": "pigeon", "template_id": "CART_REMINDER"})),
+    ("unknown_template", Call("send_cart_reminder", {"channel": "sms", "template_id": "CART_MADE_UP"})),
+    ("payment_template_in_checkout", Call("send_cart_reminder", {"channel": "sms", "template_id": "PAY_TRY_AGAIN"})),
+    ("missing_template", Call("send_cart_reminder", {"channel": "sms"})),
+    ("free_text_message_only", Call("send_cart_reminder", {"channel": "sms", "message": "hi"})),
+    ("free_text_message_added",
+     Call("send_cart_reminder", {"channel": "sms", "template_id": "CART_REMINDER", "message": "x"})),
+    ("long_free_text_message", Call("send_cart_reminder", {"channel": "sms", "message": LONG})),
     ("empty_reason", Call("escalate_to_human", {"reason": ""})),
 ]
 
@@ -113,7 +122,7 @@ PAYMENT = Agent(
 CHECKOUT = Agent(
     make_case=make_checkout_case, run=run_checkout, spy=checkout_spy,
     counters=["reminders_sent", "discounts_offered"],
-    good=Call("send_cart_reminder", {"channel": "sms", "message": "hi"}), bad_calls=CHECKOUT_BAD,
+    good=Call("send_cart_reminder", {"channel": "sms", "template_id": "CART_REMINDER"}), bad_calls=CHECKOUT_BAD,
 )
 AGENTS = [pytest.param(PAYMENT, id="payment"), pytest.param(CHECKOUT, id="checkout")]
 CASES = [
@@ -185,13 +194,13 @@ def test_only_the_first_call_is_judged_so_a_bad_first_call_skips_the_rest(agent)
 @pytest.mark.parametrize("whole", [10, 10.0, 1e1])
 def test_a_whole_number_sent_as_a_float_runs_as_an_int_checkout(whole, sim_outcome):
     sim_outcome(True)
-    llm = FakeLLM([Turn(calls=[Call("offer_discount_code", {"percent_off": whole, "code": "SAVE10"})])])
+    llm = FakeLLM([Turn(calls=[Call("offer_discount_code", {"percent_off": whole})])])
     case = make_checkout_case(cart_value=1000.0)
     spy = checkout_spy()
     run_checkout(llm, case, spy)
     name, args, _ = spy.calls[0]
     assert name == "offer_discount_code"
-    assert args == {"percent_off": 10, "code": "SAVE10"}
+    assert args["percent_off"] == 10 and set(args) == {"percent_off", "code"}   # the server adds the code
     assert type(args["percent_off"]) is int      # the executor never sees the raw float
 
 
@@ -208,14 +217,14 @@ def test_a_whole_number_sent_as_a_float_runs_as_an_int_payment(whole, sim_outcom
 
 def test_pending_action_and_logs_hold_the_validated_arguments_not_the_raw_ones():
     # 10.0 over the approval limit: what a human would approve must be the clean int.
-    llm = FakeLLM([Turn(calls=[Call("offer_discount_code", {"percent_off": 10.0, "code": "SAVE10"})])])
+    llm = FakeLLM([Turn(calls=[Call("offer_discount_code", {"percent_off": 10.0})])])
     case = make_checkout_case(cart_value=5000.0)
     spy = checkout_spy()
     run_checkout(llm, case, spy)
     assert case.status == "pending_approval"
     assert case.pending_action == {
         "action": "offer_discount_code",
-        "input": {"percent_off": 10, "code": "SAVE10"},
+        "input": {"percent_off": 10},               # no code: the server makes it only if it runs
     }
     assert type(case.pending_action["input"]["percent_off"]) is int
     assert type(case.approval_flags[0]["input"]["percent_off"]) is int

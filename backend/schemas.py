@@ -21,12 +21,20 @@ import math
 from collections.abc import Mapping
 from typing import Annotated, Any, Literal, get_args
 
-from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, ValidationError, field_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
 
-from limits import MAX_CODE_LENGTH as MAX_CODE
 from limits import MAX_ERROR_LENGTH as MAX_ERROR
 from limits import MAX_REASON_LENGTH as MAX_REASON
-from limits import MAX_TEXT_LENGTH as MAX_TEXT
+from messages import TEMPLATES
 
 PaymentMethod = Literal["upi", "card", "netbanking", "wallet", "emi"]
 PaymentChannel = Literal["sms", "whatsapp", "email"]
@@ -63,9 +71,12 @@ def _not_blank(value: str) -> str:
 WholeNumber = Annotated[int, BeforeValidator(_whole_number), Field(gt=0)]
 
 
-Message = Annotated[str, Field(min_length=1, max_length=MAX_TEXT), AfterValidator(_not_blank)]
 Reason = Annotated[str, Field(min_length=1, max_length=MAX_REASON), AfterValidator(_not_blank)]
-Code = Annotated[str, Field(min_length=1, max_length=MAX_CODE), AfterValidator(_not_blank)]
+
+# The model picks one of these by ID. The wording lives in messages.py, and the drift test
+# (test_tool_schemas.py) checks these lists against the registry.
+PaymentTemplateId = Literal["PAY_TRY_AGAIN", "PAY_TRY_OTHER_METHOD"]
+CheckoutTemplateId = Literal["CART_REMINDER", "CART_REMINDER_PAYMENT_STAGE"]
 
 
 class _Arguments(BaseModel):
@@ -82,9 +93,19 @@ class RetryPayment(_Arguments):
     delay_minutes: WholeNumber
 
 
+def _template_allows_channel(template_id: str, channel: str) -> None:
+    if channel not in TEMPLATES[template_id].channels:
+        raise ValueError("that template is not available on this channel")
+
+
 class SendRecoveryMessage(_Arguments):
     channel: PaymentChannel
-    message: Message
+    template_id: PaymentTemplateId
+
+    @model_validator(mode="after")
+    def _channel_fits_template(self) -> "SendRecoveryMessage":
+        _template_allows_channel(self.template_id, self.channel)
+        return self
 
 
 class OfferAltMethod(_Arguments):
@@ -102,12 +123,16 @@ class OfferAltMethod(_Arguments):
 
 class SendCartReminder(_Arguments):
     channel: CheckoutChannel
-    message: Message
+    template_id: CheckoutTemplateId
+
+    @model_validator(mode="after")
+    def _channel_fits_template(self) -> "SendCartReminder":
+        _template_allows_channel(self.template_id, self.channel)
+        return self
 
 
 class OfferDiscountCode(_Arguments):
     percent_off: WholeNumber
-    code: Code
 
 
 class SendRetargetAd(_Arguments):
