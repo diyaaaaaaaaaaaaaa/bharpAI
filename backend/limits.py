@@ -5,7 +5,7 @@ These are plain numbers on purpose: no logic is hidden in a prompt, and the poli
 the argument schemas and the tool definitions sent to Gemini all read from this file.
 Over-limit actions are rejected with a reason. A value is never reduced to fit.
 """
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 
 # ---- payment engine ---------------------------------------------------------------------
 MAX_RETRY_ATTEMPTS = 3                  # the overall maximum, whatever the cause
@@ -55,6 +55,22 @@ MAX_FIELD_LENGTH = 40       # longest business name etc. allowed in a message
 MAX_DIGIT_RUN = 5           # a run of 6 or more digits in a field is refused (could look like an OTP)
 MAX_LINK_LENGTH = 200
 DISCOUNT_CODE_LENGTH = 10   # random characters after "BH-"
+
+
+def valid_amount(value: object) -> bool:
+    """
+    True only for a real, finite number above zero (int, float or Decimal; never True/False).
+    NaN, infinity, zero, negatives, text, None and everything else are NOT valid amounts. Both
+    policies use this before any money check, because comparisons like `nan > 5000` are False
+    and would make a broken amount look small enough to skip approval.
+    """
+    if isinstance(value, bool) or not isinstance(value, (int, float, Decimal)):
+        return False
+    try:
+        number = Decimal(repr(value)) if isinstance(value, float) else Decimal(value)
+    except InvalidOperation:
+        return False
+    return number.is_finite() and number > 0
 
 
 def discount_value(cart_value: float, percent_off: int | float) -> Decimal:

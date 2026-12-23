@@ -17,6 +17,7 @@ from limits import (
     MIN_RETRY_DELAY_MINUTES,
     classify_cause,
     retry_limit_for,
+    valid_amount,
 )
 
 # The numbers live in limits.py. The approval rule, in words: any money-moving action on a
@@ -24,15 +25,20 @@ from limits import (
 
 # AgentVault-style permission tiering. An AI agent moving money
 # shouldn't have blanket authority -- any money-moving action on a
-# transaction above this threshold gets flagged as `requires_approval`
-# in addition to the normal allowed/blocked check. Approval is checked
-# BEFORE the action runs: a flagged action never reaches the executor.
-# The case stops at status "pending_approval", the exact action and
-# arguments are saved on case.pending_action, and the flag is recorded
-# on the case, logged to the audit trail and shown on the dashboard.
-# (There is no approval queue to act on it yet -- that is Phase 4.)
-# This is a second, independent axis from allowed/blocked: policy is
-# checked first, and only an allowed action can then wait for approval.
+# transaction above this threshold is held for a human, in addition to
+# the normal allowed/blocked check. Approval is checked BEFORE the
+# action runs: a held action never reaches the executor. The case stops
+# at status "pending_approval", the exact action and arguments are
+# saved on case.pending_action, and the request is recorded on the case
+# (approval_flags), logged to the audit trail and shown on the
+# dashboard. (There is no approval queue to act on it yet -- that is
+# Phase 4.) This is a second, independent axis from allowed/blocked:
+# policy is checked first, and only an allowed action can then wait.
+#
+# An amount that is not a real number above zero (NaN, zero, negative,
+# text, ...) is never "small enough to skip approval": `nan > 5000` is
+# False. Such a case cannot move money at all (policy blocks it, telling
+# the model to escalate) and approval answers True as a second guard.
 
 # Which actions actually move money (or offer a channel that could),
 # and therefore need the amount-based approval check. Escalation and
@@ -49,6 +55,13 @@ def check_action_allowed(case, action_name: str, action_input: dict):
     result, so it can pick a different valid action instead of
     silently failing or repeating the same blocked move.
     """
+    if action_name in MONEY_MOVING_ACTIONS and not valid_amount(case.transaction.amount):
+        # The reason never repeats the bad value.
+        return False, (
+            "The amount on this case is missing or is not a valid positive number, so no action "
+            "that moves money can run. Escalate this case to a human."
+        )
+
     if action_name == "retry_payment":
         # The limit depends on the cause in the raw gateway_response, never on the model's
         # own diagnosis. The reason names the cause, not the raw text.
@@ -95,10 +108,15 @@ def check_requires_approval(case, action_name: str) -> bool:
     Returns True if this action, on this transaction, would require
     elevated human approval in production because the amount exceeds
     APPROVAL_THRESHOLD_AMOUNT. This is independent of allowed/blocked
-    -- it never blocks anything itself, it just flags it. Only
-    money-moving actions are checked; everything else always returns
-    False.
+    -- it never blocks anything itself, it only says whether a human
+    must decide first. Only money-moving actions are checked;
+    everything else always returns False. Always a real True or False.
+    An amount that is not a valid positive number answers True (fail
+    closed), never "no approval needed".
     """
     if action_name not in MONEY_MOVING_ACTIONS:
         return False
-    return case.transaction.amount > APPROVAL_THRESHOLD_AMOUNT
+    amount = case.transaction.amount
+    if not valid_amount(amount):
+        return True
+    return bool(amount > APPROVAL_THRESHOLD_AMOUNT)

@@ -1,8 +1,8 @@
 """
 CheckoutDropoffTrigger -- a second, real trigger source running on the
-same diagnose -> propose -> gate -> execute -> log loop as the
-payment-failure recovery agent (agent.py), proving the architecture is
-genuinely pluggable rather than hardcoded to one problem.
+same shared engine (engine.py) as the payment-failure recovery agent
+(agent.py), proving the architecture is genuinely pluggable rather than
+hardcoded to one problem.
 
 This is a full second vertical, not a stub:
   - its own case model (CheckoutSession / CheckoutCase, below)
@@ -14,7 +14,7 @@ This is a full second vertical, not a stub:
     one. This is deliberate: it's evidence the permission-tiering idea
     generalizes, not just that it works once.
   - its own dataset generator (generate_checkout_batch, below)
-  - its own run loop and its own honest metrics
+  - its own batch runner and its own honest metrics
 
 What it deliberately reuses rather than re-derives:
   - engine.py: the one agent loop, and the order every action goes
@@ -33,10 +33,8 @@ What it deliberately reuses rather than re-derives:
     disconnected logs.
 
 What is intentionally NOT shared: policy_engine.py and tools.py. Those
-stay payment-specific and untouched. This trigger's guardrails and
-action registry live entirely in this file, self-contained, so nothing
-here can accidentally break the payment engine that's already tested
-and working.
+stay payment-specific. This trigger's guardrails and action registry
+live in this file, so a change here cannot change the payment rules.
 
 Run standalone with: python checkout_trigger.py
 """
@@ -64,6 +62,7 @@ from limits import (
     MAX_RETARGET_ADS_PER_SESSION,
     MIN_DISCOUNT_PERCENT,
     discount_value,
+    valid_amount,
 )
 from messages import (
     TEMPLATES,
@@ -229,7 +228,7 @@ _CHECKOUT_GEMINI_TOOL = types.Tool(function_declarations=_FUNCTION_DECLARATIONS)
 # Limits live in limits.py (imported at the top of this file).
 
 # AgentVault-style approval tiering, generalized: the payment engine
-# flags actions when the TRANSACTION amount crosses a threshold. Here
+# holds actions for a human when the TRANSACTION amount crosses a threshold. Here
 # there's no transaction to move -- so the tier is keyed on the value
 # actually being given away (cart_value * percent_off), which is the
 # genuinely equivalent risk in this domain. Same underlying idea
@@ -237,6 +236,8 @@ _CHECKOUT_GEMINI_TOOL = types.Tool(function_declarations=_FUNCTION_DECLARATIONS)
 # applied honestly to a different action shape rather than reusing the
 # payment threshold on a field it doesn't map onto.
 # (DISCOUNT_VALUE_APPROVAL_THRESHOLD, rupees of margin given away, is in limits.py.)
+# A cart value that is not a real number above zero (NaN, zero, negative, text, ...) cannot
+# be priced: no discount can be offered (policy), and approval answers True (fail closed).
 
 
 def check_checkout_action_allowed(case: CheckoutCase, action_name: str, action_input: dict):
@@ -245,6 +246,12 @@ def check_checkout_action_allowed(case: CheckoutCase, action_name: str, action_i
         return False, (
             f"Max reminders ({MAX_REMINDERS_PER_SESSION}) already sent for this "
             f"session. No repeat contact allowed."
+        )
+    if action_name == "offer_discount_code" and not valid_amount(case.session.cart_value):
+        # The reason never repeats the bad value.
+        return False, (
+            "The cart value of this session is missing or is not a valid positive number, so no "
+            "discount can be offered. Escalate this case to a human."
         )
     if action_name == "offer_discount_code" and case.discounts_offered >= MAX_DISCOUNTS_PER_SESSION:
         return False, (
@@ -283,10 +290,14 @@ def check_checkout_requires_approval(case: CheckoutCase, action_name: str, actio
     """
     True if this action would require elevated human approval in
     production. Only offer_discount_code can trigger this -- it's the
-    only action here that actually gives away money.
+    only action here that actually gives away money. Always a real True
+    or False; a cart value that is not a valid positive number answers
+    True (fail closed).
     """
     if action_name != "offer_discount_code":
         return False
+    if not valid_amount(case.session.cart_value):
+        return True
     percent_off = action_input.get("percent_off", 0)
     return discount_value(case.session.cart_value, percent_off) > Decimal(repr(DISCOUNT_VALUE_APPROVAL_THRESHOLD))
 
