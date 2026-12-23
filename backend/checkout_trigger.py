@@ -362,7 +362,7 @@ def execute_checkout_action(name: str, tool_input: dict, case: CheckoutCase) -> 
 #    structure as prompts.py's SYSTEM_PROMPT but for drop-off causes.
 # --------------------------------------------------------------------
 
-CHECKOUT_SYSTEM_PROMPT = """You are RecoverAI, running its checkout-abandonment recovery trigger.
+CHECKOUT_SYSTEM_PROMPT = """You are BharpAI, running its checkout-abandonment recovery trigger.
 
 For each abandoned checkout session:
 1. Diagnose the most likely reason the customer dropped off, using the

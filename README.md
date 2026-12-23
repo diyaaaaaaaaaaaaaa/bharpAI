@@ -274,6 +274,8 @@ frontend/
 
 ## 6. Testing & Demo Results
 
+> **Note:** the results in this section were produced before the Phase 1 safety fixes and will be re-run in Phase 2.
+
 ### Tested Guardrails 
 
 ```
