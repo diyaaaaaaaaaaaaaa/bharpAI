@@ -1,0 +1,371 @@
+"""
+Phase 2, B2: the reading file export, the score, and the key scan. FAKE data only: invented messages, invented
+labels, invented replies. Nothing here touches the owner's labelled files or the network.
+"""
+import csv
+import json
+from pathlib import Path
+
+import pytest
+
+import live_plan as lp
+import live_report as lr
+from check_labels import ALLOWED_LABELS
+
+FAKE_KEY = "k" * 53                      # 53 characters, and it does not start with AIza
+
+DEV = [f"F{n:02d}" for n in range(1, 11)]
+TEST = [f"T{n:02d}" for n in range(1, 5)]
+TRUTH = {"F01": "network_timeout", "F02": "network_timeout", "F03": "card_declined", "F04": "card_declined",
+         "F05": "insufficient_funds", "F06": "bank_server_error", "F07": "unclear", "F08": "unclear",
+         "F09": "other", "F10": "unclear",
+         "T01": "network_timeout", "T02": "card_declined", "T03": "unclear", "T04": "insufficient_funds"}
+MESSAGES = {item: f"fake gateway text number {item} xyzzy" for item in TRUTH}
+
+
+def write_csv(path, labelled=True):
+    with open(path, "w", newline="", encoding="utf-8-sig") as handle:
+        writer = csv.writer(handle)
+        writer.writerow(["id", "gateway_message", "split", "label"])
+        for item in TRUTH:
+            writer.writerow([item, MESSAGES[item], "dev" if item in DEV else "test", TRUTH[item] if labelled else ""])
+    return path
+
+
+@pytest.fixture
+def world(tmp_path):
+    messages_csv = write_csv(tmp_path / "messages.csv", labelled=False)
+    truth_csv = write_csv(tmp_path / "truth.csv", labelled=True)
+    runs = tmp_path / "runs"
+    runs.mkdir()
+    return messages_csv, truth_csv, runs
+
+
+def stage_of(messages_csv, name="diag-dev-r1"):
+    return {s.name: s for s in lp.build_stages(messages_csv)}[name]
+
+
+def write_runs(runs, stage, reasoning=None, skip=()):
+    """One complete summary per unit. `reasoning` maps item -> text (default: a text naming a cause)."""
+    reasoning = reasoning or {}
+    with open(runs / "runs.jsonl", "a", encoding="utf-8") as handle:
+        for unit in stage.units:
+            if unit.item in skip:
+                continue
+            text = reasoning.get(unit.item, f"The card issue for {unit.item} points to a cause.")
+            handle.write(json.dumps({"unit": unit.key, "stage": stage.name, "status": "complete",
+                                     "reasoning": text, "first_call": {"name": "retry_payment", "args": {}}}) + "\n")
+
+
+def read_rows(path):
+    with open(path, newline="", encoding="utf-8-sig") as handle:
+        return list(csv.DictReader(handle))
+
+
+def export(world, name="diag-dev-r1", reasoning=None, force=False, out=None):
+    messages_csv, _, runs = world
+    stage = stage_of(messages_csv, name)
+    write_runs(runs, stage, reasoning)
+    out = out or runs.parent / "reading.csv"
+    lr.export_reading(stage, runs, out, force=force)
+    return stage, out
+
+
+def fill(path, labels):
+    """Write the owner's labels into a copy of the reading file: `labels` maps reading_id -> label."""
+    rows = read_rows(path)
+    target = path.with_name("reading_labelled.csv")
+    with open(target, "w", newline="", encoding="utf-8-sig") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(rows[0].keys()))
+        writer.writeheader()
+        for row in rows:
+            row["your_label"] = labels(row["reading_id"])
+            writer.writerow(row)
+    return target
+
+
+def reading_to_item(runs):
+    mapping = json.loads((runs / "reading_map_diag-dev-r1.json").read_text(encoding="utf-8"))["rows"]
+    return {rid: entry["item"] for rid, entry in mapping.items()}
+
+
+# ---- export ----------------------------------------------------------------------------------------------------------
+
+def test_the_reading_file_has_new_ids_the_reasoning_and_an_empty_label_column_and_nothing_else(world):
+    _, out = export(world)
+    rows = read_rows(out)
+    assert list(rows[0].keys()) == ["reading_id", "agent_reasoning", "no_reasoning", "your_label"]
+    assert [r["reading_id"] for r in rows] == [f"R{n:03d}" for n in range(1, 11)]
+    assert all(r["your_label"] == "" for r in rows)
+    assert all("points to a cause" in r["agent_reasoning"] for r in rows)
+
+
+def test_the_reading_file_never_holds_a_message_a_message_id_or_a_correct_label(world):
+    _, out = export(world)
+    text = out.read_text(encoding="utf-8-sig")
+    assert "xyzzy" not in text and "gateway text" not in text
+    # the reasoning above names the item (it is fake data), so test the other columns directly
+    for row in read_rows(out):
+        assert row["reading_id"].startswith("R")
+        assert row["your_label"] == ""
+        assert not any(label in row["reading_id"] + row["no_reasoning"] for label in ALLOWED_LABELS)
+    assert "diag-dev-r1" not in text and "|rep1" not in text and "label" not in text.replace("your_label", "")
+
+
+def test_the_order_is_shuffled_the_same_way_every_time_and_not_the_file_order(world):
+    messages_csv, _, runs = world
+    stage, out = export(world)
+    first = reading_to_item(runs)
+    assert list(first.values()) != DEV                             # shuffled, not in file order
+    lr.export_reading(stage, runs, out, force=True)
+    assert reading_to_item(runs) == first                          # the same seed gives the same order
+
+
+def test_rows_with_no_reasoning_are_marked(world):
+    _, out = export(world, reasoning={"F03": "", "F05": "   \n"})
+    rows = read_rows(out)
+    marked = [r for r in rows if r["no_reasoning"] == lr.NO_REASONING]
+    assert len(marked) == 2 and all(r["agent_reasoning"].strip() == "" for r in marked)
+    assert all(r["no_reasoning"] == "" for r in rows if r not in marked)
+
+
+def test_reasoning_that_looks_like_a_spreadsheet_formula_is_made_safe(world):
+    _, out = export(world, reasoning={"F01": "=HYPERLINK(\"http://x\",\"y\")", "F02": "+1+1", "F03": "@SUM(A1)",
+                                      "F04": "-2+3"})
+    for row in read_rows(out):
+        assert row["agent_reasoning"][:1] not in "=+-@"
+
+
+def test_export_needs_every_unit_complete_and_says_how_many_are_missing(world):
+    messages_csv, _, runs = world
+    stage = stage_of(messages_csv)
+    write_runs(runs, stage, skip=("F01", "F02"))
+    with pytest.raises(lr.ReportError, match="8 of 10"):
+        lr.export_reading(stage, runs, runs.parent / "reading.csv")
+    assert not (runs.parent / "reading.csv").exists()
+
+
+def test_export_never_overwrites_a_file_the_owner_may_have_labelled(world):
+    _, out = export(world)
+    out.write_text("my labels", encoding="utf-8")
+    messages_csv, _, runs = world
+    with pytest.raises(lr.ReportError, match="already exists"):
+        lr.export_reading(stage_of(messages_csv), runs, out)
+    assert out.read_text(encoding="utf-8") == "my labels"
+    lr.export_reading(stage_of(messages_csv), runs, out, force=True)
+    assert out.read_text(encoding="utf-8-sig").startswith("reading_id")
+
+
+def test_a_partial_run_is_not_used(world):
+    messages_csv, _, runs = world
+    stage = stage_of(messages_csv)
+    with open(runs / "runs.jsonl", "w", encoding="utf-8") as handle:
+        for unit in stage.units:
+            status = "failed" if unit.item == "F04" else "complete"
+            handle.write(json.dumps({"unit": unit.key, "status": status, "reasoning": "x"}) + "\n")
+    with pytest.raises(lr.ReportError, match="9 of 10"):
+        lr.export_reading(stage, runs, runs.parent / "r.csv")
+
+
+# ---- score -----------------------------------------------------------------------------------------------------------
+
+def run_score(world, labels_by_item, name="diag-dev-r1", reasoning=None):
+    _, truth_csv, runs = world
+    _, out = export(world, name, reasoning)
+    item_of = reading_to_item(runs) if name == "diag-dev-r1" else {
+        rid: e["item"] for rid, e in json.loads((runs / f"reading_map_{name}.json").read_text("utf-8"))["rows"].items()}
+    filled = fill(out, lambda rid: labels_by_item(item_of[rid]))
+    return lr.score(name, runs, filled, truth_csv), item_of
+
+
+def test_a_perfect_reading_scores_100_percent_with_a_tight_upper_bound(world):
+    result, _ = run_score(world, lambda item: TRUTH[item])
+    assert result.accuracy == 1.0 and result.interval[1] == 1.0 and result.interval[0] > 0.7
+    assert result.units == 10 and result.rows == 10
+
+
+def test_every_wrong_answer_is_counted_and_the_interval_contains_the_accuracy(world):
+    wrong = {"F01", "F02", "F07"}
+    result, _ = run_score(world, lambda item: "other" if item in wrong else TRUTH[item])
+    assert result.accuracy == pytest.approx(0.7)
+    assert result.interval[0] <= 0.7 <= result.interval[1] and 0 <= result.interval[0] and result.interval[1] <= 1
+
+
+def test_the_interval_is_the_same_every_time(world):
+    first, _ = run_score(world, lambda item: "other" if item in {"F01", "F02"} else TRUTH[item])
+    second = lr.score("diag-dev-r1", world[2], world[2].parent / "reading_labelled.csv", world[1])
+    assert first.interval == second.interval
+
+
+def test_the_confusion_table_counts_which_causes_were_mixed_up(world):
+    mix = {"F01": "card_declined", "F02": "card_declined", "F07": "other"}
+    result, _ = run_score(world, lambda item: mix.get(item, TRUTH[item]))
+    assert result.confusion[("network_timeout", "card_declined")] == 2
+    assert result.confusion[("unclear", "other")] == 1
+    assert result.confusion[("card_declined", "card_declined")] == 2
+    assert sum(result.confusion.values()) == 10
+
+
+def test_clear_and_unclear_messages_are_scored_separately(world):
+    # 7 clear messages (all right) and 3 unclear ones (all wrong)
+    result, _ = run_score(world, lambda item: "other" if TRUTH[item] == "unclear" else TRUTH[item])
+    assert result.clear.accuracy == 1.0 and result.clear.units == 7
+    assert result.unclear.accuracy == 0.0 and result.unclear.units == 3
+    assert result.accuracy == pytest.approx(0.7)
+
+
+def test_a_row_with_no_reasoning_counts_as_wrong_and_is_reported_on_its_own(world):
+    result, _ = run_score(world, lambda item: TRUTH[item], reasoning={"F01": "", "F09": ""})
+    assert result.no_reasoning == 2 and result.accuracy == pytest.approx(0.8)
+    assert result.accuracy_with_reasoning == 1.0
+    assert result.confusion[("network_timeout", lr.NO_DECISION)] == 1
+
+
+def test_a_label_typed_on_a_no_reasoning_row_is_ignored(world):
+    result, _ = run_score(world, lambda item: TRUTH[item], reasoning={"F01": ""})
+    assert result.no_reasoning == 1 and result.accuracy == pytest.approx(0.9)
+
+
+def test_labels_may_differ_in_case_and_spacing(world):
+    result, _ = run_score(world, lambda item: f"  {TRUTH[item].upper()} ")
+    assert result.accuracy == 1.0
+
+
+def test_dev_shows_each_mistake_with_the_message(world):
+    result, item_of = run_score(world, lambda item: "other" if item == "F01" else TRUTH[item])
+    text = lr.format_score(result, show_rows=True)
+    rid = next(r for r, i in item_of.items() if i == "F01")
+    assert rid in text and "F01" in text and "xyzzy" in text
+    assert "network_timeout" in text and "other" in text
+    assert "F02" not in text.split("Mistakes")[1]                # the right ones are not listed
+
+
+def test_test_mode_shows_only_totals_never_a_row(world):
+    messages_csv, truth_csv, runs = world
+    stage = stage_of(messages_csv, "diag-test-old")
+    write_runs(runs, stage)
+    out = runs.parent / "reading_test.csv"
+    lr.export_reading(stage, runs, out)
+    mapping = json.loads((runs / "reading_map_diag-test-old.json").read_text(encoding="utf-8"))["rows"]
+    wrong = {"T01"}
+    filled = fill(out, lambda rid: "other" if mapping[rid]["item"] in wrong else TRUTH[mapping[rid]["item"]])
+    result = lr.score("diag-test-old", runs, filled, truth_csv)
+    text = lr.format_score(result, show_rows=False)
+    assert "Accuracy" in text and "Confusion" in text
+    assert "xyzzy" not in text and "Mistakes" not in text
+    for rid, entry in mapping.items():
+        assert rid not in text and entry["item"] not in text
+    assert result.units == 4 and result.rows == 12
+    assert result.mistakes == []                       # the test split never even keeps the rows
+
+
+def test_repeats_are_averaged_per_message_before_anything_else(world):
+    messages_csv, truth_csv, runs = world
+    stage = stage_of(messages_csv, "diag-test-old")
+    write_runs(runs, stage)
+    out = runs.parent / "reading_test.csv"
+    lr.export_reading(stage, runs, out)
+    mapping = json.loads((runs / "reading_map_diag-test-old.json").read_text(encoding="utf-8"))["rows"]
+
+    def label(rid):
+        item = mapping[rid]["item"]
+        if item == "T01":                      # message T01: right 3 of 3 times
+            return TRUTH[item]
+        if item == "T02":                      # message T02: wrong 3 of 3 times
+            return "other"
+        rep = mapping[rid]["unit"].rsplit("rep", 1)[1]
+        return TRUTH[item] if rep == "1" else "other"          # T03, T04: right 1 of 3 times
+
+    result = lr.score("diag-test-old", runs, fill(out, label), truth_csv)
+    assert result.units == 4 and result.rows == 12
+    assert result.accuracy == pytest.approx((1 + 0 + 1 / 3 + 1 / 3) / 4)       # not the pooled 5 / 12
+
+
+def test_a_missing_or_unknown_label_is_an_error_that_names_the_reading_ids_in_dev(world):
+    _, truth_csv, runs = world
+    _, out = export(world)
+    item_of = reading_to_item(runs)
+    filled = fill(out, lambda rid: "" if item_of[rid] == "F01" else ("gibberish" if item_of[rid] == "F02" else "other"))
+    with pytest.raises(lr.ReportError) as problem:
+        lr.score("diag-dev-r1", runs, filled, truth_csv)
+    text = str(problem.value)
+    assert "2" in text and "label" in text.lower()
+
+
+def test_in_test_mode_an_error_gives_only_a_count_never_an_id(world):
+    messages_csv, truth_csv, runs = world
+    stage = stage_of(messages_csv, "diag-test-old")
+    write_runs(runs, stage)
+    out = runs.parent / "reading_test.csv"
+    lr.export_reading(stage, runs, out)
+    filled = fill(out, lambda rid: "gibberish")
+    with pytest.raises(lr.ReportError) as problem:
+        lr.score("diag-test-old", runs, filled, truth_csv)
+    text = str(problem.value)
+    assert "12" in text and not any(f"R{n:03d}" in text for n in range(1, 13))
+    assert not any(item in text for item in TEST)
+
+
+def test_the_truth_file_must_be_labelled_and_match_the_split(world):
+    _, truth_csv, runs = world
+    _, out = export(world)
+    filled = fill(out, lambda rid: "other")
+    blank = write_csv(runs.parent / "blank.csv", labelled=False)
+    with pytest.raises(lr.ReportError, match="label"):
+        lr.score("diag-dev-r1", runs, filled, blank)
+    rows = read_rows(truth_csv)
+    for row in rows:
+        row["split"] = "test"
+    wrong_split = runs.parent / "wrong_split.csv"
+    with open(wrong_split, "w", newline="", encoding="utf-8-sig") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(rows[0].keys()))
+        writer.writeheader()
+        writer.writerows(rows)
+    with pytest.raises(lr.ReportError, match="split"):
+        lr.score("diag-dev-r1", runs, filled, wrong_split)
+
+
+def test_a_reading_file_that_does_not_match_the_export_is_refused(world):
+    _, truth_csv, runs = world
+    _, out = export(world)
+    rows = read_rows(out)[:-1]                                    # one row deleted
+    short = runs.parent / "short.csv"
+    with open(short, "w", newline="", encoding="utf-8-sig") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(rows[0].keys()))
+        writer.writeheader()
+        writer.writerows(rows)
+    with pytest.raises(lr.ReportError, match="rows"):
+        lr.score("diag-dev-r1", runs, short, truth_csv)
+
+
+def test_score_without_an_export_says_to_export_first(world):
+    _, truth_csv, runs = world
+    with pytest.raises(lr.ReportError, match="export"):
+        lr.score("diag-dev-r1", runs, truth_csv, truth_csv)
+
+
+# ---- the key scan ----------------------------------------------------------------------------------------------------
+
+def test_the_scan_names_each_file_and_says_yes_or_no_without_ever_returning_the_key(tmp_path):
+    (tmp_path / "clean.jsonl").write_text('{"a": "nothing here"}', encoding="utf-8")
+    (tmp_path / "dirty.jsonl").write_text(f'{{"a": "oops {FAKE_KEY} oops"}}', encoding="utf-8")
+    (tmp_path / "sub").mkdir()
+    (tmp_path / "sub" / "deep.txt").write_bytes(b"\x00\x01" + FAKE_KEY.encode() + b"\xff")
+    found = dict(lr.scan_for_key([tmp_path], FAKE_KEY))
+    assert found == {"clean.jsonl": False, "dirty.jsonl": True, str(Path("sub") / "deep.txt"): True}
+    assert FAKE_KEY not in repr(lr.scan_for_key([tmp_path], FAKE_KEY))
+
+
+def test_a_key_that_does_not_start_with_aiza_is_still_found_and_a_lookalike_is_not(tmp_path):
+    (tmp_path / "near.txt").write_text("k" * 52 + " and " + "k" * 10, encoding="utf-8")
+    (tmp_path / "exact.txt").write_text("k" * 53, encoding="utf-8")
+    assert dict(lr.scan_for_key([tmp_path], FAKE_KEY)) == {"near.txt": False, "exact.txt": True}
+
+
+def test_the_scan_can_check_single_files_and_an_empty_folder_gives_nothing(tmp_path):
+    single = tmp_path / "labels.csv"
+    single.write_text(FAKE_KEY, encoding="utf-8")
+    assert lr.scan_for_key([single], FAKE_KEY) == [("labels.csv", True)]
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    assert lr.scan_for_key([empty], FAKE_KEY) == []

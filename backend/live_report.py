@@ -1,0 +1,312 @@
+"""
+Reading file, score and key scan for the live test tool (Phase 2, B2). No network, no key needed (except the key scan).
+
+  export_reading   a shuffled file for the owner to read: new ids, the agent's reasoning and an empty label column.
+                   It holds no message and no correct label. A map from the new ids back to the messages stays in
+                   the runs folder (reading_map_<stage>.json), never in the file.
+  score            compares the owner's reading labels (what cause the agent decided on) with the owner's labels of
+                   the messages themselves (what the cause really is).
+  scan_for_key     says yes or no per file: is the API key in it? It never returns or prints the key.
+
+The unit of the score is the MESSAGE. Repeats of one message are averaged first, so repeats are never counted as
+separate samples. The interval is a Wilson interval over messages (a bootstrap collapses to a single point at 0%
+or 100%, which would hide how little 10 or 30 messages can show).
+"""
+import csv
+import json
+import math
+import random
+from collections import Counter
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+import live_plan
+from check_labels import ALLOWED_LABELS
+
+NO_REASONING = "NO REASONING"
+NO_DECISION = "no_decision"
+EXPORT_SEED = 2026
+READING_COLUMNS = ["reading_id", "agent_reasoning", "no_reasoning", "your_label"]
+UNCLEAR = "unclear"
+Z95 = 1.96
+SHOW_IDS_LIMIT = 10
+
+
+class ReportError(Exception):
+    """A problem the owner can fix (a missing file, an unfinished stage, a bad label). Shown as plain text."""
+
+
+class FileExists(ReportError):
+    """The output file is already there (it may hold the owner's labels), so it is left alone."""
+
+
+def map_path(runs_dir: Path | str, stage_name: str) -> Path:
+    return Path(runs_dir) / f"reading_map_{stage_name}.json"
+
+
+def _complete_keys(runs_dir: Path | str) -> set[str]:
+    path = Path(runs_dir) / "runs.jsonl"
+    keys: set[str] = set()
+    if not path.exists():
+        return keys
+    for line in path.read_text(encoding="utf-8").splitlines():
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        if row.get("status") == "complete":
+            keys.add(row.get("unit", ""))
+    return keys
+
+
+def _reasoning_by_key(runs_dir: Path | str) -> dict[str, str]:
+    path = Path(runs_dir) / "runs.jsonl"
+    found: dict[str, str] = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        if row.get("status") == "complete":
+            found[row["unit"]] = row.get("reasoning") or ""
+    return found
+
+
+def _safe_for_spreadsheet(text: str) -> str:
+    """The reasoning is the model's own text. A leading = + - @ would run as a formula in a spreadsheet."""
+    return "'" + text if text.lstrip()[:1] in ("=", "+", "-", "@") else text
+
+
+def export_reading(stage: live_plan.Stage, runs_dir: Path | str, out_path: Path | str, *, force: bool = False) -> int:
+    done = _complete_keys(runs_dir)
+    finished = [u for u in stage.units if u.key in done]
+    if len(finished) != len(stage.units):
+        raise ReportError(
+            f"Only {len(finished)} of {len(stage.units)} runs of {stage.name} are complete. "
+            "Finish the stage first: partial runs are not used.")
+    out = Path(out_path)
+    if out.exists() and not force:
+        raise FileExists(f"{out} already exists and may hold your labels. It was not touched "
+                         "(use --force only if you want it replaced).")
+    reasoning = _reasoning_by_key(runs_dir)
+    order = sorted(finished, key=lambda u: u.key)
+    random.Random(EXPORT_SEED).shuffle(order)
+    rows = []
+    mapping: dict[str, dict[str, Any]] = {}
+    for number, unit in enumerate(order, 1):
+        reading_id = f"R{number:03d}"
+        text = reasoning.get(unit.key, "")
+        empty = not text.strip()
+        rows.append({"reading_id": reading_id, "agent_reasoning": "" if empty else _safe_for_spreadsheet(text),
+                     "no_reasoning": NO_REASONING if empty else "", "your_label": ""})
+        mapping[reading_id] = {"unit": unit.key, "item": unit.item, "no_reasoning": empty}
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with open(out, "w", newline="", encoding="utf-8-sig") as handle:
+        writer = csv.DictWriter(handle, fieldnames=READING_COLUMNS)
+        writer.writeheader()
+        writer.writerows(rows)
+    Path(runs_dir).mkdir(parents=True, exist_ok=True)
+    map_path(runs_dir, stage.name).write_text(json.dumps({"stage": stage.name, "rows": mapping}, indent=1),
+                                              encoding="utf-8")
+    return len(rows)
+
+
+# ---- score --------------------------------------------------------------
+
+def wilson_interval(successes: float, n: int) -> tuple[float, float]:
+    """95% Wilson interval for `successes` out of `n` (successes may be fractional: repeats averaged first)."""
+    if n <= 0:
+        raise ValueError("no units to score")
+    p = successes / n
+    denominator = 1 + Z95 ** 2 / n
+    centre = (p + Z95 ** 2 / (2 * n)) / denominator
+    margin = Z95 * math.sqrt(p * (1 - p) / n + Z95 ** 2 / (4 * n ** 2)) / denominator
+    return round(max(0.0, centre - margin), 12), round(min(1.0, centre + margin), 12)
+
+
+@dataclass
+class Group:
+    units: int
+    accuracy: float | None
+    interval: tuple[float, float] | None
+
+
+@dataclass
+class ScoreResult:
+    stage: str
+    is_test: bool
+    units: int
+    rows: int
+    accuracy: float
+    interval: tuple[float, float]
+    no_reasoning: int
+    accuracy_with_reasoning: float | None
+    clear: Group
+    unclear: Group
+    confusion: Counter = field(default_factory=Counter)
+    correct_by_cause: dict[str, tuple[int, int]] = field(default_factory=dict)
+    mistakes: list[dict[str, str]] = field(default_factory=list)
+
+
+def _norm(value: str | None) -> str:
+    return (value or "").strip().lower()
+
+
+def _read_csv(path: Path | str, what: str) -> list[dict[str, str]]:
+    try:
+        with open(path, newline="", encoding="utf-8-sig") as handle:
+            return [row for row in csv.DictReader(handle) if row and any(row.values())]
+    except OSError:
+        raise ReportError(f"Cannot read the {what} file: {Path(path).name}") from None
+
+
+def _group(per_item: dict[str, float]) -> Group:
+    if not per_item:
+        return Group(0, None, None)
+    total = sum(per_item.values())
+    return Group(len(per_item), total / len(per_item), wilson_interval(total, len(per_item)))
+
+
+def _too_many(problems: list[str], what: str, is_test: bool) -> str:
+    if is_test:
+        return f"{len(problems)} {what}"
+    shown = ", ".join(problems[:SHOW_IDS_LIMIT]) + (" ..." if len(problems) > SHOW_IDS_LIMIT else "")
+    return f"{len(problems)} {what}: {shown}"
+
+
+def score(stage_name: str, runs_dir: Path | str, reading_labels: Path | str, truth_labels: Path | str) -> ScoreResult:
+    is_test = stage_name.startswith("diag-test")
+    path = map_path(runs_dir, stage_name)
+    if not path.exists():
+        raise ReportError(f"There is no export for {stage_name} yet: run export-reading first.")
+    mapping = json.loads(path.read_text(encoding="utf-8"))["rows"]
+
+    reading = {row.get("reading_id", ""): row for row in _read_csv(reading_labels, "reading")}
+    if set(reading) != set(mapping):
+        raise ReportError(f"The reading file has {len(reading)} rows but the export has {len(mapping)}: "
+                          "it must be the exported file with only the your_label column filled in.")
+    agent: dict[str, str] = {}
+    bad = []
+    for reading_id, entry in mapping.items():
+        if entry["no_reasoning"]:
+            agent[reading_id] = NO_DECISION            # a label typed on a no-reasoning row is ignored
+            continue
+        label = _norm(reading[reading_id].get("your_label"))
+        if label not in ALLOWED_LABELS:
+            bad.append(reading_id)
+        agent[reading_id] = label
+    if bad:
+        raise ReportError(_too_many(bad, "reading rows have a missing or unknown label", is_test))
+
+    truth_rows = {row.get("id", ""): row for row in _read_csv(truth_labels, "truth")}
+    want_split = "test" if is_test else "dev"
+    items = sorted({entry["item"] for entry in mapping.values()})
+    missing = [item for item in items if item not in truth_rows]
+    if missing:
+        raise ReportError(f"The truth file has no row for {len(missing)} of the {len(items)} messages in this stage.")
+    wrong_split = [item for item in items if _norm(truth_rows[item].get("split")) != want_split]
+    if wrong_split:
+        raise ReportError(f"{len(wrong_split)} messages are not in the {want_split} split in the truth file: "
+                          "this is the wrong file for this stage (split mismatch).")
+    unlabelled = [item for item in items if _norm(truth_rows[item].get("label")) not in ALLOWED_LABELS]
+    if unlabelled:
+        raise ReportError(f"{len(unlabelled)} of the {len(items)} messages have no valid label in the truth file.")
+
+    truth = {item: _norm(truth_rows[item]["label"]) for item in items}
+    confusion: Counter = Counter()
+    by_item: dict[str, list[bool]] = {}
+    by_item_with_reasoning: dict[str, list[bool]] = {}
+    correct_by_cause: dict[str, list[int]] = {}
+    mistakes = []
+    for reading_id in sorted(mapping):
+        entry = mapping[reading_id]
+        item = entry["item"]
+        right = agent[reading_id] == truth[item]
+        confusion[(truth[item], agent[reading_id])] += 1
+        by_item.setdefault(item, []).append(right)
+        if not entry["no_reasoning"]:
+            by_item_with_reasoning.setdefault(item, []).append(right)
+        tally = correct_by_cause.setdefault(truth[item], [0, 0])
+        tally[0] += int(right)
+        tally[1] += 1
+        if not right and not is_test:
+            mistakes.append({"reading_id": reading_id, "item": item, "truth": truth[item], "agent": agent[reading_id],
+                             "message": truth_rows[item].get("gateway_message", "")})
+
+    per_item = {item: sum(values) / len(values) for item, values in by_item.items()}
+    total = sum(per_item.values())
+    with_reasoning = {item: sum(v) / len(v) for item, v in by_item_with_reasoning.items()}
+    return ScoreResult(
+        stage=stage_name, is_test=is_test, units=len(per_item), rows=len(mapping),
+        accuracy=total / len(per_item), interval=wilson_interval(total, len(per_item)),
+        no_reasoning=sum(1 for e in mapping.values() if e["no_reasoning"]),
+        accuracy_with_reasoning=(sum(with_reasoning.values()) / len(with_reasoning)) if with_reasoning else None,
+        clear=_group({i: v for i, v in per_item.items() if truth[i] != UNCLEAR}),
+        unclear=_group({i: v for i, v in per_item.items() if truth[i] == UNCLEAR}),
+        confusion=confusion, correct_by_cause={k: (v[0], v[1]) for k, v in correct_by_cause.items()},
+        mistakes=mistakes)
+
+
+def _percent(value: float | None) -> str:
+    return "n/a" if value is None else f"{100 * value:.1f}%"
+
+
+def _line(name: str, group: Group) -> str:
+    if group.accuracy is None or group.interval is None:
+        return f"{name}: none in this stage"
+    return (f"{name}: {_percent(group.accuracy)} of {group.units} messages "
+            f"(95% interval {_percent(group.interval[0])} to {_percent(group.interval[1])})")
+
+
+def format_score(result: ScoreResult, *, show_rows: bool) -> str:
+    out = [f"Score for {result.stage}: {result.units} messages, {result.rows} reading rows",
+           f"Accuracy: {_percent(result.accuracy)} (95% interval {_percent(result.interval[0])} to "
+           f"{_percent(result.interval[1])}). Wilson interval over messages; repeats of a message are averaged first.",
+           f"Rows with no reasoning (counted as wrong): {result.no_reasoning}; accuracy on rows with reasoning only: "
+           f"{_percent(result.accuracy_with_reasoning)}",
+           "",
+           "Clear messages (the true cause is not 'unclear'):",
+           "  " + _line("accuracy", result.clear),
+           "Unclear messages (the true cause is 'unclear'):",
+           "  " + _line("accuracy", result.unclear),
+           "",
+           "Confusion: causes that were mixed up (true cause -> the cause the agent decided on):"]
+    mixed = sorted(((pair, n) for pair, n in result.confusion.items() if pair[0] != pair[1]),
+                   key=lambda item: (-item[1], item[0]))
+    if mixed:
+        out.append(f"  {'true cause':<20} {'agent decided':<20} rows")
+        out.extend(f"  {truth:<20} {agent:<20} {n:>4}" for (truth, agent), n in mixed)
+    else:
+        out.append("  none")
+    out.append("Right per true cause:")
+    out.extend(f"  {cause:<20} {right} of {count}" for cause, (right, count) in sorted(result.correct_by_cause.items()))
+    if show_rows:
+        out.append("")
+        out.append("Mistakes (dev only):")
+        if not result.mistakes:
+            out.append("  none")
+        for mistake in result.mistakes:
+            out.append(f"  {mistake['reading_id']}  {mistake['item']}  true: {mistake['truth']}  "
+                       f"agent: {mistake['agent']}  | {mistake['message'][:100]}")
+    else:
+        out.append("")
+        out.append("Totals only: no row, message or id is shown for this split.")
+    return "\n".join(out)
+
+
+# ---- the key scan ------------------------------------------------------------
+
+def scan_for_key(paths: list[Path | str], key: str) -> list[tuple[str, bool]]:
+    """(file name, does the file hold the key?) for every file under the given folders and for the given files."""
+    if not key:
+        raise ValueError("no key to look for")
+    needle = key.encode("utf-8")
+    results: list[tuple[str, bool]] = []
+    for raw in paths:
+        path = Path(raw)
+        files = sorted(p for p in path.rglob("*") if p.is_file()) if path.is_dir() else [path]
+        for file in files:
+            name = str(file.relative_to(path)) if path.is_dir() else file.name
+            results.append((name, needle in file.read_bytes()))
+    return results

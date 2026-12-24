@@ -312,3 +312,169 @@ def test_every_live_request_uses_the_pinned_model_and_never_a_fallback(tmp_path)
     assert client.models.models_used and set(client.models.models_used) == {"gemini-3.5-flash-lite"}
     sent = [e for e in read_lines(tmp_path / "runs" / "ledger.jsonl") if e["event"] == "sent"]
     assert {e["model"] for e in sent} == {"gemini-3.5-flash-lite"}
+
+
+# ---- B2: dev round 1, the reading file, the score and the key check ------------------------------
+
+LABELS = ["network_timeout", "bank_server_error", "insufficient_funds", "card_declined", "other", "unclear"]
+
+
+def dev_ids():
+    return first_dev_ids(30)
+
+
+def replies(n):
+    call = ("retry_payment", {"delay_minutes": 5})
+    return [reply(f"Cause reasoning number {i}: it looks like a card problem.", call=call) for i in range(n)]
+
+
+def full_dev_run(tmp_path, clock=None):
+    clock = clock or FakeClock(START)
+    drive(tmp_path, ["run", "--stage", "first3"], replies(3), clock=clock)
+    return drive(tmp_path, ["run", "--stage", "diag-dev-r1"], replies(27), inputs=("RUN 27",), clock=clock), clock
+
+
+def test_the_rest_of_dev_round_one_runs_the_other_27_and_asks_for_exactly_that(tmp_path, capsys):
+    (code, client, *_), _ = full_dev_run(tmp_path)
+    out = capsys.readouterr().out
+    assert code == 0 and client.calls == 27
+    assert "RUN 27" in out and "Complete runs: 30 of 30" in out and "already complete" in out
+    ledger = read_lines(tmp_path / "runs" / "ledger.jsonl")
+    assert sum(e["event"] == "sent" for e in ledger) == 30
+    assert [s["status"] for s in read_lines(tmp_path / "runs" / "runs.jsonl")] == ["complete"] * 30
+
+
+def test_dev_round_one_from_scratch_asks_for_30_and_a_wrong_phrase_sends_nothing(tmp_path, capsys):
+    code, client, *_ = drive(tmp_path, ["run", "--stage", "diag-dev-r1"], replies(30), inputs=("RUN 27",))
+    assert code == lt.EXIT_REFUSED and client.calls == 0
+    code, client, *_ = drive(tmp_path, ["run", "--stage", "diag-dev-r1"], replies(30), inputs=("RUN 30",))
+    assert code == 0 and client.calls == 30
+
+
+def test_the_stage_cap_is_the_number_still_to_run_so_a_rerun_after_a_stop_finishes_the_rest(tmp_path, capsys):
+    clock = FakeClock(START)
+    drive(tmp_path, ["run", "--stage", "first3"], replies(3), clock=clock)
+    code, client, *_ = drive(tmp_path, ["run", "--stage", "diag-dev-r1"], [OVERLOADED_503, *replies(30)],
+                             inputs=("RUN 27",), clock=clock)
+    assert code == lt.EXIT_BUDGET and client.calls == 27                      # the retry used one of the 27
+    done = len(read_lines(tmp_path / "runs" / "runs.jsonl"))
+    assert done == 29
+    code, client, *_ = drive(tmp_path, ["run", "--stage", "diag-dev-r1"], replies(5), inputs=("RUN 1",), clock=clock)
+    assert code == 0 and client.calls == 1
+
+
+def test_when_everything_is_complete_a_run_sends_nothing_and_does_not_ask(tmp_path, capsys):
+    full_dev_run(tmp_path)
+    capsys.readouterr()
+    code, client, *_ = drive(tmp_path, ["run", "--stage", "diag-dev-r1"], replies(5), inputs=())
+    assert code == 0 and client.calls == 0
+    assert "already complete" in capsys.readouterr().out
+
+
+def test_the_test_stages_stay_locked_for_export_and_score_too(tmp_path, capsys):
+    for args in (["export-reading", "--stage", "diag-test-old", "--out", str(tmp_path / "t.csv")],
+                 ["score", "--stage", "diag-test-old", "--reading-labels", str(tmp_path / "a.csv"),
+                  "--truth-labels", str(tmp_path / "b.csv")]):
+        code, *_ = drive(tmp_path, args)
+        assert code == lt.EXIT_REFUSED
+    assert "locked" in capsys.readouterr().out.lower()
+
+
+def test_export_reading_writes_the_shuffled_file_and_refuses_to_overwrite(tmp_path, capsys):
+    full_dev_run(tmp_path)
+    out_path = tmp_path / "out" / "reading.csv"
+    code, *_ = drive(tmp_path, ["export-reading", "--stage", "diag-dev-r1", "--out", str(out_path)])
+    assert code == 0 and len(read_rows_csv(out_path)) == 30
+    first_text = out_path.read_text(encoding="utf-8-sig")
+    assert not any(item in first_text for item in dev_ids())                   # no message id anywhere in the file
+    code, *_ = drive(tmp_path, ["export-reading", "--stage", "diag-dev-r1", "--out", str(out_path)])
+    assert code == lt.EXIT_REFUSED and out_path.read_text(encoding="utf-8-sig") == first_text
+
+
+def test_export_reading_before_the_stage_is_complete_says_how_many_are_missing(tmp_path, capsys):
+    drive(tmp_path, ["run", "--stage", "first3"], replies(3))
+    capsys.readouterr()
+    code, *_ = drive(tmp_path, ["export-reading", "--stage", "diag-dev-r1", "--out", str(tmp_path / "r.csv")])
+    assert code == lt.EXIT_CONFIG and "3 of 30" in capsys.readouterr().out
+
+
+def read_rows_csv(path):
+    with open(path, newline="", encoding="utf-8-sig") as handle:
+        return list(csv.DictReader(handle))
+
+
+def make_label_files(tmp_path, wrong_items=()):
+    """Fake owner files: a labelled reading file and a labelled truth CSV (invented labels, real message ids)."""
+    runs = tmp_path / "runs"
+    mapping = json.loads((runs / "reading_map_diag-dev-r1.json").read_text(encoding="utf-8"))["rows"]
+    truth = {item: LABELS[n % 6] for n, item in enumerate(dev_ids())}
+    reading = tmp_path / "reading_labelled.csv"
+    rows = read_rows_csv(tmp_path / "out" / "reading.csv")
+    with open(reading, "w", newline="", encoding="utf-8-sig") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(rows[0].keys()))
+        writer.writeheader()
+        for row in rows:
+            item = mapping[row["reading_id"]]["item"]
+            row["your_label"] = "other" if (item in wrong_items and truth[item] != "other") else truth[item]
+            writer.writerow(row)
+    truth_csv = tmp_path / "truth_fake.csv"
+    with open(truth_csv, "w", newline="", encoding="utf-8-sig") as handle:
+        truth_writer = csv.writer(handle)
+        truth_writer.writerow(["id", "gateway_message", "split", "label"])
+        for item in dev_ids():
+            truth_writer.writerow([item, f"fake text for {item}", "dev", truth[item]])
+    return reading, truth_csv
+
+
+def test_score_from_the_command_line_prints_accuracy_the_interval_the_table_and_the_mistakes(tmp_path, capsys):
+    full_dev_run(tmp_path)
+    drive(tmp_path, ["export-reading", "--stage", "diag-dev-r1", "--out", str(tmp_path / "out" / "reading.csv")])
+    wrong = dev_ids()[:2]
+    reading, truth = make_label_files(tmp_path, wrong_items=wrong)
+    capsys.readouterr()
+    code, client, _, keys = drive(tmp_path, ["score", "--stage", "diag-dev-r1", "--reading-labels", str(reading),
+                                             "--truth-labels", str(truth)], with_key=False)
+    out = capsys.readouterr().out
+    assert code == 0 and client.calls == 0 and keys == []                 # scoring needs no key and makes no call
+    assert "Accuracy" in out and "95%" in out and "Confusion" in out and "Clear" in out and "Unclear" in out
+    assert "Mistakes" in out and wrong[0] in out
+
+
+def test_a_bad_label_file_is_a_clean_error_and_not_a_traceback(tmp_path, capsys):
+    full_dev_run(tmp_path)
+    drive(tmp_path, ["export-reading", "--stage", "diag-dev-r1", "--out", str(tmp_path / "out" / "reading.csv")])
+    reading, truth = make_label_files(tmp_path)
+    capsys.readouterr()
+    code, *_ = drive(tmp_path, ["score", "--stage", "diag-dev-r1", "--reading-labels", str(tmp_path / "missing.csv"),
+                                "--truth-labels", str(truth)], with_key=False)
+    assert code == lt.EXIT_CONFIG and "Traceback" not in capsys.readouterr().out
+
+
+def test_check_key_names_each_file_says_yes_or_no_and_never_prints_the_key(tmp_path, capsys):
+    key = "q" * 53                                                  # 53 characters, not starting with AIza
+    (tmp_path / ".env").write_text(f"GEMINI_API_KEY={key}\n", encoding="utf-8")
+    runs = tmp_path / "runs"
+    runs.mkdir()
+    (runs / "clean.jsonl").write_text("nothing", encoding="utf-8")
+    (runs / "dirty.jsonl").write_text(f"x {key} y", encoding="utf-8")
+    code, *_ = drive(tmp_path, ["check-key"])
+    captured = capsys.readouterr()
+    assert code == lt.EXIT_KEY_FOUND
+    assert "clean.jsonl: no" in captured.out and "dirty.jsonl: YES" in captured.out
+    assert key not in captured.out + captured.err and "qqqqq" not in captured.out + captured.err
+    (runs / "dirty.jsonl").write_text("now clean", encoding="utf-8")
+    code, *_ = drive(tmp_path, ["check-key"])
+    out = capsys.readouterr().out
+    assert code == 0 and "YES" not in out and "not found" in out.lower()
+
+
+def test_check_key_can_also_check_extra_files_and_needs_the_key_to_exist(tmp_path, capsys):
+    (tmp_path / ".env").write_text(f"GEMINI_API_KEY={FAKE_KEY}\n", encoding="utf-8")
+    extra = tmp_path / "labels.csv"
+    extra.write_text(f"id,label\n1,{FAKE_KEY}\n", encoding="utf-8")
+    code, *_ = drive(tmp_path, ["check-key", "--also", str(extra)])
+    out = capsys.readouterr().out
+    assert code == lt.EXIT_KEY_FOUND and "labels.csv: YES" in out and FAKE_KEY not in out
+    (tmp_path / "other").mkdir()
+    code, *_ = drive(tmp_path / "other", ["check-key"], with_key=False)
+    assert code == lt.EXIT_CONFIG and FAKE_KEY not in capsys.readouterr().out

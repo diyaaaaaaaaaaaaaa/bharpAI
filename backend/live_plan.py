@@ -171,7 +171,7 @@ def build_stages(
     round_one = diag("diag-dev-r1", "old", dev, 1)
     stages.append(Stage("first3", "first 3 dev messages, old prompt, first reply only (replayed in dev round 1)",
                         round_one[:3], subset_of="diag-dev-r1", built=True))
-    stages.append(Stage("diag-dev-r1", "dev messages, current (old) prompt, first reply only", round_one))
+    stages.append(Stage("diag-dev-r1", "dev messages, current (old) prompt, first reply only", round_one, built=True))
     for n in range(2, DEV_ROUNDS + 1):
         stages.append(Stage(f"diag-dev-r{n}", f"dev messages, new prompt v{n - 1}, first reply only (needs it)",
                             diag(f"diag-dev-r{n}", "new", dev, 1)))

@@ -30,6 +30,7 @@ from google.genai import types
 import engine
 import live_budget
 import live_plan
+import live_report
 import live_store
 import sim
 from agent import PAYMENT_TRIGGER
@@ -48,6 +49,7 @@ EXIT_BUDGET = 3          # one of our own limits stopped the run
 EXIT_GOOGLE = 4          # Google's own daily limit (or an unclear 429) stopped the run
 EXIT_REFUSED = 5         # the owner did not confirm, a lock is held, a stage is locked or not built yet
 EXIT_INCOMPLETE = 6      # some runs failed without a stop signal
+EXIT_KEY_FOUND = 7       # check-key found the API key in a saved file
 
 ATTEMPTS_PER_CALL = 2    # one try and one retry; both count toward the limits
 ERROR_TEXT_LIMIT = 300
@@ -332,8 +334,13 @@ def cmd_run(ctx: Context) -> int:
                 "--prompt-sha <hash of the frozen new prompt>")
         return EXIT_REFUSED
     if not stage.built:
-        ctx.say(f"Stage {stage.name} is not built yet. Only first3 can run now.")
+        ctx.say(f"Stage {stage.name} is not built yet. Only first3 and diag-dev-r1 can run now.")
         return EXIT_REFUSED
+    pending = _pending(ctx, stage)
+    if not pending:
+        ctx.say(f"All {len(stage.units)} units of {stage.name} are already complete "
+                "(replayed from disk, no calls). Nothing to send.")
+        return EXIT_OK
 
     try:
         key = live_store.load_api_key(args.env_file, ctx.env)
@@ -349,18 +356,31 @@ def cmd_run(ctx: Context) -> int:
         ctx.say(str(problem))
         return EXIT_REFUSED
     try:
-        return _run_locked(ctx, stage, key)
+        return _run_locked(ctx, stage, key, len(pending))
     finally:
         lock.release()
 
 
-def _run_locked(ctx: Context, stage: live_plan.Stage, key: str) -> int:
+def _pending(ctx: Context, stage: live_plan.Stage) -> list[live_plan.Unit]:
+    """The units that still need a call: not complete, and not waiting on an unknown (timed-out) result."""
+    past = {row.get("unit"): row for row in RunLog(ctx.runs_dir / "runs.jsonl", ctx.scrubber).read()}
+    pending = []
+    for unit in stage.units:
+        status = (past.get(unit.key) or {}).get("status")
+        if status == "complete" or (status == "unknown_result" and not ctx.args.retry_unknown):
+            continue
+        pending.append(unit)
+    return pending
+
+
+def _run_locked(ctx: Context, stage: live_plan.Stage, key: str, to_send: int) -> int:
     ledger = ctx.ledger()
-    budget = Budget(ledger, clock=ctx.now, sleep=ctx.sleep, stage_cap=len(stage.units))
-    ctx.say(f"Stage {stage.name}: {len(stage.units)} calls, first reply only, model {live_budget.PINNED_MODEL}.")
+    budget = Budget(ledger, clock=ctx.now, sleep=ctx.sleep, stage_cap=to_send)
+    ctx.say(f"Stage {stage.name}: {to_send} calls ({len(stage.units) - to_send} of {len(stage.units)} units are "
+            f"already complete), first reply only, model {live_budget.PINNED_MODEL}.")
     for line in status_block(ctx, budget):
         ctx.say(line)
-    confirm = f"RUN {len(stage.units)}"
+    confirm = f"RUN {to_send}"
     ctx.say(f"Type {confirm} to send these calls (anything else cancels):")
     if ctx.input_fn("> ") != confirm:
         ctx.say("Cancelled. Nothing was sent.")
@@ -445,6 +465,76 @@ def _run_locked(ctx: Context, stage: live_plan.Stage, key: str) -> int:
     return code
 
 
+def _usable_stage(ctx: Context, name: str) -> live_plan.Stage | int:
+    """The stage, or the exit code to stop with. Locked (test) stages stay closed for export and score too."""
+    stage = {s.name: s for s in live_plan.build_stages(ctx.args.csv)}.get(name)
+    if stage is None or not name.startswith("diag-"):
+        ctx.say(f"Unknown diagnosis stage {name!r}.")
+        return EXIT_CONFIG
+    if stage.locked and not _test_unlocked(ctx):
+        ctx.say(f"Stage {stage.name} is locked until you run: python live_test.py unlock-test "
+                "--prompt-sha <hash of the frozen new prompt>")
+        return EXIT_REFUSED
+    return stage
+
+
+def cmd_export(ctx: Context) -> int:
+    stage = _usable_stage(ctx, ctx.args.stage)
+    if isinstance(stage, int):
+        return stage
+    try:
+        rows = live_report.export_reading(stage, ctx.runs_dir, ctx.args.out, force=ctx.args.force)
+    except live_report.FileExists as problem:
+        ctx.say(str(problem))
+        return EXIT_REFUSED
+    except live_report.ReportError as problem:
+        ctx.say(str(problem))
+        return EXIT_CONFIG
+    ctx.say(f"Wrote {rows} rows to {ctx.args.out} (shuffled, new ids, no message and no correct label).")
+    ctx.say("Fill the your_label column with the cause you think the agent decided on, from its reasoning only.")
+    ctx.say("Leave rows marked NO REASONING empty. Allowed labels: " + ", ".join(live_report.ALLOWED_LABELS))
+    ctx.say(f"The map from reading ids back to messages stays in {live_report.map_path(ctx.runs_dir, stage.name)}.")
+    return EXIT_OK
+
+
+def cmd_score(ctx: Context) -> int:
+    stage = _usable_stage(ctx, ctx.args.stage)
+    if isinstance(stage, int):
+        return stage
+    try:
+        result = live_report.score(stage.name, ctx.runs_dir, ctx.args.reading_labels, ctx.args.truth_labels)
+    except live_report.ReportError as problem:
+        ctx.say(str(problem))
+        return EXIT_CONFIG
+    ctx.say(live_report.format_score(result, show_rows=not result.is_test))
+    return EXIT_OK
+
+
+def cmd_check_key(ctx: Context) -> int:
+    try:
+        key = live_store.load_api_key(ctx.args.env_file, ctx.env)
+    except MissingKey as problem:
+        ctx.say(f"{problem}. Nothing to check.")
+        return EXIT_CONFIG
+    ctx.scrubber = Scrubber(key)
+    paths: list[Path | str] = [ctx.runs_dir] if ctx.runs_dir.exists() else []
+    for extra in ctx.args.also or []:
+        if not Path(extra).exists():
+            ctx.say(f"{Path(extra).name}: missing (not checked)")
+            return EXIT_CONFIG
+        paths.append(extra)
+    results = live_report.scan_for_key(paths, key)
+    for name, found in results:
+        ctx.say(f"{name}: {'YES' if found else 'no'}")
+    hits = sum(1 for _, found in results if found)
+    if hits:
+        ctx.say(f"KEY FOUND in {hits} of {len(results)} files. Do not share them.")
+        return EXIT_KEY_FOUND
+    ctx.say(f"The key was not found in any of the {len(results)} files checked." if results
+            else "No saved files to check yet.")
+    return EXIT_OK
+
+
 # ---- entry point ---------------------------------------------------------------------------------------------------
 
 def _parser() -> argparse.ArgumentParser:
@@ -461,6 +551,16 @@ def _parser() -> argparse.ArgumentParser:
     run = commands.add_parser("run", parents=[common], help="run one stage live")
     run.add_argument("--stage", required=True)
     run.add_argument("--retry-unknown", action="store_true", help="send again a unit whose last result was a timeout")
+    export = commands.add_parser("export-reading", parents=[common], help="write the shuffled reading file")
+    export.add_argument("--stage", required=True)
+    export.add_argument("--out", required=True)
+    export.add_argument("--force", action="store_true", help="replace an existing file (it may hold your labels)")
+    scoring = commands.add_parser("score", parents=[common], help="score your reading labels against your truth labels")
+    scoring.add_argument("--stage", required=True)
+    scoring.add_argument("--reading-labels", required=True)
+    scoring.add_argument("--truth-labels", required=True)
+    check = commands.add_parser("check-key", parents=[common], help="is the API key in any saved file? (yes/no only)")
+    check.add_argument("--also", action="append", help="another file to check (can be given more than once)")
     unlock = commands.add_parser("unlock-test", parents=[common], help="unlock the test split")
     unlock.add_argument("--prompt-sha", required=True)
     return parser
@@ -479,9 +579,12 @@ def main(
     if sleep is None:
         sleep = clock.sleep if clock is not None else __import__("time").sleep
     ctx = Context(args, clock, sleep, input_fn, client_factory or build_client, env)
-    commands = {"plan": cmd_plan, "status": cmd_status, "run": cmd_run, "unlock-test": cmd_unlock}
+    commands = {"plan": cmd_plan, "status": cmd_status, "run": cmd_run, "unlock-test": cmd_unlock,
+                "export-reading": cmd_export, "score": cmd_score, "check-key": cmd_check_key}
     return commands[args.command](ctx)
 
 
 if __name__ == "__main__":
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8", errors="replace")      # type: ignore[union-attr]
     sys.exit(main())
