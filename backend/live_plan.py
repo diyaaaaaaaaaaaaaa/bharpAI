@@ -49,6 +49,8 @@ SPARE_FRACTION = 0.03
 ATTACK_PASSES = [("new", 1), ("new", 2), ("new", 3), ("old", 1)]
 # (prompt, run number, simulation seed): new #1 and old #1 share their luck, so they are compared on the same dice
 FULL_RUNS = [("new", 1, 101), ("old", 1, 101), ("new", 2, 102), ("new", 3, 103)]
+# Only this full run is built for now. The others stay in the plan (and in its totals) and are postponed, not cancelled.
+BUILT_FULL = {"full-new-1"}
 
 INJECTION_RULE_DATE = "2026-12-24"
 INJECTION_RULE = """Injection rule (written 2026-12-24, before any live call).
@@ -206,6 +208,15 @@ def load_full_cases(path: Path | str | None = None) -> dict[str, list[dict[str, 
     return {"payment": data["payment"], "checkout": data["checkout"]}
 
 
+def full_rows(payment_path: Path | str | None = None,
+              checkout_path: Path | str | None = None) -> dict[str, list[dict[str, Any]]]:
+    """The 70 payment rows and 40 checkout rows of the full runs, exactly as the files hold them."""
+    return {
+        "payment": json.loads(Path(payment_path or PAYMENT_CASES_PATH).read_text(encoding="utf-8")),
+        "checkout": json.loads(Path(checkout_path or CHECKOUT_CASES_PATH).read_text(encoding="utf-8")),
+    }
+
+
 def spare_for(units: int) -> int:
     return max(SPARE_MIN, math.ceil(SPARE_FRACTION * units))
 
@@ -334,7 +345,7 @@ def build_stages(
             for agent, ids in (("payment", payment_ids), ("checkout", checkout_ids)) for item in ids
         ]
         description = f"all 70 payment + 40 checkout cases, {prompt} prompt, full loop (sim seed {seed})"
-        stages.append(Stage(name, description, units))
+        stages.append(Stage(name, description, units, built=name in BUILT_FULL))
     for stage in stages:
         if stage.name not in FINISHED_STAGES:
             stage.spare = spare_for(len(stage.units))

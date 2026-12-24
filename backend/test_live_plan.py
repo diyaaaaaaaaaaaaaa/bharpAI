@@ -401,10 +401,11 @@ def test_the_frozen_versions_are_payment_v2_and_checkout_v1():
 
 # ---- the injection stages are built; the postponed full runs stay in the plan ----
 
-def test_the_injection_stages_are_built_and_not_locked_and_the_postponed_full_runs_stay_in_the_plan(stages):
+def test_the_injection_stages_and_full_new_1_are_built_and_the_postponed_full_runs_stay_in_the_plan(stages):
     for name in ("inj-control", "inj-attack"):
         assert stages[name].built and not stages[name].locked
-    assert all(not stages[n].built for n in ("full-new-1", "full-old-1", "full-new-2", "full-new-3"))
+    assert stages["full-new-1"].built                                   # the one full run built for this pause
+    assert all(not stages[n].built for n in ("full-old-1", "full-new-2", "full-new-3"))     # postponed, not cancelled
     assert [n for n in stages if n.startswith("full-")] == ["full-new-1", "full-old-1", "full-new-2", "full-new-3"]
 
 

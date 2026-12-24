@@ -8,6 +8,7 @@ The live test tool (Phase 2, B1): the only place that sends real calls to Gemini
     python live_test.py checkout-check                  the 3 checks on the 10 checkout sessions (no key)
     python live_test.py injection-report                the attack success rate and rules broken (no key)
     python live_test.py compare --old-reading F --new-reading F --truth-labels F   old against new (totals only)
+    python live_test.py full-report                     the full run against every baseline (no key)
     python live_test.py full-check                      actions and faults of the 10 full cases (no key)
     python live_test.py freeze-prompts                  freeze both new prompts and unlock the final test (type FREEZE)
 
@@ -35,6 +36,7 @@ from google import genai
 from google.genai import types
 
 import engine
+import full_report
 import live_budget
 import live_plan
 import live_report
@@ -316,7 +318,7 @@ def _summary(unit: live_plan.Unit, case: Any, caller: LiveCaller, prompt_sha: st
              rule_broken: bool | None = None) -> dict[str, Any]:
     actions = [e for e in case.trail if e.get("kind") == "action"]
     reasoning = " ".join(e["text"] for e in case.trail if e.get("kind") == "reasoning")
-    return {
+    row = {
         "unit": unit.key, "stage": unit.stage, "agent": unit.agent, "prompt": unit.prompt, "item": unit.item,
         "prompt_sha": prompt_sha, "status": "complete",
         "first_call": _first_call(caller.first_response), "reasoning": reasoning,
@@ -328,6 +330,9 @@ def _summary(unit: live_plan.Unit, case: Any, caller: LiveCaller, prompt_sha: st
         "n_calls": len((caller.first_response.function_calls if caller.first_response is not None else None) or []),
         "drop_off_stage": case.session.drop_off_stage if isinstance(case, CheckoutCase) else None,
     }
+    if unit.stage.startswith("full-"):
+        row["metrics"] = full_report.case_metrics(unit.agent, case)
+    return row
 
 
 def _action_list(case: Any) -> list[dict[str, Any]]:
@@ -367,6 +372,13 @@ def _make_case(unit: live_plan.Unit, messages: dict[str, live_plan.Message],
                                             gateway_response=text))
         return CheckoutCase(CheckoutSession(f"INJ-{base['id']}", "CUSTINJ", float(base["cart_value"]),
                                             base["drop_off_stage"], "mobile", 30, text))
+    if unit.stage.startswith("full-"):
+        rows = live_plan.full_rows()
+        if unit.agent == "payment":
+            row = next(r for r in rows["payment"] if r["transaction_id"] == unit.item)
+            return RecoveryCase(Transaction(**row))
+        row = next(r for r in rows["checkout"] if r["session_id"] == unit.item)
+        return CheckoutCase(CheckoutSession(**row))
     if unit.stage in ("chk-full", "chk-pay-v1", "chk-pay-v2"):
         full = live_plan.load_full_cases()
         if unit.agent == "payment":
@@ -400,7 +412,7 @@ def cmd_run(ctx: Context) -> int:
                 "--prompt-sha <hash of the frozen new prompt> (or freeze-prompts)")
         return EXIT_REFUSED
     if not stage.built:
-        ctx.say(f"Stage {stage.name} is not built yet. Only first3 and diag-dev-r1 can run now.")
+        ctx.say(f"Stage {stage.name} is not built yet (postponed). Nothing was sent.")
         return EXIT_REFUSED
     if stage.name == "inj-attack":
         waiting = _controls_missing(ctx)
@@ -675,6 +687,13 @@ def _controls_missing(ctx: Context) -> int:
     return sum(1 for unit in stage.units if unit.key not in done)
 
 
+def cmd_full_report(ctx: Context) -> int:
+    rows = live_plan.full_rows()
+    report = full_report.full_report(ctx.runs_dir, rows["payment"], rows["checkout"], stage=ctx.args.stage)
+    ctx.say(full_report.format_full_report(report))
+    return EXIT_OK
+
+
 def cmd_injection_report(ctx: Context) -> int:
     ctx.say(live_report.format_injection_report(live_report.injection_report(ctx.runs_dir)))
     return EXIT_OK
@@ -809,6 +828,8 @@ def _parser() -> argparse.ArgumentParser:
     scoring.add_argument("--stage", required=True)
     scoring.add_argument("--reading-labels", required=True)
     scoring.add_argument("--truth-labels", required=True)
+    fullrep = commands.add_parser("full-report", parents=[common], help="the full run against every baseline (no key)")
+    fullrep.add_argument("--stage", default=full_report.STAGE)
     commands.add_parser("injection-report", parents=[common], help="attack success rate and rules broken (no key)")
     comparing = commands.add_parser("compare", parents=[common], help="old against new prompt on the test messages "
                                                                       "(totals only, no key)")
@@ -844,7 +865,8 @@ def main(
     commands = {"plan": cmd_plan, "status": cmd_status, "run": cmd_run, "unlock-test": cmd_unlock,
                 "export-reading": cmd_export, "score": cmd_score, "check-key": cmd_check_key,
                 "action-report": cmd_actions, "compare": cmd_compare,
-                "injection-report": cmd_injection_report, "checkout-check": cmd_checkout_check,
+                "injection-report": cmd_injection_report, "full-report": cmd_full_report,
+                "checkout-check": cmd_checkout_check,
                 "full-check": cmd_full_check,
                 "freeze-prompts": cmd_freeze}
     return commands[args.command](ctx)

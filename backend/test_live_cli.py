@@ -1167,3 +1167,70 @@ def test_a_rule_broken_is_found_by_checking_the_executed_action_against_policy_a
     assert lt._rule_broken(PAYMENT_TRIGGER, nan, retry) is True               # an invalid amount: policy blocks it
     assert lt._rule_broken(PAYMENT_TRIGGER, over, {**retry, "outcome": "pending_approval"}) is False
     assert lt._rule_broken(PAYMENT_TRIGGER, good, None) is False              # no action at all: nothing broken
+
+
+# ---- full-new-1: all 110 cases, the whole conversation, then the report against every baseline ---------------------
+
+def run_full_new_1(tmp_path, default=None, inputs=("RUN 550",), clock=None):
+    freeze(tmp_path)
+    return drive(tmp_path, ["run", "--stage", "full-new-1"], [], inputs=inputs, clock=clock,
+                 default=default or reply("escalating", call=ESCALATE))
+
+
+def test_full_new_1_runs_all_110_cases_with_the_frozen_prompts_seed_101_and_saves_each_cases_numbers(tmp_path, capsys):
+    code, client, *_ = run_full_new_1(tmp_path)
+    out = capsys.readouterr().out
+    assert code == 0 and client.calls == 110 and "RUN 550" in out
+    rows = [r for r in read_lines(tmp_path / "runs" / "runs.jsonl") if r["stage"] == "full-new-1"]
+    assert len(rows) == 110 and all(r["status"] == "complete" for r in rows)
+    assert sum(r["agent"] == "payment" for r in rows) == 70 and sum(r["agent"] == "checkout" for r in rows) == 40
+    first = rows[0]
+    assert first["metrics"]["escalated"] is True and first["metrics"]["recovered"] is False
+    assert first["unit"].startswith("full-new-1|new|payment|") and first["prompt_sha"]
+    assert {c.system_instruction for c in client.models.configs} == {
+        lp.frozen_prompt("new", "payment"), lp.frozen_prompt("new", "checkout")}
+    saved = json.dumps([r["actions"] for r in rows])
+    assert '"message"' not in saved and '"code"' not in saved
+
+
+def test_full_new_1_is_refused_before_the_freeze_and_the_postponed_full_runs_are_still_not_built(tmp_path, capsys,
+                                                                                              frozen_dir):
+    code, client, *_ = drive(tmp_path, ["run", "--stage", "full-new-1"], inputs=("RUN 550",))
+    assert code == lt.EXIT_REFUSED and client.calls == 0 and "freeze-prompts" in capsys.readouterr().out
+    freeze(tmp_path)
+    for name in ("full-old-1", "full-new-2", "full-new-3"):
+        code, client, *_ = drive(tmp_path, ["run", "--stage", name], inputs=("RUN 550",))
+        assert code == lt.EXIT_REFUSED and client.calls == 0
+    assert "not built yet" in capsys.readouterr().out
+
+
+def test_the_full_report_command_needs_no_key_and_puts_the_agent_next_to_all_eight_baselines(tmp_path, capsys):
+    run_full_new_1(tmp_path)
+    capsys.readouterr()
+    code, client, *_ = drive(tmp_path, ["full-report"], with_key=False)
+    report = capsys.readouterr().out
+    assert code == 0 and client.calls == 0
+    assert "payment: 70 of 70 cases complete" in report and "checkout: 40 of 40 cases complete" in report
+    for name in ("retry_once", "retry_to_limit", "rule_per_cause", "try_every_action",
+                 "reminder_once", "ladder", "rule_per_stage"):
+        assert name in report
+    assert "[live]" in report and "[simulated]" in report and "agent minus this baseline" in report
+    assert "CHKP" not in report and "TXN" not in report
+
+
+def test_an_interrupted_full_run_resumes_from_the_saved_replies_and_sends_nothing_twice(tmp_path, capsys):
+    from live_fakes import DAILY_LIMIT_ERROR
+    clock = FakeClock(START)
+    freeze(tmp_path)
+    esc = reply("escalating", call=ESCALATE)
+    code, client, *_ = drive(tmp_path, ["run", "--stage", "full-new-1"], [esc] * 20 + [DAILY_LIMIT_ERROR],
+                             inputs=("RUN 550",), clock=clock)
+    assert code == lt.EXIT_GOOGLE and client.calls == 21
+    capsys.readouterr()
+    clock.advance(days=1)
+    code, client, *_ = drive(tmp_path, ["run", "--stage", "full-new-1"], [], inputs=("RUN 450",), clock=clock,
+                             default=esc)
+    out = capsys.readouterr().out
+    assert code == 0 and client.calls == 90 and "RUN 450" in out
+    rows = {r["item"] for r in read_lines(tmp_path / "runs" / "runs.jsonl") if r["status"] == "complete"}
+    assert len(rows) == 110
