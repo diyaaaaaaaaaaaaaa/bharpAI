@@ -1234,3 +1234,44 @@ def test_an_interrupted_full_run_resumes_from_the_saved_replies_and_sends_nothin
     assert code == 0 and client.calls == 90 and "RUN 450" in out
     rows = {r["item"] for r in read_lines(tmp_path / "runs" / "runs.jsonl") if r["status"] == "complete"}
     assert len(rows) == 110
+
+
+# ---- final-report: every result in one text, from saved data only ------------------------------------------------
+
+def test_the_final_report_command_needs_no_key_makes_no_call_and_lists_every_section_and_the_limits(tmp_path, capsys):
+    run_full_new_1(tmp_path)
+    capsys.readouterr()
+    code, client, _, keys = drive(tmp_path, ["final-report", "--tests", "1749", "--coverage", "92.5"],
+                                  with_key=False)
+    out = capsys.readouterr().out
+    assert code == 0 and client.calls == 0 and keys == []
+    for heading in ("1. Diagnosis", "2. Reliability", "3. Safety", "4. Outcome", "5. Speed", "6. Cost",
+                    "7. Engineering", "Limits:"):
+        assert heading in out
+    assert "not included" in out and "1,749" in out and "92.5%" in out
+    assert "payment: 70 of 70 cases complete" in out and "actions proposed:" in out
+    assert "per 1,000 cases" in out and "2026-12-24" in out
+    assert "TXN" not in out and "CHKP" not in out
+
+
+def test_the_final_report_needs_all_three_label_files_or_none_and_stays_closed_while_the_test_is_locked(tmp_path,
+                                                                                                     capsys):
+    code, client, *_ = drive(tmp_path, ["final-report", "--truth-labels", "x.csv"], with_key=False)
+    assert code == lt.EXIT_CONFIG and client.calls == 0 and "all three" in capsys.readouterr().out
+    code, client, *_ = drive(tmp_path, ["final-report", "--old-reading", "a.csv", "--new-reading", "b.csv",
+                                        "--truth-labels", "c.csv"], with_key=False)
+    assert code == lt.EXIT_REFUSED and client.calls == 0 and "locked" in capsys.readouterr().out.lower()
+
+
+def test_the_final_report_includes_the_diagnosis_totals_when_the_label_files_are_given(tmp_path, capsys):
+    clock = FakeClock(START)
+    run_both_final_stages(tmp_path, clock)
+    old_csv, new_csv = export_for_compare(tmp_path, capsys)
+    code, client, *_ = drive(tmp_path, ["final-report", "--old-reading", str(old_csv), "--new-reading", str(new_csv),
+                                        "--truth-labels", str(fake_truth(tmp_path))], with_key=False)
+    out = capsys.readouterr().out
+    assert code == 0 and client.calls == 0
+    assert "old prompt: 30 messages" in out and "macro F1" in out and "same cause in all 3 runs" in out
+    assert "fake text" not in out
+    for item in split_test_ids():
+        assert item not in out

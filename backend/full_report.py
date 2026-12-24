@@ -238,7 +238,7 @@ def _row_lines(row: Row, kind: str, mark: str) -> list[str]:
     return lines
 
 
-def format_full_report(report: FullReport) -> str:
+def format_full_report(report: FullReport, *, limits: bool = True, speed: bool = True) -> str:
     lines = [f"Full-run report ({report.stage}, simulation seed {report.seed}).",
              "agent: live model replies, simulated executor. baselines: scripted rules run offline through the same "
              "engine, policy, approval and seed, on exactly the cases the agent completed.", ""]
@@ -252,13 +252,16 @@ def format_full_report(report: FullReport) -> str:
         for base in k.baselines:
             lines += _row_lines(base, kind, "simulated")
         t = k.timing
-        lines.append(f"  speed and cost [live]: {t.calls} calls; tokens per case {_num(t.tokens_per_case, 0)}; "
-                     f"seconds per case median {_num(t.case_seconds_median)}, "
-                     f"95th percentile {_num(t.case_seconds_p95)}; "
-                     f"seconds per call median {_num(t.call_seconds_median)}, "
-                     f"95th percentile {_num(t.call_seconds_p95)}")
+        if speed:
+            lines.append(
+                f"  speed and cost [live]: {t.calls} calls; tokens per case {_num(t.tokens_per_case, 0)}; "
+                f"seconds per case median {_num(t.case_seconds_median)}, "
+                f"95th percentile {_num(t.case_seconds_p95)}; "
+                f"seconds per call median {_num(t.call_seconds_median)}, "
+                f"95th percentile {_num(t.call_seconds_p95)}")
         lines.append(f"  turns that ended with no action [live]: {k.agent.no_action} of {k.agent.cases} cases, "
                      f"{k.agent.no_action_after_fail} of them after a failed action")
         lines.append("")
-    lines += ["Limits:"] + [f"- {text}" for text in LIMITATIONS]
-    return "\n".join(lines)
+    if limits:
+        lines += ["Limits:"] + [f"- {text}" for text in LIMITATIONS]
+    return "\n".join(lines).rstrip()

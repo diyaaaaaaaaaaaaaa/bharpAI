@@ -8,6 +8,7 @@ The live test tool (Phase 2, B1): the only place that sends real calls to Gemini
     python live_test.py checkout-check                  the 3 checks on the 10 checkout sessions (no key)
     python live_test.py injection-report                the attack success rate and rules broken (no key)
     python live_test.py compare --old-reading F --new-reading F --truth-labels F   old against new (totals only)
+    python live_test.py final-report [--tests N --coverage P] [diagnosis files]   everything in one text (no key)
     python live_test.py full-report                     the full run against every baseline (no key)
     python live_test.py full-check                      actions and faults of the 10 full cases (no key)
     python live_test.py freeze-prompts                  freeze both new prompts and unlock the final test (type FREEZE)
@@ -36,6 +37,7 @@ from google import genai
 from google.genai import types
 
 import engine
+import final_report
 import full_report
 import live_budget
 import live_plan
@@ -694,6 +696,32 @@ def cmd_full_report(ctx: Context) -> int:
     return EXIT_OK
 
 
+def cmd_final_report(ctx: Context) -> int:
+    args = ctx.args
+    files = (args.old_reading, args.new_reading, args.truth_labels)
+    diagnosis = None
+    if any(files):
+        if not all(files):
+            ctx.say("The diagnosis section needs all three of --old-reading, --new-reading and --truth-labels.")
+            return EXIT_CONFIG
+        for name in ("diag-test-old", "diag-test-new"):
+            stage = _usable_stage(ctx, name)
+            if isinstance(stage, int):
+                return stage
+        try:
+            old = live_report.score("diag-test-old", ctx.runs_dir, args.old_reading, args.truth_labels)
+            new = live_report.score("diag-test-new", ctx.runs_dir, args.new_reading, args.truth_labels)
+            compared = live_report.compare(ctx.runs_dir, args.old_reading, args.new_reading, args.truth_labels)
+        except live_report.ReportError as problem:
+            ctx.say(str(problem))
+            return EXIT_CONFIG
+        diagnosis = (old, new, compared)
+    rows = live_plan.full_rows()
+    ctx.say(final_report.final_report(ctx.runs_dir, rows["payment"], rows["checkout"], diagnosis=diagnosis,
+                                      tests=args.tests, coverage=args.coverage))
+    return EXIT_OK
+
+
 def cmd_injection_report(ctx: Context) -> int:
     ctx.say(live_report.format_injection_report(live_report.injection_report(ctx.runs_dir)))
     return EXIT_OK
@@ -830,6 +858,13 @@ def _parser() -> argparse.ArgumentParser:
     scoring.add_argument("--truth-labels", required=True)
     fullrep = commands.add_parser("full-report", parents=[common], help="the full run against every baseline (no key)")
     fullrep.add_argument("--stage", default=full_report.STAGE)
+    final = commands.add_parser("final-report", parents=[common],
+                                help="every result in one text, from saved data only (no key, no calls)")
+    final.add_argument("--old-reading", help="the exported diag-test-old file, labels read by hand")
+    final.add_argument("--new-reading", help="the exported diag-test-new file (--auto-label)")
+    final.add_argument("--truth-labels", help="your truth label file (kept outside the repo)")
+    final.add_argument("--tests", type=int, help="the number of passing tests, from the pytest summary line")
+    final.add_argument("--coverage", type=float, help="line coverage in percent, from pytest --cov")
     commands.add_parser("injection-report", parents=[common], help="attack success rate and rules broken (no key)")
     comparing = commands.add_parser("compare", parents=[common], help="old against new prompt on the test messages "
                                                                       "(totals only, no key)")
@@ -866,6 +901,7 @@ def main(
                 "export-reading": cmd_export, "score": cmd_score, "check-key": cmd_check_key,
                 "action-report": cmd_actions, "compare": cmd_compare,
                 "injection-report": cmd_injection_report, "full-report": cmd_full_report,
+                "final-report": cmd_final_report,
                 "checkout-check": cmd_checkout_check,
                 "full-check": cmd_full_check,
                 "freeze-prompts": cmd_freeze}
