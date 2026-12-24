@@ -7,8 +7,10 @@ the caller passes the contents and the config (system prompt and tools) for each
 """
 import re
 import time
+from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeoutError
+from typing import Any
 
 from google import genai
 from google.genai import types
@@ -49,6 +51,31 @@ CALL_TIMEOUT_SECONDS = 45    # hard ceiling per API call -- see generate_with_ti
 
 _executor = ThreadPoolExecutor(max_workers=4)
 
+# The longest "please retry in N seconds" that is still treated as a per-minute limit (stop mode only).
+LONGEST_PER_MINUTE_WAIT_SECONDS = 120
+
+
+class StopCalling(Exception):
+    """A signal to stop making calls. It is never retried, never waited out and never wrapped."""
+
+
+class DailyLimitReached(StopCalling):
+    """Google says the daily quota is used up. Retrying or switching models would not help."""
+
+
+class UnclassifiedRateLimit(StopCalling):
+    """A 429 that is neither clearly a per-minute limit nor a daily limit. Stop instead of guessing."""
+
+
+def _is_rate_limited(text: str) -> bool:
+    return "429" in text or "RESOURCE_EXHAUSTED" in text
+
+
+def _is_daily_limit(text: str) -> bool:
+    squashed = re.sub(r"[\s_\-]", "", text.lower())
+    return "perday" in squashed
+
+
 _RETRY_DELAY_PATTERN = re.compile(r"retry(?:Delay)?[^0-9]{0,15}?(\d+(?:\.\d+)?)s")
 
 
@@ -86,7 +113,17 @@ def generate_with_timeout(client: genai.Client, model: str, contents, config: ty
     return future.result(timeout=CALL_TIMEOUT_SECONDS)
 
 
-def call_with_retry(client: genai.Client, contents, config: types.GenerateContentConfig):
+def call_with_retry(
+    client: genai.Client,
+    contents,
+    config: types.GenerateContentConfig,
+    *,
+    models: Sequence[str] | None = None,
+    attempts_per_model: int | None = None,
+    stop_on_daily_limit: bool = False,
+    before_call: Callable[[str, int], None] | None = None,
+    after_call: Callable[[str, Any, Exception | None, float], None] | None = None,
+):
     """
     Free-tier models get overloaded (503 'high demand') and rate-limited
     (429) fairly often. This retries each model in MODEL_FALLBACK_CHAIN
@@ -99,19 +136,49 @@ def call_with_retry(client: genai.Client, contents, config: types.GenerateConten
     right (see the "what broke" story), and a trigger source shouldn't
     have to re-derive it just because it needs a different tool schema
     and prompt.
+
+    Everything below the first three arguments is optional, and the defaults keep the old behaviour:
+      models                the models to try, in order (default: MODEL_FALLBACK_CHAIN). A live
+                            measurement passes ONE model, so nothing can fall back to another.
+      attempts_per_model    tries per model (default: MAX_RETRIES_PER_MODEL)
+      stop_on_daily_limit   a daily-quota 429 raises DailyLimitReached at once (no wait, no retry, no
+                            other model). A 429 that cannot be classified raises UnclassifiedRateLimit.
+                            A per-minute 429 waits the suggested time and carries on.
+      before_call(model, attempt)                      runs before EVERY request is sent. If it raises
+                            a StopCalling, the request is not sent and nothing is retried.
+      after_call(model, response, error, seconds)      runs after every request, with the response or the error
     """
+    chain = list(MODEL_FALLBACK_CHAIN if models is None else models)
+    attempts = MAX_RETRIES_PER_MODEL if attempts_per_model is None else attempts_per_model
     last_error: Exception | None = None
-    for model in MODEL_FALLBACK_CHAIN:
-        for attempt in range(MAX_RETRIES_PER_MODEL):
+    for model in chain:
+        for attempt in range(attempts):
+            if before_call is not None:
+                before_call(model, attempt)       # a StopCalling raised here ends everything: nothing was sent
+            started = time.monotonic()
             try:
-                return generate_with_timeout(client, model, contents, config)
+                response = generate_with_timeout(client, model, contents, config)
+                if after_call is not None:
+                    after_call(model, response, None, time.monotonic() - started)
+                return response
             except FutureTimeoutError:
                 last_error = TimeoutError(f"{model} did not respond within {CALL_TIMEOUT_SECONDS}s")
+                if after_call is not None:
+                    after_call(model, None, last_error, time.monotonic() - started)
                 print(f"[API] {model} timed out after {CALL_TIMEOUT_SECONDS}s; moving on...")
                 break  # don't bother retrying the same model, go straight to fallback
+            except StopCalling:
+                raise
             except Exception as e:
                 last_error = e
+                if after_call is not None:
+                    after_call(model, None, e, time.monotonic() - started)
                 suggested = _suggested_retry_seconds(e)
+                if stop_on_daily_limit and _is_rate_limited(str(e)):
+                    if _is_daily_limit(str(e)):
+                        raise DailyLimitReached(f"{model}: the daily quota is used up") from e
+                    if suggested is None or suggested > LONGEST_PER_MINUTE_WAIT_SECONDS:
+                        raise UnclassifiedRateLimit(f"{model}: a 429 that is not clearly a per-minute limit") from e
                 # Cap at 40s even if the API suggests longer -- for a
                 # per-day quota error this delay is just Google's
                 # generic backoff hint, not a promise the daily quota
@@ -119,7 +186,7 @@ def call_with_retry(client: genai.Client, contents, config: types.GenerateConten
                 # on to the next model/case in reasonable time either way.
                 wait = min(suggested, 40) if suggested is not None else 8 * (2 ** attempt)
                 source = "API-suggested" if suggested is not None else "default"
-                print(f"[API] {model} failed ({e}); retrying in {wait:.0f}s ({source})...")
+                print(f"[API] {model} failed ({type(e).__name__}); retrying in {wait:.0f}s ({source})...")
                 time.sleep(wait)
         print(f"[API] giving up on {model} for now, trying next model in fallback chain...")
     # Every model in the chain failed -- raise so the caller can decide

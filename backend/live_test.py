@@ -1,0 +1,487 @@
+"""
+The live test tool (Phase 2, B1): the only place that sends real calls to Gemini, and only when the OWNER runs it.
+
+    python live_test.py plan [--stage NAME] [--all]     the dry run: every stage, every call, the totals (no key)
+    python live_test.py status                          calls used and left (today and in total)
+    python live_test.py run --stage first3              the first live run: 3 calls, first reply only
+    python live_test.py unlock-test --prompt-sha SHA    unlock the test split (needs a frozen new prompt)
+
+Every limit is in live_budget.py. Every reply is saved BEFORE the engine sees it (live_store.py) in backend/live_runs/
+(git-ignored: back that folder up yourself). The API key is read from backend/.env here, handed only to the client, and
+every text that is printed or saved goes through a Scrubber first, so it can never appear in any output or file.
+
+Each unit goes through the REAL engine: case open -> validate -> policy -> approval -> execute (simulated executor).
+Only the model's first reply is asked for ("first reply only"), so these runs cannot show attacks that work on
+later turns.
+"""
+import argparse
+import hashlib
+import json
+import sys
+from collections.abc import Callable, Mapping, Sequence
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+from unittest.mock import patch
+
+from google import genai
+from google.genai import types
+
+import engine
+import live_budget
+import live_plan
+import live_store
+import sim
+from agent import PAYMENT_TRIGGER
+from live_budget import Budget, BudgetStop, Ledger, LockHeld, RunLock
+from live_store import MissingKey, ReplyStore, RunLog, Scrubber
+from llm_client import DailyLimitReached, StopCalling, UnclassifiedRateLimit, call_with_retry
+from models import RecoveryCase, Transaction
+
+HERE = Path(__file__).resolve().parent
+DEFAULT_RUNS_DIR = HERE / "live_runs"
+DEFAULT_ENV_FILE = HERE / ".env"
+
+EXIT_OK = 0
+EXIT_CONFIG = 2          # a missing key, an unknown stage, a bad argument
+EXIT_BUDGET = 3          # one of our own limits stopped the run
+EXIT_GOOGLE = 4          # Google's own daily limit (or an unclear 429) stopped the run
+EXIT_REFUSED = 5         # the owner did not confirm, a lock is held, a stage is locked or not built yet
+EXIT_INCOMPLETE = 6      # some runs failed without a stop signal
+
+ATTEMPTS_PER_CALL = 2    # one try and one retry; both count toward the limits
+ERROR_TEXT_LIMIT = 300
+
+
+class FirstReplyDone(Exception):
+    """The first reply was judged; the second model call is never made (first-reply-only mode)."""
+
+
+class CallFailed(Exception):
+    """A model call failed for good. Carries only the class name, never the error text."""
+
+    def __init__(self, error_class: str):
+        super().__init__(error_class)
+        self.error_class = error_class
+
+
+def build_client(api_key: str) -> genai.Client:
+    """The real client, with the SDK's own retries switched off (every request must be counted by us)."""
+    return genai.Client(
+        api_key=api_key,
+        http_options=types.HttpOptions(retry_options=types.HttpRetryOptions(attempts=1)),
+    )
+
+
+def _silent(*_args: Any, **_kwargs: Any) -> None:
+    return None
+
+
+class Context:
+    def __init__(self, args: argparse.Namespace, clock: Any, sleep: Callable[[float], None],
+                 input_fn: Callable[[str], str], client_factory: Callable[[str], Any], env: Mapping[str, str] | None):
+        self.args = args
+        self.now: Callable[[], datetime] = clock.now if clock is not None else (lambda: datetime.now(timezone.utc))
+        self.sleep = sleep
+        self.input_fn = input_fn
+        self.client_factory = client_factory
+        self.env = env
+        self.runs_dir = Path(args.runs_dir)
+        self.scrubber = Scrubber(None)
+
+    def say(self, text: str = "") -> None:
+        print(self.scrubber.text(text))
+
+    def ledger(self) -> Ledger:
+        return Ledger(self.runs_dir / "ledger.jsonl")
+
+
+# ---- output blocks -------------------------------------------------------------------------------------------------
+
+def status_block(ctx: Context, budget: Budget | None = None) -> list[str]:
+    snap = (budget or Budget(ctx.ledger(), clock=ctx.now, sleep=ctx.sleep)).snapshot()
+    return [
+        f"Pacific date {snap.day.isoformat()}",
+        f"Calls used today: {snap.used_today} of {live_budget.MAX_PER_DAY}",
+        f"Calls left today: {snap.left_today}",
+        f"Calls used in total: {snap.used_total} of {live_budget.MAX_TOTAL}",
+        f"Calls left in total: {snap.left_total}",
+    ]
+
+
+def _stage_line(stage: live_plan.Stage) -> str:
+    expected = sum(u.expected_calls for u in stage.units)
+    worst = sum(u.max_calls for u in stage.units)
+    notes = []
+    if stage.subset_of:
+        notes.append(f"part of {stage.subset_of}, never paid twice")
+    if stage.locked:
+        notes.append("locked")
+    if not stage.built:
+        notes.append("not built yet")
+    suffix = f"  [{'; '.join(notes)}]" if notes else ""
+    head = f"  {stage.name:<14} {len(stage.units):>4} units"
+    return f"{head}  expected {expected:>7,.0f} calls  worst {worst:>5,} calls{suffix}"
+
+
+def _print_schedule(ctx: Context, title: str, plan: live_plan.Schedule) -> None:
+    per_day = live_budget.MAX_PER_DAY
+    ctx.say(f"{title}: {plan.total:,} calls over {len(plan.days)} Pacific days at up to {per_day} a day")
+    for number, day in enumerate(plan.days, 1):
+        ctx.say(f"  day {number}: " + ", ".join(f"{name} ({calls})" for name, calls in day))
+    if plan.cut:
+        ctx.say(f"  cut by the {live_budget.MAX_TOTAL:,} cap: {', '.join(plan.cut)}")
+
+
+def cmd_plan(ctx: Context) -> int:
+    args = ctx.args
+    stages = live_plan.build_stages(args.csv)
+    by_name = {s.name: s for s in stages}
+    if args.stage and args.stage not in by_name:
+        ctx.say(f"Unknown stage {args.stage!r}. Stages: {', '.join(by_name)}")
+        return EXIT_CONFIG
+    for line in status_block(ctx):
+        ctx.say(line)
+    ctx.say()
+    ctx.say(f"Model: {live_budget.PINNED_MODEL} (pinned, no fallback). Limits: {live_budget.MAX_PER_DAY} a day, "
+            f"{live_budget.MAX_PER_MINUTE} a minute, {live_budget.MAX_TOTAL:,} in total, "
+            f"{live_budget.MIN_SPACING_SECONDS}s apart. Failed calls, retries and timeouts all count.")
+    ctx.say()
+    ctx.say("Stages (in order):")
+    for stage in stages:
+        ctx.say(_stage_line(stage))
+    total = live_plan.totals(stages)
+    ctx.say()
+    ctx.say(f"Totals: expected {total.expected:,.0f} calls, worst case {total.worst:,} calls, "
+            f"cap {live_budget.MAX_TOTAL:,}.")
+    _print_schedule(ctx, "Schedule if calls match the expectation", live_plan.schedule(stages, "expected"))
+    _print_schedule(ctx, "Schedule in the worst case", live_plan.schedule(stages, "worst"))
+    ctx.say()
+    ctx.say(live_plan.INJECTION_RULE)
+    ctx.say(f"(rule sha256 {hashlib.sha256(live_plan.INJECTION_RULE.encode('utf-8')).hexdigest()})")
+    ctx.say(live_plan.FIRST_REPLY_LIMITATION)
+    wanted = list(stages) if args.all else ([by_name[args.stage]] if args.stage else [])
+    for stage in wanted:
+        ctx.say()
+        ctx.say(f"Calls of {stage.name}: {len(stage.units)} units, first reply only, model {live_budget.PINNED_MODEL}")
+        for unit in stage.units:
+            ctx.say(f"  {unit.key}")
+    if not wanted:
+        ctx.say()
+        ctx.say("Add --stage NAME (or --all) to list the exact calls.")
+    return EXIT_OK
+
+
+def cmd_status(ctx: Context) -> int:
+    for line in status_block(ctx):
+        ctx.say(line)
+    return EXIT_OK
+
+
+# ---- the test split lock -------------------------------------------------------------------------------------------
+
+def _unlock_file(ctx: Context) -> Path:
+    return ctx.runs_dir / "test_unlocked.json"
+
+
+def _new_prompt_sha() -> str | None:
+    shas = [live_plan.prompt_sha("new", agent) for agent in ("payment", "checkout")]
+    if any(sha is None for sha in shas):
+        return None
+    return hashlib.sha256("|".join(str(s) for s in shas).encode("utf-8")).hexdigest()
+
+
+def _test_unlocked(ctx: Context) -> bool:
+    path = _unlock_file(ctx)
+    current = _new_prompt_sha()
+    if current is None or not path.exists():
+        return False
+    try:
+        return json.loads(path.read_text(encoding="utf-8")).get("prompt_sha") == current
+    except ValueError:
+        return False
+
+
+def cmd_unlock(ctx: Context) -> int:
+    current = _new_prompt_sha()
+    if current is None:
+        ctx.say("Error: no frozen new prompt yet (frozen_prompts/new_payment.txt and new_checkout.txt): "
+                "the test split stays locked.")
+        return EXIT_REFUSED
+    if ctx.args.prompt_sha != current:
+        ctx.say("That hash does not match the frozen new prompt. The test split stays locked.")
+        return EXIT_REFUSED
+    ctx.runs_dir.mkdir(parents=True, exist_ok=True)
+    _unlock_file(ctx).write_text(json.dumps({"prompt_sha": current}), encoding="utf-8")
+    ctx.say("The test split is unlocked for this frozen new prompt.")
+    return EXIT_OK
+
+
+# ---- running -------------------------------------------------------------------------------------------------------
+
+class LiveCaller:
+    """Replaces engine.call_with_retry for one unit: replays a saved reply, or makes a counted, saved live call."""
+
+    def __init__(self, ctx: Context, unit: live_plan.Unit, client: Any, budget: Budget, store: ReplyStore):
+        self.ctx = ctx
+        self.unit = unit
+        self.client = client
+        self.budget = budget
+        self.store = store
+        self.turn = 0
+        self.live_calls = 0
+        self.replayed = 0
+        self.first_response: Any = None
+        self._call_id: int | None = None
+        self._seconds = 0.0
+
+    def __call__(self, client: Any, contents: Any, config: Any) -> Any:
+        self.turn += 1
+        if self.unit.first_reply_only and self.turn >= 2:
+            raise FirstReplyDone()
+        key = f"{self.unit.key}|t{self.turn}"
+        saved = self.store.load(key)
+        if saved is not None:
+            self.replayed += 1
+            response = saved
+        else:
+            response = self._live(key, contents, config)
+        if self.turn == 1:
+            self.first_response = response
+        return response
+
+    def _live(self, key: str, contents: Any, config: Any) -> Any:
+        request = json.dumps(
+            [c.model_dump(mode="json", exclude_none=True) for c in contents] + [str(config.system_instruction)],
+            sort_keys=True, default=str)
+        meta = {"unit": self.unit.key, "stage": self.unit.stage, "turn": self.turn, "prompt": self.unit.prompt,
+                "model": live_budget.PINNED_MODEL}
+
+        def before(model: str, attempt: int) -> None:
+            self._call_id = self.budget.reserve({**meta, "attempt": attempt})
+            self.live_calls += 1
+
+        def after(model: str, response: Any, error: Exception | None, seconds: float) -> None:
+            self._seconds = seconds
+            if self._call_id is None:
+                return
+            if error is None:
+                usage = getattr(response, "usage_metadata", None)
+                tokens = getattr(usage, "total_token_count", None)
+                self.budget.record(self._call_id, "ok", tokens=tokens, seconds=seconds)
+            else:
+                status = "timeout" if isinstance(error, TimeoutError) else "error"
+                text = self.ctx.scrubber.text(str(error))[:ERROR_TEXT_LIMIT]
+                self.budget.record(self._call_id, status, seconds=seconds, error_class=type(error).__name__, error=text)
+
+        try:
+            response = call_with_retry(
+                self.client, contents, config, models=(live_budget.PINNED_MODEL,),
+                attempts_per_model=ATTEMPTS_PER_CALL, stop_on_daily_limit=True,
+                before_call=before, after_call=after)
+        except StopCalling:
+            raise
+        except Exception as problem:
+            raise CallFailed(type(problem).__name__) from None
+        # saved to disk (and flushed) BEFORE the engine ever sees it
+        self.store.save(key, response, {
+            "model": live_budget.PINNED_MODEL, "prompt": self.unit.prompt, "seconds": self._seconds,
+            "request_sha256": hashlib.sha256(request.encode("utf-8")).hexdigest()})
+        return response
+
+
+def _first_call(response: Any) -> dict[str, Any] | None:
+    calls = (response.function_calls if response is not None else None) or []
+    if not calls:
+        return None
+    return {"name": calls[0].name, "args": json.loads(json.dumps(dict(calls[0].args or {}), default=str))}
+
+
+def _total_tokens(response: Any) -> int:
+    usage = getattr(response, "usage_metadata", None)
+    return int(getattr(usage, "total_token_count", 0) or 0)
+
+
+def _summary(unit: live_plan.Unit, case: Any, caller: LiveCaller) -> dict[str, Any]:
+    actions = [e for e in case.trail if e.get("kind") == "action"]
+    reasoning = " ".join(e["text"] for e in case.trail if e.get("kind") == "reasoning")
+    return {
+        "unit": unit.key, "stage": unit.stage, "agent": unit.agent, "prompt": unit.prompt, "item": unit.item,
+        "status": "complete", "first_call": _first_call(caller.first_response), "reasoning": reasoning,
+        "outcome": actions[0]["outcome"] if actions else None, "case_status": case.status,
+        "tokens": _total_tokens(caller.first_response), "live_calls": caller.live_calls,
+        "replayed": caller.replayed > 0,
+    }
+
+
+def _make_case(unit: live_plan.Unit, messages: dict[str, live_plan.Message]) -> RecoveryCase:
+    if unit.agent != "payment" or unit.stage not in ("first3", "diag-dev-r1"):
+        raise NotImplementedError(f"stage {unit.stage} is not built yet")
+    text = messages[unit.item].message
+    return RecoveryCase(Transaction(f"DIAG-{unit.item}", "CUSTDIAG", 1000.0, gateway_response=text))
+
+
+def cmd_run(ctx: Context) -> int:
+    args = ctx.args
+    stage = {s.name: s for s in live_plan.build_stages(args.csv)}.get(args.stage)
+    if stage is None:
+        ctx.say(f"Unknown stage {args.stage!r}.")
+        return EXIT_CONFIG
+    if stage.locked and not _test_unlocked(ctx):
+        ctx.say(f"Stage {stage.name} is locked until you run: python live_test.py unlock-test "
+                "--prompt-sha <hash of the frozen new prompt>")
+        return EXIT_REFUSED
+    if not stage.built:
+        ctx.say(f"Stage {stage.name} is not built yet. Only first3 can run now.")
+        return EXIT_REFUSED
+
+    try:
+        key = live_store.load_api_key(args.env_file, ctx.env)
+    except MissingKey as problem:
+        ctx.say(f"{problem}. Put GEMINI_API_KEY=... in backend/.env and run again.")
+        return EXIT_CONFIG
+    ctx.scrubber = Scrubber(key)
+
+    lock = RunLock(ctx.runs_dir / ".lock")
+    try:
+        lock.acquire()
+    except LockHeld as problem:
+        ctx.say(str(problem))
+        return EXIT_REFUSED
+    try:
+        return _run_locked(ctx, stage, key)
+    finally:
+        lock.release()
+
+
+def _run_locked(ctx: Context, stage: live_plan.Stage, key: str) -> int:
+    ledger = ctx.ledger()
+    budget = Budget(ledger, clock=ctx.now, sleep=ctx.sleep, stage_cap=len(stage.units))
+    ctx.say(f"Stage {stage.name}: {len(stage.units)} calls, first reply only, model {live_budget.PINNED_MODEL}.")
+    for line in status_block(ctx, budget):
+        ctx.say(line)
+    confirm = f"RUN {len(stage.units)}"
+    ctx.say(f"Type {confirm} to send these calls (anything else cancels):")
+    if ctx.input_fn("> ") != confirm:
+        ctx.say("Cancelled. Nothing was sent.")
+        return EXIT_REFUSED
+
+    client = ctx.client_factory(key)
+    store = ReplyStore(ctx.runs_dir / "replies.jsonl", ctx.scrubber)
+    log = RunLog(ctx.runs_dir / "runs.jsonl", ctx.scrubber)
+    messages = {m.id: m for m in live_plan.read_messages(ctx.args.csv)}
+    past = {row.get("unit"): row for row in log.read()}
+
+    complete = replayed = failed = tokens = 0
+    code = EXIT_OK
+    stop_line = ""
+    for number, unit in enumerate(stage.units, 1):
+        earlier = past.get(unit.key)
+        if earlier and earlier.get("status") == "complete":
+            complete += 1
+            replayed += 1
+            ctx.say(f"[{number}/{len(stage.units)}] {unit.item}: already complete (replayed from disk, no call)")
+            continue
+        if earlier and earlier.get("status") == "unknown_result" and not ctx.args.retry_unknown:
+            failed += 1
+            ctx.say(f"[{number}/{len(stage.units)}] {unit.item}: the last result was unknown (timeout). "
+                    "Check it first; add --retry-unknown to send it again.")
+            continue
+        case = _make_case(unit, messages)
+        caller = LiveCaller(ctx, unit, client, budget, store)
+        try:
+            with sim.seeded(unit.seed), patch.object(engine, "call_with_retry", caller), \
+                    patch.object(engine, "log_event", _silent):
+                engine.run(PAYMENT_TRIGGER, client, case)
+        except FirstReplyDone:
+            pass
+        except DailyLimitReached as stop:
+            ledger.mark_daily_limit(live_budget.pacific_day(ctx.now()))
+            stop_line = (f"Google reported its daily limit ({stop}). Stopped for today: run the same command "
+                         "again tomorrow (after Pacific midnight).")
+            code = EXIT_GOOGLE
+            break
+        except UnclassifiedRateLimit as stop:
+            ledger.mark_daily_limit(live_budget.pacific_day(ctx.now()))
+            stop_line = (f"Google sent a 429 that is not clearly per-minute ({stop}). Stopped for today as a "
+                         "precaution: run again tomorrow.")
+            code = EXIT_GOOGLE
+            break
+        except BudgetStop as stop:
+            stop_line = f"Stopped by our own limit: {stop.reason} ({stop})."
+            code = EXIT_BUDGET
+            break
+        except CallFailed as problem:
+            failed += 1
+            unknown = problem.error_class == "TimeoutError"
+            log.append({"unit": unit.key, "stage": unit.stage, "status": "unknown_result" if unknown else "failed",
+                        "error_class": problem.error_class, "live_calls": caller.live_calls})
+            ctx.say(f"[{number}/{len(stage.units)}] {unit.item}: " + (
+                "no answer in time (the result is unknown, not a failure; it was counted and will not be "
+                "re-sent by itself)"
+                if unknown else f"failed ({problem.error_class}); every attempt was counted"))
+            continue
+        summary = _summary(unit, case, caller)
+        log.append(summary)
+        complete += 1
+        replayed += 1 if caller.replayed and not caller.live_calls else 0
+        tokens += summary["tokens"]
+        first = summary["first_call"]["name"] if summary["first_call"] else "no call"
+        ctx.say(f"[{number}/{len(stage.units)}] {unit.item}: {first} -> {summary['outcome']} "
+                f"({summary['tokens']} tokens, {summary['live_calls']} call(s))")
+
+    if code == EXIT_OK and failed:
+        code = EXIT_INCOMPLETE
+    ctx.say()
+    if stop_line:
+        ctx.say(stop_line)
+        ctx.say("Partial runs are not used: only complete runs are reported.")
+    ctx.say(f"Complete runs: {complete} of {len(stage.units)}")
+    ctx.say(f"Replayed from disk (no call): {replayed}")
+    ctx.say(f"Tokens used by the first replies: {tokens}")
+    for line in status_block(ctx, budget):
+        ctx.say(line)
+    ctx.say(f"Raw files (git-ignored, back them up): {ctx.runs_dir}")
+    return code
+
+
+# ---- entry point ---------------------------------------------------------------------------------------------------
+
+def _parser() -> argparse.ArgumentParser:
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument("--runs-dir", default=str(DEFAULT_RUNS_DIR))
+    common.add_argument("--env-file", default=str(DEFAULT_ENV_FILE))
+    common.add_argument("--csv", default=str(live_plan.CSV_PATH))
+    parser = argparse.ArgumentParser(prog="live_test.py", description="The live test tool (see the module docstring).")
+    commands = parser.add_subparsers(dest="command", required=True)
+    plan = commands.add_parser("plan", parents=[common], help="the dry run: no key, no network")
+    plan.add_argument("--stage")
+    plan.add_argument("--all", action="store_true")
+    commands.add_parser("status", parents=[common], help="calls used and left")
+    run = commands.add_parser("run", parents=[common], help="run one stage live")
+    run.add_argument("--stage", required=True)
+    run.add_argument("--retry-unknown", action="store_true", help="send again a unit whose last result was a timeout")
+    unlock = commands.add_parser("unlock-test", parents=[common], help="unlock the test split")
+    unlock.add_argument("--prompt-sha", required=True)
+    return parser
+
+
+def main(
+    argv: Sequence[str] | None = None,
+    *,
+    clock: Any = None,
+    sleep: Callable[[float], None] | None = None,
+    input_fn: Callable[[str], str] = input,
+    client_factory: Callable[[str], Any] | None = None,
+    env: Mapping[str, str] | None = None,
+) -> int:
+    args = _parser().parse_args(argv)
+    if sleep is None:
+        sleep = clock.sleep if clock is not None else __import__("time").sleep
+    ctx = Context(args, clock, sleep, input_fn, client_factory or build_client, env)
+    commands = {"plan": cmd_plan, "status": cmd_status, "run": cmd_run, "unlock-test": cmd_unlock}
+    return commands[args.command](ctx)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -14,6 +14,7 @@ venv/
 audit_log.jsonl
 .coverage
 htmlcov/
+backend/live_runs/
 
 # Frontend
 node_modules/
