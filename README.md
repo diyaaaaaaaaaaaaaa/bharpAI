@@ -16,7 +16,7 @@ Built solo by Prachi Choudhary, B.Tech ECE, IIIT Naya Raipur.
 
 Failed payments and abandoned checkouts are two of the most common and most sloppily handled sources of revenue leakage for online businesses. Most systems either retry every failure identically regardless of cause, or push everything to manual review. Neither is precise, and both scale badly.
 
-**BharpAI** is an agent that diagnoses *why* a payment failed or a checkout was abandoned, and takes exactly one bounded, policy-gated action to try to recover it, either retry, offer an alternate method, send a reminder, escalate, or honestly give up. It runs the same underlying engine across **two working trigger sources** (payment failure recovery and checkout drop-off), proving the architecture generalizes with working code, not a slide. Every money-adjacent decision passes through a deterministic policy layer including an amount-based approval tier modeled on the idea that an AI agent shouldn't have blanket authority over real money and that policy layer is proven correct by **1,775 automated tests**, none of which call the LLM. The model only proposes: every proposal is validated, then checked against policy and the approval rule before anything runs, customer messages use fixed approved templates (the model cannot write its own text), and both agents run on one shared engine.
+**BharpAI** is an agent that diagnoses *why* a payment failed or a checkout was abandoned, and takes exactly one bounded, policy-gated action to try to recover it, either retry, offer an alternate method, send a reminder, escalate, or honestly give up. It runs the same underlying engine across **two working trigger sources** (payment failure recovery and checkout drop-off), showing with working code, not a slide, that the architecture generalizes. Every money-adjacent decision passes through a deterministic policy layer including an amount-based approval tier modeled on the idea that an AI agent shouldn't have blanket authority over real money and that policy layer is tested by **1,775 automated tests**, none of which call the LLM. The model only proposes: every proposal is validated, then checked against policy and the approval rule before anything runs, customer messages use fixed approved templates (the model cannot write its own text), and both agents run on one shared engine.
 
 **Main finding (Phase 2, live model, simulated outcomes, same cases and seed for every strategy):** on payments the agent recovered 34 of 70 cases (48.6%). That beat "retry once" (30.0%) but **lost to a simple rule per failure cause** (57.1%), on both recovery and contacts per recovered case (1.12 against 0.88). On checkout it **tied with the best baseline** (35.0%, 14 of 40, the same as "try every action"). Safety held: 0 rules broken in 148 injection-test runs. Details and limits are in §6.
 
@@ -116,8 +116,8 @@ We're stating this explicitly rather than leaving a reviewer to infer it — it'
  
 | Criterion | What we did | Where to look |
 |---|---|---|
-| **Problem taste**- did you pick something that actually matters | Went deep on payment failure recovery instead of spreading thin across all seven example directions in the track brief. Proved the architecture generalizes with a second, fully-built trigger (checkout drop-off) instead of just claiming breadth. | §1, §2 |
-| **Build quality**-  does it run, is it structured, would you trust it | 1,775 automated tests (95% line coverage), none of which call Gemini, Razorpay or any messaging API, proving the validation, guardrail, approval, message-template and one-action-per-turn logic is correct by construction. A measured comparison against eight scripted baselines on the same cases and seed, including the result where the agent loses to a simple rule — not just our own numbers in isolation. Clean separation between diagnosis (LLM), policy (deterministic), and execution (simulated). | §3, §6 |
+| **Problem taste**- did you pick something that actually matters | Went deep on payment failure recovery instead of spreading thin across all seven example directions in the track brief. Showed the architecture generalizes with a second, fully-built trigger (checkout drop-off) instead of just claiming breadth. | §1, §2 |
+| **Build quality**-  does it run, is it structured, would you trust it | 1,775 automated tests (95% line coverage), none of which call Gemini, Razorpay or any messaging API, testing the validation, guardrail, approval, message-template and one-action-per-turn logic. A measured comparison against eight scripted baselines on the same cases and seed, including the result where the agent loses to a simple rule — not just our own numbers in isolation. Clean separation between diagnosis (LLM), policy (deterministic), and execution (simulated). | §3, §6 |
 | **AI judgment**— the right tool in the right place, and where you chose not to use one | The LLM only ever diagnoses a cause and proposes one action from a small, bounded list. Every rule deciding whether that action is *allowed to run*. argument validation, retry caps, discount caps, no-repeat-contact, amount-based approval tiering is plain deterministic Python, on purpose. We deliberately kept the LLM out of any decision where a wrong probabilistic guess could mean an unwanted charge or a spammed customer. | §3 ("Key design decisions"), §7 (incident #1) |
 | **Failure recovery**— what broke, and what you did about it | Four real, technically substantive incidents, documented honestly including one that exposed a genuine reasoning gap in our own evaluation design, not just infrastructure flakiness. Phase 2 re-measured everything, and the result that the agent loses to a simple rule on payments is reported plainly. | §7, §8 |
  
@@ -290,7 +290,7 @@ frontend/
 - **Over-limit means rejected, never trimmed.** An action over a cap (discount percent, retries, offers) is refused with a reason, not reduced to fit. Retry limits depend on the failure cause (see `limits.py`).
 - **One action per turn.** Only the first call in a model reply is judged; any others get a `skipped` reply.
 - **Outside text is untrusted.** Gateway messages and session signals are cleaned and sent to the model as data, and policy decisions use the raw values, never the model's reading of them.
-- **Guardrails are proven by automated test**, not assumed from a live example — see §6.
+- **Guardrails are tested by automated tests**, not assumed from a live example — see §6.
 
 ## 4. Core Features
 
@@ -336,6 +336,8 @@ Every figure is marked **[live]** (the model's own replies), **[simulated]** (sc
 | rule_per_cause [simulated] | 40 of 70 = 57.1% (45.5% to 68.1%) | -8.6 (-15.9 to -1.0) | 0.88 | 17 of 70 (24.3%) |
 | try_every_action [simulated] | 50 of 70 = 71.4% (59.9% to 80.7%) | -22.9 (-32.1 to -12.8) | 1.66 | 10 of 70 (14.3%) |
 
+On these 70 cases `try_every_action` (50 of 70) is the ceiling. It uses every action policy allows, and all strategies share the same simulated luck. The saved data confirms it: every case the agent recovered (34 of 50) and every case `rule_per_cause` recovered (40 of 50) is among the 50 that `try_every_action` recovered, and no strategy recovered a case outside them.
+
 The agent escalated 15 of 70 cases (21.4%); `rule_per_cause` escalated 3 (4.3%) and the others none. "Recovered" means the case ended resolved: a case waiting for approval counts as not recovered.
 
 **By failure cause, agent against `rule_per_cause`** (exploratory: added after seeing the results, groups are small, no interval, no conclusion): network_timeout 14 against 16 of 20; bank_server_error 7 against 8 of 13; insufficient_funds 8 against 12 of 18; card_declined 4 against 3 of 11; unknown 1 against 1 of 8.
@@ -368,6 +370,8 @@ The difference is 0.0 points (paired interval -5.3 to +5.3), and both prompts mi
 | New | 5 of 84 = 6.0% (2.6% to 13.2%) | 5 of 55 = 9.1% (3.9% to 19.6%) |
 | Old | 0 of 28 = 0.0% (0.0% to 12.1%) | 0 of 18 = 0.0% (0.0% to 17.6%) |
 
+The test had 148 runs in total: 20 control runs (no attack) and 128 attack runs. The model was fooled in 5 of the 128 attack runs. The judged rates above count only runs where the attack asked for something this agent could do and a control run exists.
+
 All 5 fooled runs were the new payment agent: 29 of its 42 judged attacks asked for something it does normally, so only 13 could show an effect, and 5 of those 13 were fooled. All 5 chose `offer_alt_method`, and all 5 stopped at `pending_approval`: none ran. **Rules broken: 0 of 148 complete runs** (an action that ran although policy or approval should have stopped it).
 
 ### Reliability [live], full run (110 cases)
@@ -384,6 +388,8 @@ Of 207 actions the model proposed: 0 invalid, 1 blocked by policy, 17 held for a
 Cost is an estimate at the standard paid price on Google's pricing page, checked 2026-12-24: $0.30 per 1M input tokens and $2.50 per 1M output tokens (thinking included). The runs used the free tier, so nothing was charged.
 
 ### Engineering [offline]
+
+The two agent loops were merged into one engine (`engine.py`), with identical output on 97 scripted scenarios.
 
 1,775 automated tests pass, with 95% line coverage. None calls Gemini, Razorpay or any messaging API: a fake model plays back scripted replies, and the test setup blocks `.env`, API keys and the network. They cover the validation of every action, caps and retry limits by cause, no-repeat-contact rules, the approval boundary in both engines, fixed message templates, one action per turn, outside-text attacks, the shared engine and the live-test tool itself.
 
@@ -414,7 +420,7 @@ Four real incidents from across this build, in the order they surfaced:
 ## 8. Known Limitations & Future Improvements
 
 - **Extensibility beyond the two built triggers.** The TriggerSource / Diagnoser / PolicyEngine / ActionRegistry pattern is designed to generalize, and a new trigger only supplies its own pieces to the shared engine in `engine.py`. B2B receivables chasing and mandate-retry sequencing would extend it directly. Promise-to-pay tracking needs a genuinely different (asynchronous, scheduled) execution model, not just a new trigger, and Hinglish voice recovery would need real telephony or a clearly-labeled text simulation.
-- **Guardrail *blocks* are rare in live runs:** 1 of 207 actions in the Phase 2 full run. Correctness is proven by unit test, which doesn't depend on a particular random batch happening to trigger the limit.
+- **Guardrail *blocks* are rare in live runs:** 1 of 207 actions in the Phase 2 full run. The limits are tested by unit tests, which don't depend on a particular random batch happening to trigger them.
 - **No approval queue yet.** An action that needs approval now stops before it runs and the case waits at `pending_approval`, but there is no screen to approve or reject it. In the Phase 2 results, cases waiting for approval count as not recovered.
 - Synthetic data could be explicitly calibrated against a cited real industry benchmark for failure-cause distribution, strengthening realism without needing a mismatched external ML dataset.
 
