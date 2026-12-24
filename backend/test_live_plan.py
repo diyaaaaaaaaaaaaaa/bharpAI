@@ -259,8 +259,14 @@ def test_the_old_prompts_are_frozen_as_text_files_equal_to_the_current_prompts()
     assert lp.prompt_sha("old", "checkout") == OLD_CHECKOUT_PROMPT_SHA256
 
 
-def test_a_prompt_that_does_not_exist_yet_is_reported_as_missing_not_invented():
-    assert lp.frozen_prompt("new", "payment") is None
+def test_a_prompt_that_does_not_exist_yet_is_reported_as_missing_not_invented(tmp_path, monkeypatch):
+    """A folder with only the old prompts (so the answer never depends on whether the real repo is frozen)."""
+    for name in ("old_payment.txt", "old_checkout.txt"):
+        (tmp_path / name).write_bytes((lp.FROZEN_DIR / name).read_bytes())
+    monkeypatch.setattr(lp, "FROZEN_DIR", tmp_path)
+    assert lp.frozen_prompt("new", "payment") is None and lp.frozen_prompt("new", "checkout") is None
+    assert lp.read_freeze() is None and lp.combined_new_sha() is None
+    assert lp.frozen_prompt("old", "payment") is not None
 
 
 def test_the_attack_file_is_valid_json_with_a_date_before_any_live_call():

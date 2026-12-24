@@ -23,6 +23,7 @@ from live_fakes import (
     utc,
 )
 
+REAL_FROZEN_DIR = lp.FROZEN_DIR          # read only, for the two old prompts; the tests below never write here
 CSV_PATH = Path(__file__).resolve().parent / "data" / "diagnosis_messages_to_label.csv"
 START = utc(2026, 12, 25, 18, 0)
 
@@ -270,11 +271,17 @@ def test_the_test_split_stays_locked_and_nothing_is_called(tmp_path, capsys):
     assert "locked" in capsys.readouterr().out.lower()
 
 
-def test_stages_that_are_not_built_yet_are_refused(tmp_path, capsys):
-    for stage in ("diag-dev-r2", "inj-attack", "full-new-1"):
-        code, client, *_ = drive(tmp_path, ["run", "--stage", stage])
-        assert code == lt.EXIT_REFUSED and client.calls == 0
-    assert "not built yet" in capsys.readouterr().out
+def test_stages_that_are_not_built_yet_are_refused(tmp_path, capsys, monkeypatch):
+    """Whatever is built today, the stages marked not built here are refused with that reason."""
+    stages = lp.build_stages()
+    for stage in stages:
+        if stage.name in ("diag-dev-r2", "inj-attack", "full-new-1"):
+            stage.built = False
+    monkeypatch.setattr(lt.live_plan, "build_stages", lambda *a, **k: stages)
+    for name in ("diag-dev-r2", "inj-attack", "full-new-1"):
+        code, client, *_ = drive(tmp_path, ["run", "--stage", name])
+        out = capsys.readouterr().out
+        assert code == lt.EXIT_REFUSED and client.calls == 0 and "not built yet" in out
 
 
 def test_unlocking_the_test_split_needs_a_frozen_new_prompt_and_its_hash(tmp_path, capsys, monkeypatch):
@@ -686,11 +693,14 @@ def test_auto_labelling_is_refused_for_the_old_prompt_which_has_no_cause_line(tm
 
 # ---- the final diagnosis stages and the freeze -----------------------------------------------------------------------
 
-@pytest.fixture
+@pytest.fixture(autouse=True)
 def frozen_dir(tmp_path, monkeypatch):
-    """The reserved freeze folder redirected to a temporary copy of the old prompts, so the repo is never touched."""
+    """Every test in this file gets its own frozen_prompts folder holding ONLY the old prompts (copied from the repo's
+    old_*.txt). So no test depends on whether the real repo has been frozen, and none can write into the real folder."""
     folder = tmp_path / "frozen_prompts"
-    shutil.copytree(lp.FROZEN_DIR, folder)
+    folder.mkdir()
+    for name in ("old_payment.txt", "old_checkout.txt"):
+        shutil.copy(REAL_FROZEN_DIR / name, folder / name)
     monkeypatch.setattr(lp, "FROZEN_DIR", folder)
     return folder
 
@@ -973,9 +983,9 @@ def test_only_final_stages_are_covered_by_the_freeze_and_the_earlier_checks_stil
 
 
 def test_a_final_stage_that_is_built_but_not_frozen_yet_is_refused_with_the_freeze_command(tmp_path, capsys,
-                                                                                         monkeypatch):
-    import live_plan
-    stages = {s.name: s for s in live_plan.build_stages()}
+                                                                                         monkeypatch, frozen_dir):
+    assert not (frozen_dir / "new_freeze.json").exists()                  # this test's own folder: never frozen
+    stages = {s.name: s for s in lp.build_stages()}
     stages["inj-control"].built = True
     monkeypatch.setattr(lt.live_plan, "build_stages", lambda *a, **k: list(stages.values()))
     code, client, *_ = drive(tmp_path, ["run", "--stage", "inj-control"], inputs=("RUN 20",))
