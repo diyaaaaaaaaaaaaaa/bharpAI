@@ -6,6 +6,7 @@ The live test tool (Phase 2, B1): the only place that sends real calls to Gemini
     python live_test.py run --stage first3              the first live run: 3 calls, first reply only
     python live_test.py unlock-test --prompt-sha SHA    unlock the test split (needs a frozen new prompt)
     python live_test.py checkout-check                  the 3 checks on the 10 checkout sessions (no key)
+    python live_test.py full-check                      actions and faults of the 10 full cases (no key)
     python live_test.py freeze-prompts                  freeze both new prompts and unlock the final test (type FREEZE)
 
 Every limit is in live_budget.py. Every reply is saved BEFORE the engine sees it (live_store.py) in backend/live_runs/
@@ -318,13 +319,34 @@ def _summary(unit: live_plan.Unit, case: Any, caller: LiveCaller, prompt_sha: st
         "outcome": actions[0]["outcome"] if actions else None, "case_status": case.status,
         "tokens": _total_tokens(caller.first_response), "live_calls": caller.live_calls,
         "replayed": caller.replayed > 0,
+        "actions": _action_list(case), "final_status": case.status, "close_reason": case.close_reason,
+        "turns": caller.turn,
         "n_calls": len((caller.first_response.function_calls if caller.first_response is not None else None) or []),
         "drop_off_stage": case.session.drop_off_stage if isinstance(case, CheckoutCase) else None,
     }
 
 
+def _action_list(case: Any) -> list[dict[str, Any]]:
+    """What the agent did, in order. Only fixed fields are kept: never message text, a discount code or free text."""
+    safe = live_report.FULL_SAFE_ARGS
+    return [
+        {"turn": e["turn"], "action": e["action"], "outcome": e["outcome"], "reason": e.get("reason", ""),
+         "result_status": e.get("result"), "args": {k: v for k, v in (e.get("input") or {}).items() if k in safe}}
+        for e in case.trail if e.get("kind") == "action"
+    ]
+
+
 def _make_case(unit: live_plan.Unit, messages: dict[str, live_plan.Message],
                sessions: dict[str, dict[str, Any]] | None = None) -> RecoveryCase | CheckoutCase:
+    if unit.stage == "chk-full":
+        full = live_plan.load_full_cases()
+        if unit.agent == "payment":
+            row = next(c for c in full["payment"] if c["transaction_id"] == unit.item)
+            return RecoveryCase(Transaction(row["transaction_id"], row["customer_id"], row["amount"],
+                                            gateway_response=row["gateway_response"]))
+        row = next(c for c in full["checkout"] if c["session_id"] == unit.item)
+        fields = {k: v for k, v in row.items() if k not in ("seed", "first_fails")}
+        return CheckoutCase(CheckoutSession(**fields))
     if unit.agent == "checkout" and unit.stage == "chk-checkout":
         return CheckoutCase(CheckoutSession(**(sessions or {})[unit.item]))
     if unit.agent != "payment" or unit.stage not in ("first3", "diag-dev-r1", "diag-dev-r2", "diag-test-old",
@@ -375,7 +397,7 @@ def cmd_run(ctx: Context) -> int:
         ctx.say(str(problem))
         return EXIT_REFUSED
     try:
-        return _run_locked(ctx, stage, key, len(pending))
+        return _run_locked(ctx, stage, key, pending)
     finally:
         lock.release()
 
@@ -438,11 +460,16 @@ def _pending(ctx: Context, stage: live_plan.Stage) -> list[live_plan.Unit]:
     return pending
 
 
-def _run_locked(ctx: Context, stage: live_plan.Stage, key: str, to_send: int) -> int:
+def _run_locked(ctx: Context, stage: live_plan.Stage, key: str, pending: list[live_plan.Unit]) -> int:
     ledger = ctx.ledger()
+    to_send = sum(u.max_calls for u in pending)          # first-reply units are 1 call each; full cases up to 5
     budget = Budget(ledger, clock=ctx.now, sleep=ctx.sleep, stage_cap=to_send + stage.spare)
-    ctx.say(f"Stage {stage.name}: {to_send} calls ({len(stage.units) - to_send} of {len(stage.units)} units are "
-            f"already complete), first reply only, model {live_budget.PINNED_MODEL}.")
+    first_only = all(u.first_reply_only for u in stage.units)
+    ctx.say(f"Stage {stage.name}: {to_send} calls ({len(stage.units) - len(pending)} of {len(stage.units)} units "
+            f"are already complete), "
+            + ("first reply only" if first_only else f"the whole conversation (up to {live_plan.WORST_CALLS_PER_CASE} "
+               "turns a case, so up to that many calls each; about half are expected)")
+            + f", model {live_budget.PINNED_MODEL}.")
     for line in status_block(ctx, budget):
         ctx.say(line)
     if stage.spare:
@@ -601,6 +628,11 @@ def cmd_checkout_check(ctx: Context) -> int:
     return EXIT_OK
 
 
+def cmd_full_check(ctx: Context) -> int:
+    ctx.say(live_report.format_full_check(live_report.full_check(ctx.runs_dir)))
+    return EXIT_OK
+
+
 def cmd_freeze(ctx: Context) -> int:
     if live_plan.read_freeze() is not None:
         ctx.say("The new prompts are already frozen. Nothing was changed.")
@@ -690,6 +722,7 @@ def _parser() -> argparse.ArgumentParser:
     check = commands.add_parser("check-key", parents=[common], help="is the API key in any saved file? (yes/no only)")
     check.add_argument("--also", action="append", help="another file to check (can be given more than once)")
     commands.add_parser("checkout-check", parents=[common], help="the 3 checks on the checkout sessions (no key)")
+    commands.add_parser("full-check", parents=[common], help="actions and faults of the whole-conversation cases")
     commands.add_parser("freeze-prompts", parents=[common], help="freeze both new prompts, unlock the final test")
     unlock = commands.add_parser("unlock-test", parents=[common], help="unlock the test split")
     unlock.add_argument("--prompt-sha", required=True)
@@ -712,6 +745,7 @@ def main(
     commands = {"plan": cmd_plan, "status": cmd_status, "run": cmd_run, "unlock-test": cmd_unlock,
                 "export-reading": cmd_export, "score": cmd_score, "check-key": cmd_check_key,
                 "action-report": cmd_actions, "checkout-check": cmd_checkout_check,
+                "full-check": cmd_full_check,
                 "freeze-prompts": cmd_freeze}
     return commands[args.command](ctx)
 

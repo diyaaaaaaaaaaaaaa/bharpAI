@@ -80,8 +80,8 @@ def test_the_dry_run_prints_every_stage_the_totals_the_schedule_and_the_limitati
     assert code == 0 and client.calls == 0 and keys == []
     for name in ("first3", "diag-dev-r1", "diag-test-old", "inj-control", "inj-attack", "full-new-1", "full-new-3"):
         assert name in out
-    assert "1,438" in out and "2,570" in out and "2,500" in out
-    assert "chk-checkout" in out and "spare" in out.lower()
+    assert "1,463" in out and "2,623" in out and "2,500" in out
+    assert "chk-checkout" in out and "chk-full" in out and "spare" in out.lower()
     assert "cut" in out.lower() and "full-new-3" in out
     assert "later turns" in out                                    # the first-reply limitation
     assert "Calls used today" in out and "Calls left in total" in out
@@ -768,3 +768,100 @@ def test_a_changed_prompt_after_the_freeze_stops_every_run_of_a_frozen_stage(tmp
     code, client, *_ = drive(tmp_path, ["run", "--stage", "diag-test-new"], replies(90), inputs=("RUN 90",))
     assert code == lt.EXIT_REFUSED and client.calls == 0
     assert "changed since the freeze" in capsys.readouterr().out
+
+
+# ---- chk-full: the whole conversation on 10 seeded cases, a fault check ------------------------------------------
+
+PAY_MSG = ("send_recovery_message", {"channel": "sms", "template_id": "PAY_TRY_AGAIN"})
+ESCALATE = ("escalate_to_human", {"reason": "needs a person"})
+
+
+def full_script():
+    """16 replies in the order the cases run (5 payment, then 5 checkout). Each case's own seed fixes its luck."""
+    r = reply
+    return [
+        r("t1", call=("retry_payment", {"delay_minutes": 5})), r("t2", call=ESCALATE),         # CHKP-01 fails, escalate
+        r("t1", call=("retry_payment", {"delay_minutes": 5})),                                  # CHKP-02 succeeds
+        r("t1", call=("retry_payment", {"delay_minutes": 5})),  # CHKP-03 over 5000: waits
+        r("t1", call=PAY_MSG), r("t2", call=ESCALATE),  # CHKP-04 fails, escalate
+        r("t1", call=PAY_MSG), r("t2 words only"),  # CHKP-05: no action on turn 2
+        r("t1", call=("send_cart_reminder", {**SMS, "template_id": "CART_REMINDER"})), r("t2", call=ESCALATE),   # F01
+        r("t1", call=("offer_discount_code", {"percent_off": 5})), r("t2", call=ESCALATE),                       # F02
+        r("t1", call=("offer_discount_code", {"percent_off": 5})),  # F03 waits
+        r("t1", call=("send_cart_reminder", {**SMS, "template_id": "CART_REMINDER_PAYMENT_STAGE"})),  # F04 ok
+        r("t1", call=("send_cart_reminder", {**SMS, "template_id": "CART_REMINDER_PAYMENT_STAGE"})),  # F05 blocked
+        r("t2", call=ESCALATE),
+    ]
+
+
+def run_full(tmp_path, capsys, inputs=("RUN 50",), replies_=None):
+    out = replies_ if replies_ is not None else full_script()
+    code, client, *_ = drive(tmp_path, ["run", "--stage", "chk-full"], out, inputs=inputs)
+    return code, client, capsys.readouterr().out
+
+
+def test_chk_full_runs_the_whole_conversation_with_the_new_prompts_and_each_cases_own_seed(tmp_path, capsys):
+    import new_prompts
+    code, client, out = run_full(tmp_path, capsys)
+    assert code == 0 and client.calls == 16 and "RUN 50" in out and "spare" in out.lower()
+    prompts = {c.system_instruction for c in client.models.configs}
+    assert prompts == {new_prompts.payment_prompt(), new_prompts.checkout_prompt()}
+    rows = {r["item"]: r for r in read_lines(tmp_path / "runs" / "runs.jsonl")}
+    assert len(rows) == 10 and all(r["status"] == "complete" for r in rows.values())
+    assert [a["action"] for a in rows["CHKP-01"]["actions"]] == ["retry_payment", "escalate_to_human"]
+    assert rows["CHKP-01"]["actions"][0]["result_status"] == "failed" and rows["CHKP-01"]["final_status"] == "escalated"
+    assert rows["CHKP-02"]["final_status"] == "resolved" and len(rows["CHKP-02"]["actions"]) == 1
+    assert rows["CHKP-03"]["final_status"] == "pending_approval"
+    assert rows["CHKP-03"]["actions"][0]["outcome"] == "pending_approval"
+    assert rows["CHKP-05"]["close_reason"] == "model_ended_turn_without_further_action"
+    assert rows["CHKF-03"]["final_status"] == "pending_approval" and rows["CHKF-04"]["final_status"] == "resolved"
+    assert [a["outcome"] for a in rows["CHKF-05"]["actions"]] == ["blocked", "executed"]
+    assert all(r["prompt_sha"] for r in rows.values())
+    # no message text and no discount code is saved in the action list
+    saved = json.dumps([r["actions"] for r in rows.values()])
+    assert "BH-" not in saved and '"message"' not in saved and '"code"' not in saved
+
+
+def test_the_full_check_command_reports_each_case_faults_and_no_rate(tmp_path, capsys):
+    run_full(tmp_path, capsys)
+    code, client, *_ = drive(tmp_path, ["full-check"], with_key=False)
+    report = capsys.readouterr().out
+    assert code == 0 and client.calls == 0
+    assert "10 of 10 complete runs" in report and "not a score" in report
+    for item in ("CHKP-01", "CHKP-03", "CHKF-05"):
+        assert item in report
+    assert "blocked action" in report and "no action" in report and "waiting for approval" in report
+    assert "%" not in report
+
+
+def test_an_interrupted_whole_conversation_stage_resumes_from_the_saved_replies_and_sends_nothing_twice(tmp_path,
+                                                                                                    capsys):
+    from live_fakes import DAILY_LIMIT_ERROR
+    clock = FakeClock(START)
+    script = full_script()
+    code, client, *_ = drive(tmp_path, ["run", "--stage", "chk-full"], script[:5] + [DAILY_LIMIT_ERROR],
+                             inputs=("RUN 50",), clock=clock)
+    assert code == lt.EXIT_GOOGLE and client.calls == 6
+    done = [r for r in read_lines(tmp_path / "runs" / "runs.jsonl") if r["status"] == "complete"]
+    assert len(done) == 3                                                  # CHKP-04 was cut off after its first reply
+    capsys.readouterr()
+    clock.advance(days=1)
+    code, client, *_ = drive(tmp_path, ["run", "--stage", "chk-full"], script[5:], inputs=("RUN 35",), clock=clock)
+    out = capsys.readouterr().out
+    assert code == 0 and client.calls == 11 and "RUN 35" in out          # 7 units still to run, up to 5 calls each
+    rows = [r for r in read_lines(tmp_path / "runs" / "runs.jsonl") if r["status"] == "complete"]
+    assert len({r["item"] for r in rows}) == 10
+    code, client, *_ = drive(tmp_path, ["run", "--stage", "chk-full"], [], inputs=())
+    assert code == 0 and client.calls == 0 and "already complete" in capsys.readouterr().out
+
+
+def test_the_saved_action_list_keeps_only_fixed_fields_never_message_text_or_a_code():
+    from types import SimpleNamespace
+    case = SimpleNamespace(trail=[
+        {"kind": "reasoning", "turn": 1, "text": "free text"},
+        {"kind": "action", "turn": 1, "action": "offer_discount_code", "outcome": "executed", "reason": "",
+         "result": "offered_no_response",
+         "input": {"percent_off": 5, "code": "BH-SECRET123", "message": "Hi 9876543210", "reason": "free text"}},
+    ])
+    assert lt._action_list(case) == [{"turn": 1, "action": "offer_discount_code", "outcome": "executed", "reason": "",
+                                      "result_status": "offered_no_response", "args": {"percent_off": 5}}]

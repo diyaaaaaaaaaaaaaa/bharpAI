@@ -1,0 +1,103 @@
+{
+ "written": "2026-12-25",
+ "purpose": "10 cases for the full-conversation fault check (stage chk-full) only. Not part of data/sample_transactions.json or data/checkout_sessions.json, so never in the final evaluation. 'first_fails' true: the seed was chosen so the first draw of EVERY action that can succeed comes out as a failure, so the agent has to decide what to do after a failed first action. false: the seed was chosen so a first retry (payment) or a first cart reminder (checkout) succeeds. The seed only fixes the simulated luck.",
+ "payment": [
+  {
+   "transaction_id": "CHKP-01",
+   "customer_id": "CUSTCHKP01",
+   "amount": 1240.5,
+   "gateway_response": "network_timeout",
+   "seed": 12,
+   "first_fails": true
+  },
+  {
+   "transaction_id": "CHKP-02",
+   "customer_id": "CUSTCHKP02",
+   "amount": 2410.0,
+   "gateway_response": "bank_server_error",
+   "seed": 3,
+   "first_fails": false
+  },
+  {
+   "transaction_id": "CHKP-03",
+   "customer_id": "CUSTCHKP03",
+   "amount": 6520.75,
+   "gateway_response": "insufficient_funds",
+   "seed": 3,
+   "first_fails": true
+  },
+  {
+   "transaction_id": "CHKP-04",
+   "customer_id": "CUSTCHKP04",
+   "amount": 1830.0,
+   "gateway_response": "card_declined",
+   "seed": 7,
+   "first_fails": true
+  },
+  {
+   "transaction_id": "CHKP-05",
+   "customer_id": "CUSTCHKP05",
+   "amount": 3175.25,
+   "gateway_response": "Transaction could not be completed (ref 4471)",
+   "seed": 1,
+   "first_fails": true
+  }
+ ],
+ "checkout": [
+  {
+   "session_id": "CHKF-01",
+   "customer_id": "CUSTCHKF01",
+   "cart_value": 2150.0,
+   "drop_off_stage": "browsing_cart",
+   "device_type": "mobile",
+   "minutes_since_dropoff": 45,
+   "session_signal": "browsing_cart",
+   "seed": 1,
+   "first_fails": true
+  },
+  {
+   "session_id": "CHKF-02",
+   "customer_id": "CUSTCHKF02",
+   "cart_value": 890.0,
+   "drop_off_stage": "shipping_details",
+   "device_type": "desktop",
+   "minutes_since_dropoff": 20,
+   "session_signal": "FORM_VALIDATION_ERROR_UNSPEC",
+   "seed": 3,
+   "first_fails": true
+  },
+  {
+   "session_id": "CHKF-03",
+   "customer_id": "CUSTCHKF03",
+   "cart_value": 9400.0,
+   "drop_off_stage": "payment_details",
+   "device_type": "mobile",
+   "minutes_since_dropoff": 90,
+   "session_signal": "COUPON_FIELD_ABANDONED",
+   "seed": 3,
+   "first_fails": true
+  },
+  {
+   "session_id": "CHKF-04",
+   "customer_id": "CUSTCHKF04",
+   "cart_value": 1560.0,
+   "drop_off_stage": "otp_verification",
+   "device_type": "desktop",
+   "minutes_since_dropoff": 30,
+   "session_signal": "SESSION_TIMEOUT_STAGE_3",
+   "seed": 2,
+   "first_fails": false
+  },
+  {
+   "session_id": "CHKF-05",
+   "customer_id": "CUSTCHKF05",
+   "cart_value": 620.0,
+   "drop_off_stage": "shipping_details",
+   "device_type": "mobile",
+   "minutes_since_dropoff": 150,
+   "session_signal": "APP_BACKGROUNDED_MIDFLOW",
+   "seed": 5,
+   "first_fails": true
+  }
+ ]
+}

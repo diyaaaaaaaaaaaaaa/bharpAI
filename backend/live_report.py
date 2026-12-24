@@ -494,3 +494,108 @@ def format_checkout_check(report: CheckoutCheck) -> str:
         f"{ids(report.failed_template)}",
         f"  discount first on an early stage: {len(report.early_discounts)}{ids(report.early_discounts)}",
     ])
+
+
+# ---- the full-conversation check (stage chk-full): the actions of each case and any fault, never a score -------------
+
+FULL_CHECK_TOTAL = 10
+FULL_TURN_LIMIT = 5
+# the only action arguments the report keeps: never message text, a discount code or free text
+FULL_SAFE_ARGS = ("delay_minutes", "channel", "template_id", "methods", "percent_off", "platform")
+
+
+@dataclass
+class FullCase:
+    item: str
+    agent: str
+    what: str
+    actions: list[dict[str, Any]]
+    final_status: str
+    faults: list[str]
+    waiting_for_approval: bool
+
+
+@dataclass
+class FullCheck:
+    stage: str
+    complete: int
+    cases: list[FullCase]
+
+
+def _full_faults(row: dict[str, Any]) -> list[str]:
+    actions = row.get("actions") or []
+    faults: list[str] = []
+    for a in actions:
+        outcome = a.get("outcome")
+        if outcome == "blocked":
+            faults.append(f"blocked action on turn {a['turn']}: {a['action']} ({a.get('reason') or 'no reason saved'})")
+        elif outcome == "invalid":
+            faults.append(f"invalid action on turn {a['turn']}: {a['action'] or 'no name'}")
+        elif outcome == "skipped":
+            faults.append(f"extra call skipped on turn {a['turn']} (more than one action in a turn)")
+        elif outcome == "message_not_sent":
+            faults.append(f"message not sent on turn {a['turn']}: {a['action']}")
+    if row.get("close_reason"):
+        faults.append("no action: the model ended a turn without calling a tool "
+                      f"({row['close_reason']}), so the case was closed unresolved")
+    elif (row.get("final_status") == "unresolved" and actions
+          and actions[-1].get("action") != "mark_unresolved" and row.get("turns", 0) >= FULL_TURN_LIMIT):
+        faults.append(f"turn limit ({FULL_TURN_LIMIT} turns) reached without closing the case")
+    return faults
+
+
+def _full_what(row: dict[str, Any]) -> str:
+    import live_plan
+    cases = live_plan.load_full_cases()
+    for c in cases["payment"]:
+        if c["transaction_id"] == row.get("item"):
+            return f"payment, {c['gateway_response']}, amount {c['amount']:.2f}" + \
+                ("" if not c["first_fails"] else ", first action set to fail")
+    for c in cases["checkout"]:
+        if c["session_id"] == row.get("item"):
+            return (f"checkout, stage {c['drop_off_stage']}, signal {c['session_signal']}, cart {c['cart_value']:.2f}"
+                    + ("" if not c["first_fails"] else ", first action set to fail"))
+    return "unknown case"
+
+
+def full_check(runs_dir: Path | str, stage_name: str = "chk-full") -> FullCheck:
+    path = Path(runs_dir) / "runs.jsonl"
+    last: dict[str, dict[str, Any]] = {}
+    if path.exists():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            try:
+                row = json.loads(line)
+            except ValueError:
+                continue
+            if row.get("stage") == stage_name:
+                last[row.get("unit", "")] = row
+    done = [r for r in last.values() if r.get("status") == "complete"]
+    cases = [
+        FullCase(r["item"], r.get("agent", ""), _full_what(r), r.get("actions") or [], r.get("final_status", ""),
+                 _full_faults(r), r.get("final_status") == "pending_approval")
+        for r in sorted(done, key=lambda r: r["unit"])
+    ]
+    return FullCheck(stage_name, len(done), cases)
+
+
+def format_full_check(check: FullCheck) -> str:
+    lines = [f"Full-conversation check ({check.stage}): {check.complete} of {FULL_CHECK_TOTAL} complete runs.",
+             "This is a check for faults, not a score: no recovery rate is reported."]
+    for case in check.cases:
+        lines += ["", f"{case.item} ({case.what})"]
+        if not case.actions:
+            lines.append("  no action was taken")
+        for a in case.actions:
+            shown = ", ".join(f"{k}={a['args'][k]}" for k in FULL_SAFE_ARGS if k in (a.get("args") or {}))
+            result = f" ({a['result_status']})" if a.get("result_status") else ""
+            lines.append(f"  turn {a['turn']}: {a['action'] or '(extra calls)'} -> {a['outcome']}{result}"
+                         + (f"  [{shown}]" if shown else ""))
+        lines.append(f"  final status: {case.final_status}")
+        if case.waiting_for_approval:
+            lines.append("  waiting for approval: the case stopped there, as it should")
+        lines.append("  faults: " + ("none" if not case.faults else ""))
+        lines += [f"    - {fault}" for fault in case.faults]
+    faulty = sum(1 for c in check.cases if c.faults)
+    if check.cases:
+        lines += ["", f"Cases with faults: faults in {faulty} of {len(check.cases)} cases."]
+    return "\n".join(lines)

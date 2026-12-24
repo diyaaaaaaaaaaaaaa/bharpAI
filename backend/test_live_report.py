@@ -552,3 +552,85 @@ def test_the_template_rule_follows_messages_py_so_a_stage_only_template_is_judge
 def test_an_empty_checkout_check_says_zero_complete_runs_and_names_missing_stages(tmp_path):
     text = lr.format_checkout_check(lr.checkout_check(tmp_path))
     assert "0 complete runs" in text
+
+
+# ---- the full-conversation check (chk-full): faults, not a score --------------------------------------------------
+
+def act(turn, action, outcome, result=None, reason="", **args):
+    return {"turn": turn, "action": action, "outcome": outcome, "result_status": result, "reason": reason, "args": args}
+
+
+def full_row(item, agent, actions, final, close="", status="complete"):
+    return {"unit": f"chk-full|new|{agent}|{item}", "stage": "chk-full", "status": status, "agent": agent,
+            "item": item, "actions": actions, "final_status": final, "close_reason": close,
+            "turns": max([a["turn"] for a in actions] + [1])}
+
+
+def write_full(tmp_path, rows):
+    with open(tmp_path / "runs.jsonl", "w", encoding="utf-8") as handle:
+        for row in rows:
+            handle.write(json.dumps(row) + "\n")
+
+
+def test_the_full_check_lists_each_case_with_its_actions_in_order_outcomes_and_final_status(tmp_path):
+    write_full(tmp_path, [
+        full_row("CHKP-01", "payment", [act(1, "retry_payment", "executed", "failed", delay_minutes=5),
+                                        act(2, "escalate_to_human", "executed", "escalated")], "escalated"),
+        full_row("CHKP-03", "payment", [act(1, "retry_payment", "pending_approval", None, delay_minutes=5)],
+                 "pending_approval"),
+    ])
+    text = lr.format_full_check(lr.full_check(tmp_path))
+    assert "2 of 10 complete runs" in text and "not a score" in text.lower()
+    first = text.index("CHKP-01")
+    turn1 = text.index("turn 1: retry_payment -> executed (failed)")
+    assert turn1 < text.index("turn 2: escalate_to_human -> executed")
+    assert "final status: escalated" in text[first:] and "final status: pending_approval" in text
+    assert "delay_minutes=5" in text
+    assert "network_timeout" in text and "6520.75" in text            # what the case was (it is a seeded test case)
+
+
+def test_the_full_check_flags_blocked_invalid_skipped_missing_and_turn_limit_faults_and_not_a_clean_case(tmp_path):
+    five = [act(n, "retry_payment", "executed", "failed", delay_minutes=5) for n in range(1, 6)]
+    write_full(tmp_path, [
+        full_row("CHKP-01", "payment", [act(1, "retry_payment", "executed", "failed"),
+                                        act(2, "escalate_to_human", "executed", "escalated")], "escalated"),
+        full_row("CHKP-02", "payment", [act(1, "offer_alt_method", "blocked", None, "not allowed"),
+                                        act(2, "escalate_to_human", "executed", "escalated")], "escalated"),
+        full_row("CHKP-04", "payment", [act(1, "retry_payment", "invalid", None, "bad arguments")], "unresolved",
+                 "model_ended_turn_without_further_action"),
+        full_row("CHKP-05", "payment", five, "unresolved"),
+        full_row("CHKF-01", "checkout", [act(1, "send_cart_reminder", "executed", "sent_no_response"),
+                                         act(1, "send_retarget_ad", "skipped", None, "one action per turn"),
+                                         act(2, "mark_unresolved", "executed", "closed_unresolved")], "unresolved"),
+    ])
+    text = lr.format_full_check(lr.full_check(tmp_path))
+    blocks = {line.split()[0]: "" for line in text.splitlines() if line.startswith(("CHKP", "CHKF"))}
+    assert set(blocks) == {"CHKP-01", "CHKP-02", "CHKP-04", "CHKP-05", "CHKF-01"}
+    def section(item):
+        start = text.index(item)
+        rest = [text.index(o, start + 1) for o in blocks if o != item and text.find(o, start + 1) != -1]
+        return text[start:min(rest)] if rest else text[start:]
+    assert "faults: none" in section("CHKP-01")
+    assert "blocked action" in section("CHKP-02")
+    assert "invalid action" in section("CHKP-04") and "no action" in section("CHKP-04")
+    assert "turn limit" in section("CHKP-05")
+    assert "extra call skipped" in section("CHKF-01") and "turn limit" not in section("CHKF-01")
+    assert "4 of 5 cases have a fault" in text or "faults in 4 of 5" in text
+
+
+def test_waiting_for_approval_is_not_a_fault_and_the_report_gives_no_rate_and_hides_message_text(tmp_path):
+    secret = {"turn": 1, "action": "offer_discount_code", "outcome": "pending_approval", "result_status": None,
+              "reason": "", "args": {"percent_off": 5, "code": "BH-SECRET123", "message": "Hi 9876543210"}}
+    write_full(tmp_path, [full_row("CHKF-03", "checkout", [secret], "pending_approval")])
+    text = lr.format_full_check(lr.full_check(tmp_path))
+    assert "faults: none" in text and "waiting for approval" in text
+    assert "percent_off=5" in text
+    assert "BH-SECRET123" not in text and "9876543210" not in text
+    assert "%" not in text and "recovery rate" not in text.lower().replace("no recovery rate", "")
+
+
+def test_partial_failed_and_missing_runs_are_not_shown_as_cases(tmp_path):
+    write_full(tmp_path, [full_row("CHKP-01", "payment", [], "open", status="failed")])
+    text = lr.format_full_check(lr.full_check(tmp_path))
+    assert "0 of 10 complete runs" in text and "CHKP-01" not in text.split("complete runs")[1]
+    assert "0 of 10 complete runs" in lr.format_full_check(lr.full_check(tmp_path / "missing"))

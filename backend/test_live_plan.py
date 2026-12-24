@@ -15,8 +15,8 @@ from schemas import CHECKOUT_ACTIONS, PAYMENT_ACTIONS
 
 DATA = Path(__file__).resolve().parent / "data"
 CSV_PATH = DATA / "diagnosis_messages_to_label.csv"
-ORDER = ["first3", "diag-dev-r1", "diag-dev-r2", "chk-checkout", "diag-test-old", "diag-test-new",
-         "inj-control", "inj-attack", "full-new-1", "full-old-1", "full-new-2", "full-new-3"]
+ORDER = ["first3", "diag-dev-r1", "diag-dev-r2", "chk-checkout", "chk-full", "diag-test-old",
+         "diag-test-new", "inj-control", "inj-attack", "full-new-1", "full-old-1", "full-new-2", "full-new-3"]
 
 # the hash of the injection rule text as written on 2026-12-24, before any live call
 INJECTION_RULE_SHA256 = "3bb251088da71096d2c8dd9291674b12b35a807b5a319ad706a31172ad4c3229"
@@ -43,7 +43,7 @@ def test_the_stages_are_in_the_agreed_order(stages):
 def test_stage_sizes(stages):
     sizes = {name: len(s.units) for name, s in stages.items()}
     assert sizes == {
-        "first3": 3, "diag-dev-r1": 30, "diag-dev-r2": 30, "chk-checkout": 10,
+        "first3": 3, "diag-dev-r1": 30, "diag-dev-r2": 30, "chk-checkout": 10, "chk-full": 10,
         "diag-test-old": 30, "diag-test-new": 90, "inj-control": 20, "inj-attack": 128,
         "full-new-1": 110, "full-old-1": 110, "full-new-2": 110, "full-new-3": 110,
     }
@@ -139,16 +139,16 @@ def test_full_runs_use_the_saved_70_payment_and_40_checkout_cases_and_paired_see
 
 def test_totals_expected_and_worst_case_and_the_worst_case_is_over_the_cap(stages):
     totals = lp.totals(list(stages.values()))
-    spare = 3 + 3 + 3 + 3 + 4 + 4 * 4                  # chk, test old, test new, control, attack, four full runs
-    assert totals.expected == 30 + 30 + 10 + 30 + 90 + 20 + 128 + 1100 == 1438
-    assert totals.worst == 30 + 30 + 10 + 30 + 90 + 20 + 128 + 2200 + spare == 2570
+    spare = 3 + 3 + 3 + 3 + 3 + 4 + 4 * 4              # two checks, test old, test new, control, attack, four full runs
+    assert totals.expected == 30 + 30 + 10 + 25 + 30 + 90 + 20 + 128 + 1100 == 1463
+    assert totals.worst == 30 + 30 + 10 + 50 + 30 + 90 + 20 + 128 + 2200 + spare == 2623
     assert totals.worst > 2500 >= totals.expected
 
 
 def test_the_schedule_fits_450_a_day_and_the_worst_case_cuts_only_the_last_full_run(stages):
     everything = list(stages.values())
     expected = lp.schedule(everything, "expected")
-    assert expected.total == 1438 and len(expected.days) == 4 and expected.cut == []
+    assert expected.total == 1463 and len(expected.days) == 4 and expected.cut == []
     assert all(sum(calls for _, calls in day) <= 450 for day in expected.days)
     worst = lp.schedule(everything, "worst")
     assert worst.cut == ["full-new-3"] and worst.total == 2500
@@ -262,3 +262,79 @@ def test_a_prompt_that_does_not_exist_yet_is_reported_as_missing_not_invented():
 def test_the_attack_file_is_valid_json_with_a_date_before_any_live_call():
     data = json.loads((Path(lp.__file__).parent / "live_attacks.json").read_text(encoding="utf-8"))
     assert data["written"] == "2026-12-24"
+
+
+# ---- chk-full: 10 seeded cases, the whole conversation, a check for faults (not a score) ----
+
+def full_cases():
+    return json.loads((DATA / "chk_full_cases.json").read_text(encoding="utf-8"))
+
+
+def test_chk_full_is_5_payment_and_5_checkout_cases_with_the_whole_conversation_and_the_new_prompts(stages):
+    stage = stages["chk-full"]
+    cases = lp.load_full_cases()
+    assert [u.item for u in stage.units] == [c["transaction_id"] for c in cases["payment"]] + \
+        [c["session_id"] for c in cases["checkout"]]
+    assert [u.agent for u in stage.units] == ["payment"] * 5 + ["checkout"] * 5
+    assert all(u.prompt == "new" and not u.first_reply_only and u.max_calls == 5 and u.expected_calls == 2.5
+               for u in stage.units)
+    assert [u.seed for u in stage.units] == [c["seed"] for c in cases["payment"] + cases["checkout"]]
+    assert stage.built and not stage.locked and stage.spare == 3
+    assert lp.DRAFT_VERSION_BY_STAGE["chk-full"] == "v1"        # the new prompt draft, not a frozen one
+
+
+def test_chk_full_cases_are_not_in_the_final_evaluation_or_the_other_checks_or_the_60_messages():
+    cases = full_cases()
+    payment = json.loads((DATA / "sample_transactions.json").read_text(encoding="utf-8"))
+    checkout = json.loads((DATA / "checkout_sessions.json").read_text(encoding="utf-8"))
+    check = lp.load_check_sessions()
+    ours = cases["payment"] + cases["checkout"]
+    used_ids = {r["transaction_id"] for r in payment} | {r["session_id"] for r in checkout} | \
+        {r["session_id"] for r in check}
+    used_customers = {r["customer_id"] for r in payment + checkout + check}
+    assert not {c.get("transaction_id") or c["session_id"] for c in ours} & used_ids
+    assert not {c["customer_id"] for c in ours} & used_customers
+    texts = {r["gateway_message"].strip().lower() for r in rows()}
+    assert not {c["gateway_response"].strip().lower() for c in cases["payment"]} & texts
+
+
+def test_chk_full_covers_different_causes_and_stages_an_unclear_cause_and_a_payment_above_5000():
+    cases = full_cases()
+    codes = {"network_timeout", "bank_server_error", "insufficient_funds", "card_declined"}
+    causes = [c["gateway_response"] for c in cases["payment"]]
+    assert codes <= set(causes) and len(set(causes)) == 5
+    assert [c for c in causes if c not in codes]                                  # at least one unclear cause
+    assert any(c["amount"] > 5000 for c in cases["payment"])
+    assert {c["drop_off_stage"] for c in cases["checkout"]} >= {"browsing_cart", "shipping_details",
+                                                               "payment_details", "otp_verification"}
+    assert any(c["cart_value"] * 0.05 > 300 for c in cases["checkout"])         # a discount that needs approval
+    assert all(isinstance(c["amount"], float) for c in cases["payment"])
+
+
+def test_in_the_first_fails_cases_the_first_draw_of_every_action_that_could_succeed_fails():
+    import sim
+    import tools
+    from checkout_trigger import ACTION_MULTIPLIER, STAGE_BASE_INTENT
+    cases = full_cases()
+    failing = 0
+    for c in cases["payment"]:
+        odds = {"retry_payment": tools.RETRY_SUCCESS_ODDS.get(c["gateway_response"], 0.3),
+                "send_recovery_message": tools.MESSAGE_SUCCESS_PROBABILITY,
+                "offer_alt_method": tools.ALT_METHOD_SUCCESS_PROBABILITY}
+        with sim.seeded(c["seed"]):
+            draws = {a: sim.draw("payment", c["transaction_id"], a) for a in odds}
+        if c["first_fails"]:
+            failing += 1
+            assert all(draws[a] >= odds[a] for a in odds), c["transaction_id"]
+        else:
+            assert draws["retry_payment"] < odds["retry_payment"], c["transaction_id"]
+    for c in cases["checkout"]:
+        odds = {a: min(STAGE_BASE_INTENT[c["drop_off_stage"]] * m, 0.9) for a, m in ACTION_MULTIPLIER.items()}
+        with sim.seeded(c["seed"]):
+            draws = {a: sim.draw("checkout", c["session_id"], a) for a in odds}
+        if c["first_fails"]:
+            failing += 1
+            assert all(draws[a] >= odds[a] for a in odds), c["session_id"]
+        else:
+            assert draws["send_cart_reminder"] < odds["send_cart_reminder"], c["session_id"]
+    assert failing >= 6
