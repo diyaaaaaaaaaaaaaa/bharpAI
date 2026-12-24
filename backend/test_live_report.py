@@ -680,3 +680,152 @@ def test_the_plain_full_check_has_no_counted_fault_lines_and_its_header_is_uncha
                                    "escalated")])
     text = lr.format_full_check(lr.full_check(tmp_path))
     assert "1 of 10 complete runs" in text and "counted faults" not in text and "CHKP-01 rep" not in text
+
+
+# ---- compare: old and new prompts on the same test messages (totals only) ----------------------------------
+
+def paired(n11, n10, n01, n00):
+    return lr.paired_difference(n11, n10, n01, n00)
+
+
+def test_the_paired_interval_contains_the_difference_stays_in_range_and_flips_when_the_prompts_are_swapped():
+    for table in [(20, 2, 5, 3), (10, 0, 0, 20), (0, 3, 9, 0), (25, 1, 1, 3), (0, 0, 0, 5), (4, 4, 4, 4)]:
+        diff, low, high = paired(*table)
+        assert -1 <= low <= diff <= high <= 1
+        n11, n10, n01, n00 = table
+        swapped = paired(n11, n01, n10, n00)
+        assert swapped[0] == pytest.approx(-diff) and swapped[1] == pytest.approx(-high)
+        assert swapped[2] == pytest.approx(-low)
+
+
+def test_the_paired_difference_is_new_minus_old_and_counts_only_the_messages_where_they_differ():
+    # old right = n11 + n10, new right = n11 + n01
+    diff, _, _ = paired(11, 3, 6, 10)                 # 30 messages: old 14 right, new 17 right
+    assert diff == pytest.approx((17 - 14) / 30)
+    assert paired(7, 0, 0, 3)[0] == 0
+
+
+def test_with_no_overlap_between_the_two_the_interval_is_the_square_and_add_of_two_wilson_intervals():
+    n11, n10, n01, n00 = 0, 6, 12, 0                 # all 18 discordant: the correlation is negative, so it is set to 0
+    n = 18
+    p_old, p_new = n10 / n, n01 / n
+    (l1, u1), (l2, u2) = lr.wilson_interval(n10, n), lr.wilson_interval(n01, n)
+    diff, low, high = paired(n11, n10, n01, n00)
+    assert low == pytest.approx(diff - ((p_new - l2) ** 2 + (u1 - p_old) ** 2) ** 0.5)
+    assert high == pytest.approx(diff + ((u2 - p_new) ** 2 + (p_old - l1) ** 2) ** 0.5)
+
+
+def test_when_the_two_always_agree_the_pairing_makes_the_interval_much_narrower_than_unpaired():
+    diff, low, high = paired(20, 0, 0, 10)
+    assert diff == 0 and low < 0 < high
+    n = 30
+    l1, u2 = lr.wilson_interval(20, n)
+    unpaired_half_width = ((u2 - 20 / n) ** 2 + (20 / n - l1) ** 2) ** 0.5
+    assert high - low < 2 * unpaired_half_width * 0.5
+
+
+def test_a_table_with_no_messages_cannot_be_compared():
+    with pytest.raises(ValueError):
+        paired(0, 0, 0, 0)
+
+
+NEW_REPLIES = {      # item -> (rep1, rep2, rep3) of the text each new run says; the first line is the Cause line
+    "T01": ("Cause: other\nx", "Cause: network_timeout\nx", "Cause: other\nx"),
+    "T02": ("Cause: card_declined\nx", "Cause: card_declined\nx", "Cause: card_declined\nx"),
+    "T03": ("Cause: unclear\nx", "Cause: unclear\nx", "No cause line here"),
+    "T04": ("Cause: insufficient_funds\nx", "Cause: other\nx", "Cause: insufficient_funds\nx"),
+}
+OLD_LABELS = {"T01": "network_timeout", "T02": "card_declined", "T03": "other", "T04": "other"}    # by hand: 2 right
+
+
+def _write_stage_rows(runs, stage, text_for):
+    with open(runs / "runs.jsonl", "a", encoding="utf-8") as handle:
+        for unit in stage.units:
+            handle.write(json.dumps({"unit": unit.key, "stage": stage.name, "status": "complete",
+                                     "reasoning": text_for(unit), "first_call": {"name": "retry_payment",
+                                                                                 "args": {}}}) + "\n")
+
+
+def compare_world(world, new_replies=None, old_labels=None):
+    """Both final stages run, both exported (old by hand, new automatically), the old labels filled in."""
+    messages_csv, truth_csv, runs = world
+    old, new = stage_of(messages_csv, "diag-test-old"), stage_of(messages_csv, "diag-test-new")
+    replies = new_replies or NEW_REPLIES
+    _write_stage_rows(runs, old, lambda unit: f"the agent thinks about {unit.item}")
+    _write_stage_rows(runs, new, lambda unit: replies[unit.item][int(unit.key[-1]) - 1])
+    old_out, new_out = runs.parent / "old_reading.csv", runs.parent / "new_reading.csv"
+    lr.export_reading(old, runs, old_out)
+    lr.export_reading(new, runs, new_out, auto_label=True)
+    mapping = json.loads((runs / "reading_map_diag-test-old.json").read_text(encoding="utf-8"))["rows"]
+    rows = read_rows(old_out)
+    labels = old_labels or OLD_LABELS
+    with open(old_out, "w", newline="", encoding="utf-8-sig") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(rows[0].keys()))
+        writer.writeheader()
+        for row in rows:
+            row["your_label"] = labels[mapping[row["reading_id"]]["item"]]
+            writer.writerow(row)
+    return runs, old_out, new_out, truth_csv
+
+
+def test_compare_gives_both_accuracies_the_paired_difference_the_one_sided_counts_and_the_consistency(world):
+    runs, old_out, new_out, truth = compare_world(world)
+    result = lr.compare(runs, old_out, new_out, truth)
+    text = lr.format_compare(result)
+    assert "Messages compared: 4" in text
+    assert "old prompt: 50.0% (2 of 4)" in text and "new prompt, first run: 75.0% (3 of 4)" in text
+    assert "difference (new minus old): +25.0 points" in text and "paired interval" in text
+    assert "only the old prompt was right: 1" in text and "only the new prompt was right: 2" in text
+    assert "both right: 1" in text and "both wrong: 0" in text
+    assert "right in run 1 / run 2 / run 3: 3 / 3 / 2 of 4" in text
+    assert "same cause in all 3 runs: 1 of 4 messages" in text
+    assert "right in all 3 runs: 1" in text and "wrong in all 3 runs: 0" in text and "mixed: 3" in text
+    assert "no valid Cause line: 1 of 12" in text
+    assert (result.n11, result.n10, result.n01, result.n00) == (1, 1, 2, 0)
+
+
+def test_compare_shows_totals_only_never_a_message_an_id_a_reading_row_or_a_mistake(world):
+    runs, old_out, new_out, truth = compare_world(world)
+    text = lr.format_compare(lr.compare(runs, old_out, new_out, truth))
+    for item in TEST:
+        assert item not in text
+    assert "xyzzy" not in text and "fake gateway text" not in text
+    assert "R001" not in text and "diag-test-new|" not in text
+    assert "totals only" in text.lower() and "Mistakes (dev only)" not in text
+
+
+def test_compare_says_the_labels_of_the_two_stages_were_made_differently_and_what_the_interval_means(world):
+    runs, old_out, new_out, truth = compare_world(world)
+    text = lr.format_compare(lr.compare(runs, old_out, new_out, truth))
+    assert "read by hand" in text and "Cause line" in text
+    assert "includes 0" in text                      # 4 messages: the interval is wide, so it cannot show a difference
+
+
+def test_compare_needs_both_exports_the_same_messages_and_the_test_split(world, tmp_path):
+    runs, old_out, new_out, truth = compare_world(world)
+    (runs / "reading_map_diag-test-old.json").unlink()
+    with pytest.raises(lr.ReportError, match="export-reading"):
+        lr.compare(runs, old_out, new_out, truth)
+
+
+def test_compare_refuses_a_reading_file_that_is_not_the_exported_one_and_a_truth_file_of_the_wrong_split(world):
+    runs, old_out, new_out, truth = compare_world(world)
+    with pytest.raises(lr.ReportError, match="rows"):
+        lr.compare(runs, old_out, old_out, truth)                          # the old file given as the new one
+    dev_truth = world[1].parent / "dev_only.csv"
+    with open(dev_truth, "w", newline="", encoding="utf-8-sig") as handle:
+        writer = csv.writer(handle)
+        writer.writerow(["id", "gateway_message", "split", "label"])
+        for item in TEST:
+            writer.writerow([item, "x", "dev", TRUTH[item]])
+    with pytest.raises(lr.ReportError, match="split"):
+        lr.compare(runs, old_out, new_out, dev_truth)
+
+
+def test_compare_counts_a_run_with_no_valid_cause_line_or_no_reasoning_as_wrong_and_never_guesses(world):
+    replies = dict(NEW_REPLIES)
+    replies["T02"] = ("", "", "")                                             # no reasoning at all
+    runs, old_out, new_out, truth = compare_world(world, replies)
+    result = lr.compare(runs, old_out, new_out, truth)
+    assert result.new_first_right == 2 and result.runs_right == (2, 2, 1)
+    assert result.same_cause == 1                                              # T02: three empty runs agree

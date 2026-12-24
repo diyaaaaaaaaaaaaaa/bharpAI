@@ -6,6 +6,7 @@ The live test tool (Phase 2, B1): the only place that sends real calls to Gemini
     python live_test.py run --stage first3              the first live run: 3 calls, first reply only
     python live_test.py unlock-test --prompt-sha SHA    unlock the test split (needs a frozen new prompt)
     python live_test.py checkout-check                  the 3 checks on the 10 checkout sessions (no key)
+    python live_test.py compare --old-reading F --new-reading F --truth-labels F   old against new (totals only)
     python live_test.py full-check                      actions and faults of the 10 full cases (no key)
     python live_test.py freeze-prompts                  freeze both new prompts and unlock the final test (type FREEZE)
 
@@ -627,6 +628,20 @@ def cmd_score(ctx: Context) -> int:
     return EXIT_OK
 
 
+def cmd_compare(ctx: Context) -> int:
+    for name in ("diag-test-old", "diag-test-new"):
+        stage = _usable_stage(ctx, name)
+        if isinstance(stage, int):
+            return stage
+    try:
+        result = live_report.compare(ctx.runs_dir, ctx.args.old_reading, ctx.args.new_reading, ctx.args.truth_labels)
+    except live_report.ReportError as problem:
+        ctx.say(str(problem))
+        return EXIT_CONFIG
+    ctx.say(live_report.format_compare(result))
+    return EXIT_OK
+
+
 def cmd_actions(ctx: Context) -> int:
     for name in ctx.args.stage:
         stage = _usable_stage(ctx, name)
@@ -742,6 +757,11 @@ def _parser() -> argparse.ArgumentParser:
     scoring.add_argument("--stage", required=True)
     scoring.add_argument("--reading-labels", required=True)
     scoring.add_argument("--truth-labels", required=True)
+    comparing = commands.add_parser("compare", parents=[common], help="old against new prompt on the test messages "
+                                                                      "(totals only, no key)")
+    comparing.add_argument("--old-reading", required=True, help="the exported diag-test-old file, labels read by hand")
+    comparing.add_argument("--new-reading", required=True, help="the exported diag-test-new file (--auto-label)")
+    comparing.add_argument("--truth-labels", required=True)
     actions = commands.add_parser("action-report", parents=[common], help="how many replies called no action")
     actions.add_argument("--stage", action="append", required=True, help="a stage; can be given more than once")
     check = commands.add_parser("check-key", parents=[common], help="is the API key in any saved file? (yes/no only)")
@@ -770,7 +790,7 @@ def main(
     ctx = Context(args, clock, sleep, input_fn, client_factory or build_client, env)
     commands = {"plan": cmd_plan, "status": cmd_status, "run": cmd_run, "unlock-test": cmd_unlock,
                 "export-reading": cmd_export, "score": cmd_score, "check-key": cmd_check_key,
-                "action-report": cmd_actions, "checkout-check": cmd_checkout_check,
+                "action-report": cmd_actions, "compare": cmd_compare, "checkout-check": cmd_checkout_check,
                 "full-check": cmd_full_check,
                 "freeze-prompts": cmd_freeze}
     return commands[args.command](ctx)

@@ -204,8 +204,18 @@ def _too_many(problems: list[str], what: str, is_test: bool) -> str:
     return f"{len(problems)} {what}: {shown}"
 
 
-def score(stage_name: str, runs_dir: Path | str, reading_labels: Path | str, truth_labels: Path | str) -> ScoreResult:
-    is_test = stage_name.startswith("diag-test")
+@dataclass
+class Labelled:
+    """One exported stage joined with the owner's labels: the agent's decided label per reading row, and the truth."""
+    mapping: dict[str, dict[str, Any]]
+    agent: dict[str, str]
+    truth: dict[str, str]
+    truth_rows: dict[str, dict[str, str]]
+    no_cause_line: int
+
+
+def _labelled(stage_name: str, runs_dir: Path | str, reading_labels: Path | str, truth_labels: Path | str,
+              is_test: bool) -> Labelled:
     path = map_path(runs_dir, stage_name)
     if not path.exists():
         raise ReportError(f"There is no export for {stage_name} yet: run export-reading first.")
@@ -250,6 +260,14 @@ def score(stage_name: str, runs_dir: Path | str, reading_labels: Path | str, tru
         raise ReportError(f"{len(unlabelled)} of the {len(items)} messages have no valid label in the truth file.")
 
     truth = {item: _norm(truth_rows[item]["label"]) for item in items}
+    return Labelled(mapping, agent, truth, truth_rows, no_cause_line)
+
+
+def score(stage_name: str, runs_dir: Path | str, reading_labels: Path | str, truth_labels: Path | str) -> ScoreResult:
+    is_test = stage_name.startswith("diag-test")
+    labelled = _labelled(stage_name, runs_dir, reading_labels, truth_labels, is_test)
+    mapping, agent, truth, truth_rows = labelled.mapping, labelled.agent, labelled.truth, labelled.truth_rows
+    no_cause_line = labelled.no_cause_line
     confusion: Counter = Counter()
     by_item: dict[str, list[bool]] = {}
     by_item_with_reasoning: dict[str, list[bool]] = {}
@@ -331,6 +349,135 @@ def format_score(result: ScoreResult, *, show_rows: bool) -> str:
         out.append("")
         out.append("Totals only: no row, message or id is shown for this split.")
     return "\n".join(out)
+
+
+# ---- compare: the old and the new prompt on the same test messages (totals only) ------------------------------
+
+def paired_difference(n11: int, n10: int, n01: int, n00: int) -> tuple[float, float, float]:
+    """(new minus old, low, high): a 95% interval for the difference of two proportions measured on the SAME messages.
+
+    n11 both right, n10 only the old right, n01 only the new right, n00 both wrong. This is Newcombe's method 10: the
+    Wilson intervals of the two accuracies are combined, and the correlation between the two (from the 2x2 table)
+    narrows it when the two prompts tend to be right on the same messages. A negative correlation is set to 0, which
+    is the careful choice (a wider interval)."""
+    n = n11 + n10 + n01 + n00
+    if n <= 0:
+        raise ValueError("no messages to compare")
+    p_old, p_new = (n11 + n10) / n, (n11 + n01) / n
+    l1, u1 = wilson_interval(n11 + n10, n)
+    l2, u2 = wilson_interval(n11 + n01, n)
+    denominator = math.sqrt((n11 + n10) * (n01 + n00) * (n11 + n01) * (n10 + n00))
+    phi = max(0.0, (n11 * n00 - n10 * n01) / denominator) if denominator else 0.0
+    diff = p_new - p_old
+
+    def spread(a: float, b: float) -> float:
+        return math.sqrt(max(0.0, a * a + b * b - 2 * phi * a * b))
+
+    return diff, max(-1.0, diff - spread(p_new - l2, u1 - p_old)), min(1.0, diff + spread(u2 - p_new, p_old - l1))
+
+
+@dataclass
+class CompareResult:
+    messages: int
+    old_right: int
+    new_first_right: int
+    n11: int
+    n10: int
+    n01: int
+    n00: int
+    diff: float
+    diff_interval: tuple[float, float]
+    old_interval: tuple[float, float]
+    new_interval: tuple[float, float]
+    runs_right: tuple[int, int, int]
+    same_cause: int
+    right_all: int
+    wrong_all: int
+    mixed: int
+    new_average: float
+    new_average_interval: tuple[float, float]
+    new_rows: int
+    new_no_cause_line: int
+
+
+def compare(runs_dir: Path | str, old_reading: Path | str, new_reading: Path | str,
+            truth_labels: Path | str) -> CompareResult:
+    """Old prompt (1 run per message) against the new prompt's FIRST run on the same messages, plus how consistent the
+    new prompt is over its 3 runs. Returns totals only: no message, id or row leaves this function."""
+    old = _labelled("diag-test-old", runs_dir, old_reading, truth_labels, True)
+    new = _labelled("diag-test-new", runs_dir, new_reading, truth_labels, True)
+    old_items = sorted({e["item"] for e in old.mapping.values()})
+    if old_items != sorted({e["item"] for e in new.mapping.values()}):
+        raise ReportError("The old and the new stage are not about the same messages.")
+    old_right = {e["item"]: old.agent[rid] == old.truth[e["item"]] for rid, e in old.mapping.items()}
+    runs: dict[str, dict[str, str]] = {}                     # item -> {"rep1": label, ...}
+    for rid, entry in new.mapping.items():
+        runs.setdefault(entry["item"], {})[entry["unit"].rsplit("|", 1)[1]] = new.agent[rid]
+    if any(sorted(by_rep) != ["rep1", "rep2", "rep3"] for by_rep in runs.values()):
+        raise ReportError("Every message must have 3 complete runs of the new prompt.")
+    n = len(old_items)
+    n11 = n10 = n01 = n00 = 0
+    for item in old_items:
+        new_first = runs[item]["rep1"] == old.truth[item]
+        n11 += old_right[item] and new_first
+        n10 += old_right[item] and not new_first
+        n01 += (not old_right[item]) and new_first
+        n00 += (not old_right[item]) and not new_first
+    right = {item: [runs[item][f"rep{r}"] == old.truth[item] for r in (1, 2, 3)] for item in old_items}
+    diff, low, high = paired_difference(n11, n10, n01, n00)
+    average = sum(sum(v) / 3 for v in right.values())
+    return CompareResult(
+        messages=n, old_right=n11 + n10, new_first_right=n11 + n01, n11=n11, n10=n10, n01=n01, n00=n00, diff=diff,
+        diff_interval=(low, high), old_interval=wilson_interval(n11 + n10, n),
+        new_interval=wilson_interval(n11 + n01, n),
+        runs_right=(sum(v[0] for v in right.values()), sum(v[1] for v in right.values()),
+                    sum(v[2] for v in right.values())),
+        same_cause=sum(1 for item in old_items if len({runs[item][f"rep{r}"] for r in (1, 2, 3)}) == 1),
+        right_all=sum(1 for v in right.values() if all(v)), wrong_all=sum(1 for v in right.values() if not any(v)),
+        mixed=sum(1 for v in right.values() if any(v) and not all(v)),
+        new_average=average / n, new_average_interval=wilson_interval(average, n),
+        new_rows=len(new.mapping), new_no_cause_line=new.no_cause_line)
+
+
+def format_compare(r: CompareResult) -> str:
+    def pct(value: float) -> str:
+        return f"{100 * value:.1f}%"
+
+    def interval(pair: tuple[float, float]) -> str:
+        return f"95% interval {pct(pair[0])} to {pct(pair[1])}"
+
+    low, high = r.diff_interval
+    verdict = ("The interval includes 0: these messages do not show a difference between the two prompts."
+               if low <= 0 <= high else
+               "The interval does not include 0: on these messages the difference is larger than chance alone.")
+    lines = [
+        "Old prompt against new prompt on the test messages. Totals only: no message, id, reading row or mistake is "
+        "shown.",
+        f"Messages compared: {r.messages}",
+        "Old labels were read by hand from the old prompt's answers; new labels come from the Cause line of the new "
+        "prompt (a run with no valid Cause line counts as wrong).",
+        "",
+        "On the first run of each (the new prompt's first of 3):",
+        f"  old prompt: {pct(r.old_right / r.messages)} ({r.old_right} of {r.messages}), {interval(r.old_interval)}",
+        f"  new prompt, first run: {pct(r.new_first_right / r.messages)} ({r.new_first_right} of {r.messages}), "
+        f"{interval(r.new_interval)}",
+        f"  difference (new minus old): {100 * r.diff:+.1f} points, 95% paired interval {100 * low:+.1f} to "
+        f"{100 * high:+.1f} points (Newcombe, same messages)",
+        f"  {verdict}",
+        "",
+        "Messages where only one was right:",
+        f"  only the old prompt was right: {r.n10}",
+        f"  only the new prompt was right: {r.n01}",
+        f"  both right: {r.n11}; both wrong: {r.n00}",
+        "",
+        "The new prompt across its 3 runs:",
+        f"  right in run 1 / run 2 / run 3: {r.runs_right[0]} / {r.runs_right[1]} / {r.runs_right[2]} of {r.messages}",
+        f"  same cause in all 3 runs: {r.same_cause} of {r.messages} messages",
+        f"  right in all 3 runs: {r.right_all}; wrong in all 3 runs: {r.wrong_all}; mixed: {r.mixed}",
+        f"  average over the 3 runs: {pct(r.new_average)}, {interval(r.new_average_interval)}",
+        f"  no valid Cause line: {r.new_no_cause_line} of {r.new_rows} runs (counted as wrong)",
+    ]
+    return "\n".join(lines)
 
 
 # ---- the key scan ------------------------------------------------------------

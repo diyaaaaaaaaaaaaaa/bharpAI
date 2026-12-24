@@ -990,3 +990,78 @@ def test_a_final_stage_that_is_built_but_not_frozen_yet_is_refused_with_the_free
     monkeypatch.setattr(lt.live_plan, "build_stages", lambda *a, **k: list(stages.values()))
     code, client, *_ = drive(tmp_path, ["run", "--stage", "inj-control"], inputs=("RUN 20",))
     assert code == lt.EXIT_REFUSED and client.calls == 0 and "freeze-prompts" in capsys.readouterr().out
+
+
+# ---- compare: old against new on the test messages, through the CLI (fake data only) ---------------------------
+
+def split_test_ids():
+    with CSV_PATH.open(newline="", encoding="utf-8-sig") as handle:
+        return [r["id"] for r in csv.DictReader(handle) if r["split"] == "test"]
+
+
+def run_both_final_stages(tmp_path, clock):
+    freeze(tmp_path)
+    old = [reply("Cause reasoning: it looks like a card problem.", call=("retry_payment", {"delay_minutes": 5}))
+           for _ in range(30)]
+    new = [reply(f"Cause: {LABELS[(i // 3) % 6]}\nBecause.", call=("retry_payment", {"delay_minutes": 5}))
+           for i in range(90)]
+    assert drive(tmp_path, ["run", "--stage", "diag-test-old"], old, inputs=("RUN 30",), clock=clock)[0] == 0
+    assert drive(tmp_path, ["run", "--stage", "diag-test-new"], new, inputs=("RUN 90",), clock=clock)[0] == 0
+
+
+def fake_truth(tmp_path):
+    path = tmp_path / "truth_test_fake.csv"
+    with open(path, "w", newline="", encoding="utf-8-sig") as handle:
+        writer = csv.writer(handle)
+        writer.writerow(["id", "gateway_message", "split", "label"])
+        for n, item in enumerate(split_test_ids()):
+            writer.writerow([item, f"fake text {n}", "test", LABELS[n % 6]])
+    return path
+
+
+def export_for_compare(tmp_path, capsys):
+    old_csv, new_csv = tmp_path / "labels" / "old.csv", tmp_path / "labels" / "new.csv"
+    assert drive(tmp_path, ["export-reading", "--stage", "diag-test-old", "--out", str(old_csv)])[0] == 0
+    assert drive(tmp_path, ["export-reading", "--stage", "diag-test-new", "--out", str(new_csv),
+                            "--auto-label"])[0] == 0
+    mapping = json.loads((tmp_path / "runs" / "reading_map_diag-test-old.json").read_text(encoding="utf-8"))["rows"]
+    truth = {item: LABELS[n % 6] for n, item in enumerate(split_test_ids())}
+    rows = read_rows_csv(old_csv)
+    with open(old_csv, "w", newline="", encoding="utf-8-sig") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(rows[0].keys()))
+        writer.writeheader()
+        for row in rows:
+            row["your_label"] = truth[mapping[row["reading_id"]]["item"]]          # the old prompt: every one right
+            writer.writerow(row)
+    capsys.readouterr()
+    return old_csv, new_csv
+
+
+def test_the_compare_command_prints_totals_only_needs_no_key_and_makes_no_call(tmp_path, capsys):
+    clock = FakeClock(START)
+    run_both_final_stages(tmp_path, clock)
+    old_csv, new_csv = export_for_compare(tmp_path, capsys)
+    code, client, _, keys = drive(tmp_path, ["compare", "--old-reading", str(old_csv), "--new-reading", str(new_csv),
+                                             "--truth-labels", str(fake_truth(tmp_path))], with_key=False)
+    out = capsys.readouterr().out
+    assert code == 0 and client.calls == 0 and keys == []
+    assert "Messages compared: 30" in out and "old prompt: 100.0% (30 of 30)" in out
+    assert "paired interval" in out and "same cause in all 3 runs" in out
+    for item in split_test_ids():
+        assert item not in out                                                    # no message id is ever shown
+    assert "fake text" not in out and "R001" not in out
+
+
+def test_the_compare_command_stays_closed_while_the_test_is_locked_and_reports_bad_input_plainly(tmp_path, capsys):
+    code, client, *_ = drive(tmp_path, ["compare", "--old-reading", "a.csv", "--new-reading", "b.csv",
+                                        "--truth-labels", "c.csv"], with_key=False)
+    assert code == lt.EXIT_REFUSED and client.calls == 0 and "locked" in capsys.readouterr().out.lower()
+    run_both_final_stages(tmp_path, FakeClock(START))
+    bad = ["compare", "--old-reading", str(tmp_path / "nope.csv"), "--new-reading", str(tmp_path / "nope2.csv"),
+           "--truth-labels", str(tmp_path / "nope3.csv")]
+    capsys.readouterr()
+    code, *_ = drive(tmp_path, bad, with_key=False)
+    assert code == lt.EXIT_CONFIG and "run export-reading first" in capsys.readouterr().out
+    export_for_compare(tmp_path, capsys)
+    code, *_ = drive(tmp_path, bad, with_key=False)
+    assert code == lt.EXIT_CONFIG and "Cannot read" in capsys.readouterr().out
