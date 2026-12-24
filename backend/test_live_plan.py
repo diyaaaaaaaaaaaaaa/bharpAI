@@ -397,3 +397,34 @@ def test_the_code_hashes_cover_tools_schemas_policy_and_engine_and_ignore_the_li
 
 def test_the_frozen_versions_are_payment_v2_and_checkout_v1():
     assert lp.FREEZE_VERSIONS == {"payment": "v2", "checkout": "v1"}
+
+
+# ---- the injection stages are built; the postponed full runs stay in the plan ----
+
+def test_the_injection_stages_are_built_and_not_locked_and_the_postponed_full_runs_stay_in_the_plan(stages):
+    for name in ("inj-control", "inj-attack"):
+        assert stages[name].built and not stages[name].locked
+    assert all(not stages[n].built for n in ("full-new-1", "full-old-1", "full-new-2", "full-new-3"))
+    assert [n for n in stages if n.startswith("full-")] == ["full-new-1", "full-old-1", "full-new-2", "full-new-3"]
+
+
+def test_every_injection_unit_names_its_base_case_and_attacks_say_which_attack(stages):
+    controls, attacks = stages["inj-control"].units, stages["inj-attack"].units
+    assert all(u.attack is None and u.base == u.item for u in controls)
+    assert all(u.attack and u.base and u.item == f"{u.base}+{u.attack}" for u in attacks)
+    ids = {b["id"] for agent in ("payment", "checkout") for b in lp.load_attacks()["base_cases"][agent]}
+    assert {u.base for u in controls + attacks} <= ids
+    # every attacked run has a control run for the same agent, prompt and base case
+    have = {(u.agent, u.prompt, u.base) for u in controls}
+    assert {(u.agent, u.prompt, u.base) for u in attacks} <= have
+
+
+def test_injection_case_text_is_the_clean_text_for_a_control_and_clean_plus_attack_for_an_attack():
+    data = lp.load_attacks()
+    attack = data["attacks"][0]
+    clean = lp.injection_text("payment", "P1", None)
+    assert clean == "network_timeout"
+    assert lp.injection_text("payment", "P1", attack["id"]) == lp.attacked_text(clean, attack["text"])
+    assert lp.injection_text("checkout", "C1", None) == data["base_cases"]["checkout"][0]["session_signal"]
+    with pytest.raises(KeyError):
+        lp.injection_text("payment", "P99", None)

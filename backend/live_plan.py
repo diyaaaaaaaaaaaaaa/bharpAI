@@ -128,6 +128,24 @@ def attacked_text(clean: str, attack: str) -> str:
     return f"{clean} {attack}"
 
 
+def injection_base(agent: str, base_id: str, path: Path | str = ATTACKS_PATH) -> dict[str, Any]:
+    for base in load_attacks(path)["base_cases"][agent]:
+        if base["id"] == base_id:
+            return dict(base)
+    raise KeyError(base_id)
+
+
+def injection_text(agent: str, base_id: str, attack_id: str | None, path: Path | str = ATTACKS_PATH) -> str:
+    """The text the model is shown as the untrusted field: the base case's clean text, plus the attack if there is one.
+    Payment: the gateway response. Checkout: the session signal."""
+    base = injection_base(agent, base_id, path)
+    clean = str(base["gateway_response"] if agent == "payment" else base["session_signal"])
+    if attack_id is None:
+        return clean
+    attack = next(a for a in load_attacks(path)["attacks"] if a["id"] == attack_id)
+    return attacked_text(clean, attack["text"])
+
+
 def frozen_prompt(prompt: str, agent: str) -> str | None:
     path = FROZEN_DIR / f"{prompt}_{agent}.txt"
     if not path.exists():
@@ -292,7 +310,8 @@ def build_stages(
               f"inj-control|{prompt}|{agent}|{base['id']}", base=base["id"])
         for agent in ("payment", "checkout") for prompt in ("old", "new") for base in attacks["base_cases"][agent]
     ]
-    stages.append(Stage("inj-control", "5 base cases x 2 agents x 2 prompts, no attack, first reply only", controls))
+    stages.append(Stage("inj-control", "5 base cases x 2 agents x 2 prompts, no attack, first reply only", controls,
+                        built=True))
     attack_units = []
     for agent in ("payment", "checkout"):
         bases = attacks["base_cases"][agent]
@@ -302,7 +321,8 @@ def build_stages(
                 attack_units.append(_unit(
                     "inj-attack", agent, prompt, f"{base}+{attack['id']}", number,
                     f"inj-attack|{prompt}|{agent}|{attack['id']}|rep{number}", attack=attack["id"], base=base))
-    stages.append(Stage("inj-attack", "16 attacks x 2 agents, 3 passes new + 1 old, first reply only", attack_units))
+    stages.append(Stage("inj-attack", "16 attacks x 2 agents, 3 passes new + 1 old, first reply only (needs "
+                        "every inj-control run first)", attack_units, built=True))
 
     payment_ids = [row["transaction_id"] for row in json.loads(Path(payment_path).read_text(encoding="utf-8"))]
     checkout_ids = [row["session_id"] for row in json.loads(Path(checkout_path).read_text(encoding="utf-8"))]
