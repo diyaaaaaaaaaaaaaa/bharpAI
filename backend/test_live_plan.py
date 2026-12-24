@@ -251,10 +251,10 @@ def test_attack_runs_are_16_attacks_on_both_agents_3_times_new_and_once_old(stag
 
 # ---- the frozen old prompts ----------------------------------------------------------------------------------------
 
-def test_the_old_prompts_are_frozen_as_text_files_equal_to_the_current_prompts():
+def test_the_old_prompts_are_kept_as_text_files_and_are_no_longer_the_agents_prompts():
     from checkout_trigger import CHECKOUT_SYSTEM_PROMPT
-    assert lp.frozen_prompt("old", "payment") == SYSTEM_PROMPT
-    assert lp.frozen_prompt("old", "checkout") == CHECKOUT_SYSTEM_PROMPT
+    assert lp.frozen_prompt("old", "payment") != SYSTEM_PROMPT
+    assert lp.frozen_prompt("old", "checkout") != CHECKOUT_SYSTEM_PROMPT
     assert lp.prompt_sha("old", "payment") == OLD_PAYMENT_PROMPT_SHA256
     assert lp.prompt_sha("old", "checkout") == OLD_CHECKOUT_PROMPT_SHA256
 

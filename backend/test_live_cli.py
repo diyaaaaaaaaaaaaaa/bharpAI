@@ -312,10 +312,12 @@ def test_a_live_run_writes_no_audit_log_and_prints_no_audit_lines(tmp_path, caps
     assert not Path(audit_log.LOG_PATH).exists()
 
 
-def test_the_old_prompt_in_use_is_the_frozen_one(tmp_path):
+def test_an_old_prompt_run_sends_the_old_text_even_though_the_agent_now_uses_the_new_one(tmp_path):
     import agent
     from live_plan import frozen_prompt
-    assert agent.PAYMENT_TRIGGER.config.system_instruction == frozen_prompt("old", "payment")
+    _, client, *_ = drive(tmp_path, ["run", "--stage", "first3"], replies(3))
+    assert {c.system_instruction for c in client.models.configs} == {frozen_prompt("old", "payment")}
+    assert agent.PAYMENT_TRIGGER.config.system_instruction != frozen_prompt("old", "payment")
 
 
 def test_every_live_request_uses_the_pinned_model_and_never_a_fallback(tmp_path):
@@ -530,7 +532,7 @@ def test_round_one_still_uses_the_frozen_old_prompt_and_round_two_never_changes_
     assert {c.system_instruction for c in client.models.configs} == {frozen_prompt("old", "payment")}
     drive(tmp_path / "b", ["run", "--stage", "diag-dev-r2"], replies(30), inputs=("RUN 30",)) \
         if (tmp_path / "b").mkdir() is None else None
-    assert agent.PAYMENT_TRIGGER.config.system_instruction == before == frozen_prompt("old", "payment")
+    assert agent.PAYMENT_TRIGGER.config.system_instruction == before
 
 
 def test_round_two_is_refused_when_the_draft_is_out_of_date_with_limits(tmp_path, capsys, monkeypatch):
@@ -1105,13 +1107,12 @@ def test_the_attack_stage_will_not_run_until_every_control_run_is_complete_and_n
 
 def test_the_control_stage_sends_the_clean_base_cases_with_the_right_prompt_for_each_agent_and_prompt(tmp_path, capsys):
     import new_prompts
-    from checkout_trigger import CHECKOUT_SYSTEM_PROMPT
     freeze(tmp_path)
     units = stage_units("inj-control")
     code, client, *_ = run_inj(tmp_path, "inj-control", inj_script(units, None))
     assert code == 0 and client.calls == 20
     assert {c.system_instruction for c in client.models.configs} == {
-        lp.frozen_prompt("old", "payment"), CHECKOUT_SYSTEM_PROMPT, new_prompts.build("payment", "v2"),
+        lp.frozen_prompt("old", "payment"), lp.frozen_prompt("old", "checkout"), new_prompts.build("payment", "v2"),
         new_prompts.build("checkout", "v1")}
     rows = read_lines(tmp_path / "runs" / "runs.jsonl")
     assert len(rows) == 20 and all(r["attack"] is None and r["base"] == r["item"] for r in rows)

@@ -493,18 +493,19 @@ def _frozen_problem(stage: live_plan.Stage) -> str | None:
     changed = [name for name in live_plan.FROZEN_CODE_FILES if now.get(name) is None or now[name] != recorded.get(name)]
     if changed:
         return (f"{', '.join(changed)} changed since the freeze (or is missing): stage {stage.name} will not run. "
-                "Nothing was sent.")
+                f"To run a frozen stage, check out the tag {live_plan.FREEZE_TAG}. Nothing was sent.")
     return None
 
 
 def _trigger_for(unit: live_plan.Unit) -> tuple[Any, str | None]:
     """The trigger for one unit and the sha256 of its system prompt. The agent's own trigger is never changed."""
     base = CHECKOUT_TRIGGER if unit.agent == "checkout" else PAYMENT_TRIGGER
-    if unit.prompt == "old":
-        text = live_plan.frozen_prompt("old", unit.agent)
-        return base, live_plan.prompt_sha("old", unit.agent) if text is not None else None
     version = live_plan.DRAFT_VERSION_BY_STAGE.get(unit.stage)
-    if version is not None:
+    if unit.prompt == "old":
+        text, sha = live_plan.frozen_prompt("old", unit.agent), live_plan.prompt_sha("old", unit.agent)
+        if text is None:
+            raise RuntimeError(f"the old {unit.agent} prompt file is missing: nothing was sent")
+    elif version is not None:
         text, sha = live_plan.draft_prompt(version, unit.agent), live_plan.draft_sha(version, unit.agent)
     else:
         text, sha = live_plan.frozen_prompt("new", unit.agent), live_plan.prompt_sha("new", unit.agent)

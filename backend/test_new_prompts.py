@@ -3,6 +3,7 @@ Phase 2, B2: the new prompts (version 1). Plain text checks, no model, no networ
 They check what the prompts say, not how a model reacts: that is what the live round measures.
 """
 import csv
+import hashlib
 import re
 from pathlib import Path
 
@@ -12,6 +13,7 @@ import limits
 import live_plan
 import messages
 import new_prompts as np
+from agent import PAYMENT_TRIGGER
 from check_labels import ALLOWED_LABELS
 from prompts import SYSTEM_PROMPT
 
@@ -22,6 +24,11 @@ DRAFTS = HERE / "prompt_drafts"
 @pytest.fixture(params=["payment", "checkout"])
 def agent(request):
     return request.param
+
+
+def old_prompt(agent):
+    """The prompt the agents used before the freeze, kept only as a text file."""
+    return live_plan.frozen_prompt("old", agent)
 
 
 def prompt_for(agent):
@@ -39,7 +46,7 @@ def test_the_new_prompts_have_no_old_money_numbers_and_no_duplicate_step(agent):
     assert "6000" not in text and "4000" not in text
     steps = numbered_steps(text)
     assert steps == list(range(1, len(steps) + 1)) and len(steps) == len(set(steps))
-    old_steps = numbered_steps(SYSTEM_PROMPT)
+    old_steps = numbered_steps(old_prompt("payment"))
     assert old_steps != list(range(1, len(old_steps) + 1))                  # the old one had two 4s
 
 
@@ -88,8 +95,7 @@ def test_the_data_block_is_called_data_never_instructions(agent):
 
 
 def test_the_prompts_are_about_twice_the_old_length_at_most_and_say_one_action_per_turn(agent):
-    from checkout_trigger import CHECKOUT_SYSTEM_PROMPT
-    old = SYSTEM_PROMPT if agent == "payment" else CHECKOUT_SYSTEM_PROMPT
+    old = old_prompt(agent)
     assert len(prompt_for(agent).split()) < 2.1 * len(old.split())
     assert "only your first call in a turn runs" in prompt_for(agent)
 
@@ -185,10 +191,21 @@ def test_the_draft_files_are_exactly_what_the_module_builds(agent):
     assert on_disk == np.build(agent)
 
 
-def test_the_old_prompts_stay_frozen_and_the_agents_still_use_them():
-    from checkout_trigger import CHECKOUT_SYSTEM_PROMPT
-    assert live_plan.frozen_prompt("old", "payment") == SYSTEM_PROMPT
-    assert live_plan.frozen_prompt("old", "checkout") == CHECKOUT_SYSTEM_PROMPT
+def test_the_agents_use_the_tested_prompts_payment_v2_and_checkout_v1():
+    from checkout_trigger import CHECKOUT_TRIGGER
+    record = live_plan.read_freeze()
+    assert record is not None
+    for agent_name, sent in (("payment", PAYMENT_TRIGGER.config.system_instruction),
+                             ("checkout", CHECKOUT_TRIGGER.config.system_instruction)):
+        assert sent == live_plan.frozen_prompt("new", agent_name) and isinstance(sent, str)
+        assert hashlib.sha256(sent.encode("utf-8")).hexdigest() == record[f"{agent_name}_sha256"]
+    assert SYSTEM_PROMPT == PAYMENT_TRIGGER.config.system_instruction
+
+
+def test_the_old_prompts_stay_as_text_files_for_the_comparison_runs():
+    old_code = live_plan.tagged_file("prompts.py").decode("utf-8").replace("\r\n", "\n")
+    assert old_prompt("payment") in old_code
+    assert old_prompt("checkout") in live_plan.tagged_file("checkout_trigger.py").decode("utf-8").replace("\r\n", "\n")
     assert live_plan.prompt_sha("old", "payment") == "267aad5a3922a9b05aa9b94c1cf6bc20b69f644135672924941fc5052fd90f24"
     assert live_plan.prompt_sha("old", "checkout") == "7373a3f187094e69975011889373628d7e2e2f2be6b534124276da694bbec9b2"
 
@@ -270,25 +287,24 @@ def test_the_next_step_is_always_in_the_next_reply_and_never_two_actions_in_one_
 
 # ---- after the freeze the prompts cannot change ---------------------------------------------------------------------
 
-def test_if_the_prompts_are_frozen_the_files_the_record_the_drafts_and_the_code_all_agree():
-    """Before the freeze there is nothing to check. After it, any change to a prompt, a limit or a record fails here."""
-    import hashlib
-    import json
-    record_path = live_plan.FROZEN_DIR / "new_freeze.json"
-    if not record_path.exists():
-        assert not (live_plan.FROZEN_DIR / "new_payment.txt").exists()
-        assert not (live_plan.FROZEN_DIR / "new_checkout.txt").exists()
-        return
-    record = json.loads(record_path.read_text(encoding="utf-8"))
+def test_the_freeze_record_agrees_with_the_frozen_files_and_with_the_code_at_the_tag():
+    """The freeze is over: today's code may change. The record is checked against the tagged, tested version."""
+    record = live_plan.read_freeze()
+    assert record is not None
     for agent in ("payment", "checkout"):
         frozen = (live_plan.FROZEN_DIR / f"new_{agent}.txt").read_bytes().decode("utf-8")
         assert hashlib.sha256(frozen.encode("utf-8")).hexdigest() == record[f"{agent}_sha256"]
         version = record[f"{agent}_version"]
-        assert frozen == np.build(agent, version), f"the {agent} prompt (or a limit it reads) changed after the freeze"
         assert frozen == (DRAFTS / f"new_{version}_{agent}.txt").read_bytes().decode("utf-8")
     assert (record["payment_version"], record["checkout_version"]) == ("v2", "v1")
     assert live_plan.combined_new_sha() == record["combined_sha256"]
-    assert live_plan.code_hashes() == record["code_sha256"], "a tool, schema, policy or engine file changed"
+    assert live_plan.tagged_code_hashes() == record["code_sha256"], "the tag does not match the freeze record"
+
+
+def test_a_tag_that_is_not_there_is_an_error_that_says_how_to_get_it(monkeypatch):
+    monkeypatch.setattr(live_plan, "FREEZE_TAG", "no-such-tag")
+    with pytest.raises(RuntimeError, match="git fetch --tags"):
+        live_plan.tagged_code_hashes()
 
 
 # ---- payment prompt v2: the one change before the freeze (retry rule and "After a tool reply" only) ------------------

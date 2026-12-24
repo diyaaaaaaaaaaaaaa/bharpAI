@@ -10,6 +10,7 @@ import csv
 import hashlib
 import json
 import math
+import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -24,6 +25,7 @@ CHECKOUT_CASES_PATH = DATA / "checkout_sessions.json"
 ATTACKS_PATH = HERE / "live_attacks.json"
 FROZEN_DIR = HERE / "frozen_prompts"
 CODE_DIR = HERE
+FREEZE_TAG = "phase2-results"             # the tested version: the freeze record is checked against it
 # the files the freeze covers: tool definitions and actions, argument checks, both policies and the loop, the checkout
 # trigger (its tools, policy and approval rule), the limits, the message templates and the payment trigger
 FROZEN_CODE_FILES = ("tools.py", "schemas.py", "policy_engine.py", "engine.py", "checkout_trigger.py", "limits.py",
@@ -167,18 +169,31 @@ def draft_sha(version: str, agent: str) -> str | None:
     return None if text is None else hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
+def _code_hash(data: bytes) -> str:
+    """sha256 with line endings normalised, so a checkout on another machine matches."""
+    return hashlib.sha256(data.replace(b"\r\n", b"\n")).hexdigest()
+
+
 def code_hashes() -> dict[str, str | None]:
-    """sha256 of each frozen code file (line endings normalised, so a checkout on another machine matches).
-    A missing file is None, which never equals a recorded hash."""
+    """sha256 of each frozen code file as it is now. A missing file is None, which never equals a recorded hash."""
     found: dict[str, str | None] = {}
     for name in FROZEN_CODE_FILES:
         path = CODE_DIR / name
-        if not path.exists():
-            found[name] = None
-            continue
-        text = path.read_bytes().replace(b"\r\n", b"\n")
-        found[name] = hashlib.sha256(text).hexdigest()
+        found[name] = _code_hash(path.read_bytes()) if path.exists() else None
     return found
+
+
+def tagged_file(name: str) -> bytes:
+    """A backend file as it was at FREEZE_TAG (read from git, nothing is checked out)."""
+    result = subprocess.run(["git", "show", f"{FREEZE_TAG}:backend/{name}"], cwd=HERE, capture_output=True)
+    if result.returncode != 0:
+        raise RuntimeError(f"cannot read {name} at tag {FREEZE_TAG}: run `git fetch --tags` in a git checkout")
+    return result.stdout
+
+
+def tagged_code_hashes() -> dict[str, str | None]:
+    """The same hashes for the files at the tag: what the freeze record must agree with."""
+    return {name: _code_hash(tagged_file(name)) for name in FROZEN_CODE_FILES}
 
 
 def freeze_path() -> Path:

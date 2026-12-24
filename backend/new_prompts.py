@@ -1,6 +1,7 @@
 """
-The NEW system prompts (version 1), written after dev round 1 for the live measurement. NOT used by the agents yet:
-agent.py and checkout_trigger.py still use the old prompts, which stay frozen (frozen_prompts/old_*.txt).
+The system prompts the agents use: payment v2 and checkout v1, the versions that were tested. agent.py gets the
+payment one through prompts.py and checkout_trigger.py builds its own. The earlier prompts are kept as text files
+(frozen_prompts/old_*.txt) for the comparison runs.
 
 Every number in the text is read from limits.py when the prompt is built, so a changed limit changes the text and
 no number can drift or be forgotten. The prompt only INFORMS the model about the limits: the policy engine, the

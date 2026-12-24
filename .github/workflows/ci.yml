@@ -28,6 +28,8 @@ jobs:
         working-directory: backend
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0          # the tests read the tag phase2-results (the tested version)
 
       - uses: actions/setup-python@v7
         with:
