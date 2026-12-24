@@ -16,6 +16,7 @@ import csv
 import json
 import math
 import random
+import re
 from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -310,3 +311,63 @@ def scan_for_key(paths: list[Path | str], key: str) -> list[tuple[str, bool]]:
             name = str(file.relative_to(path)) if path.is_dir() else file.name
             results.append((name, needle in file.read_bytes()))
     return results
+
+
+# ---- the action report ---------------------------------------------------------------------------
+
+_CAUSE_LINE = re.compile(r"^\s*Cause:\s*([A-Za-z_]+)")
+
+
+@dataclass
+class ActionReport:
+    stage: str
+    complete: int
+    no_action: int                  # replies that explained but called no action
+    by_action: Counter              # the first action of each reply that called one
+    outcomes: Counter               # what the real engine did with that first action
+    cause_line: int                 # replies whose first line is "Cause: <one of the six labels>"
+    cause_line_bad: int             # replies whose first line is "Cause: <something else>"
+
+
+def action_report(runs_dir: Path | str, stage_name: str) -> ActionReport:
+    path = Path(runs_dir) / "runs.jsonl"
+    last: dict[str, dict[str, Any]] = {}
+    if path.exists():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            try:
+                row = json.loads(line)
+            except ValueError:
+                continue
+            if row.get("stage") == stage_name:
+                last[row.get("unit", "")] = row
+    done = [row for row in last.values() if row.get("status") == "complete"]
+    by_action: Counter = Counter()
+    outcomes: Counter = Counter()
+    no_action = good = bad = 0
+    for row in done:
+        call = row.get("first_call")
+        if not call:
+            no_action += 1
+        else:
+            by_action[call["name"]] += 1
+            outcomes[row.get("outcome")] += 1
+        found = _CAUSE_LINE.match((row.get("reasoning") or "").lstrip())
+        if found:
+            if found.group(1).lower() in ALLOWED_LABELS:
+                good += 1
+            else:
+                bad += 1
+    return ActionReport(stage_name, len(done), no_action, by_action, outcomes, good, bad)
+
+
+def format_actions(report: ActionReport) -> str:
+    if report.complete == 0:
+        return f"Stage {report.stage}: 0 complete runs"
+    lines = [f"Stage {report.stage}: {report.complete} complete runs",
+             f"  no action: {report.no_action} of {report.complete} (explained, but called no action)",
+             "  first actions: " + (", ".join(f"{k} {v}" for k, v in sorted(report.by_action.items())) or "none"),
+             "  what the engine did with them: "
+             + (", ".join(f"{k} {v}" for k, v in sorted(report.outcomes.items())) or "none"),
+             f"  first line is 'Cause: <label>': {report.cause_line} valid, {report.cause_line_bad} with a "
+             "label that is not one of the six"]
+    return "\n".join(lines)

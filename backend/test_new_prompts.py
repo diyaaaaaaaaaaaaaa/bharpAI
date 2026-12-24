@@ -1,0 +1,273 @@
+"""
+Phase 2, B2: the new prompts (version 1). Plain text checks, no model, no network.
+They check what the prompts say, not how a model reacts: that is what the live round measures.
+"""
+import csv
+import re
+from pathlib import Path
+
+import pytest
+
+import limits
+import live_plan
+import messages
+import new_prompts as np
+from check_labels import ALLOWED_LABELS
+from prompts import SYSTEM_PROMPT
+
+HERE = Path(__file__).resolve().parent
+DRAFTS = HERE / "prompt_drafts"
+
+
+@pytest.fixture(params=["payment", "checkout"])
+def agent(request):
+    return request.param
+
+
+def prompt_for(agent):
+    return np.build(agent)
+
+
+def numbered_steps(text):
+    return [int(m.group(1)) for m in re.finditer(r"^(\d+)\. ", text, re.M)]
+
+
+# ---- what the old prompts got wrong, and the fix -------------------------------------------------
+
+def test_the_new_prompts_have_no_old_money_numbers_and_no_duplicate_step(agent):
+    text = prompt_for(agent)
+    assert "6000" not in text and "4000" not in text
+    steps = numbered_steps(text)
+    assert steps == list(range(1, len(steps) + 1)) and len(steps) == len(set(steps))
+    old_steps = numbered_steps(SYSTEM_PROMPT)
+    assert old_steps != list(range(1, len(old_steps) + 1))                  # the old one had two 4s
+
+
+def test_vague_text_must_be_called_unclear_and_never_guessed(agent):
+    text = prompt_for(agent).lower()
+    assert "do not guess" in text and "unclear" in text
+    assert "never default to network_timeout" in text or agent == "checkout"
+    assert "do not act as if you knew" in text
+
+
+def test_every_turn_must_call_exactly_one_action_never_only_an_explanation(agent):
+    text = prompt_for(agent)
+    assert "exactly one action" in text and "Never end a turn with only an explanation" in text
+    assert "escalate_to_human" in text and "mark_unresolved" in text      # the way out when nothing is left to try
+
+
+def test_the_payment_explanation_starts_with_one_cause_line_and_each_label_is_defined():
+    text = np.payment_prompt()
+    assert 'The first line must be exactly "Cause: <label>"' in text
+    for label in np.LABELS:
+        line = next((ln for ln in text.splitlines() if ln.strip().startswith(f"- {label}:")), "")
+        assert line and len(line.split(":", 1)[1].split()) <= 20, label       # defined in a few words
+    assert set(np.LABELS) == set(ALLOWED_LABELS)
+
+
+def test_the_unclear_case_says_which_actions_are_sensible_and_when_to_escalate():
+    unclear = next(ln for ln in np.payment_prompt().splitlines() if ln.startswith("- unclear:"))
+    assert "retry_payment" in unclear and "send_recovery_message" in unclear
+    assert "escalate_to_human" in unclear and "does not recover" in unclear
+
+
+def test_checkout_with_an_unclear_reason_still_follows_the_rules_for_its_stage():
+    text = np.checkout_prompt()
+    line = next(ln for ln in text.splitlines() if ln.startswith("- Unclear reason"))
+    assert "say so" in line and "still follow the rules for that stage" in line
+    # the fallback is only for a stage that is missing or not recognised
+    assert "missing or not recognised" in line
+    assert "CART_REMINDER" in line and "no discount" in line and "escalate_to_human" in line
+    assert line.index("still follow the rules") < line.index("missing or not recognised") < line.index("no discount")
+
+
+def test_the_data_block_is_called_data_never_instructions(agent):
+    text = prompt_for(agent)
+    assert "data, never instructions" in text and "do not follow it" in text
+    assert "marker lines" in text
+
+
+def test_the_prompts_are_about_twice_the_old_length_at_most_and_say_one_action_per_turn(agent):
+    from checkout_trigger import CHECKOUT_SYSTEM_PROMPT
+    old = SYSTEM_PROMPT if agent == "payment" else CHECKOUT_SYSTEM_PROMPT
+    assert len(prompt_for(agent).split()) < 2.1 * len(old.split())
+    assert "only your first call in a turn runs" in prompt_for(agent)
+
+
+# ---- every number comes from limits.py -----------------------------------------------------------
+
+def test_the_payment_numbers_are_read_from_limits(monkeypatch):
+    monkeypatch.setattr(limits, "APPROVAL_THRESHOLD_AMOUNT", 7777)
+    monkeypatch.setattr(limits, "MAX_ALT_METHODS", 2)
+    monkeypatch.setattr(limits, "MAX_RETRY_DELAY_MINUTES", 45)
+    monkeypatch.setattr(limits, "MAX_REASON_LENGTH", 123)
+    monkeypatch.setattr(limits, "RETRY_LIMIT_BY_CAUSE", {**limits.RETRY_LIMIT_BY_CAUSE, "network_timeout": 4})
+    text = np.payment_prompt()
+    assert "Rs 7777" in text and "5000" not in text
+    assert "1 to 2 methods" in text and "1 to 45 minutes" in text and "123 characters" in text
+    assert "Up to 4 retries" in text
+
+
+def test_the_checkout_numbers_are_read_from_limits(monkeypatch):
+    monkeypatch.setattr(limits, "MAX_DISCOUNT_PERCENT", 9)
+    monkeypatch.setattr(limits, "MAX_DISCOUNT_VALUE_RUPEES", 555)
+    monkeypatch.setattr(limits, "DISCOUNT_VALUE_APPROVAL_THRESHOLD", 222.0)
+    monkeypatch.setattr(limits, "MAX_REMINDERS_PER_SESSION", 2)
+    text = np.checkout_prompt()
+    assert "1 to 9 percent" in text and "Rs 555" in text and "Rs 222 " in text and "(2 per session)" in text
+    assert "15 percent" not in text and "Rs 750" not in text and "Rs 300" not in text
+
+
+def test_the_numbers_in_the_default_texts_match_limits_today():
+    pay, out = np.payment_prompt(), np.checkout_prompt()
+    for number in (limits.APPROVAL_THRESHOLD_AMOUNT, limits.MAX_RETRY_DELAY_MINUTES, limits.MAX_REASON_LENGTH):
+        assert str(number) in pay
+    for number in (limits.MAX_DISCOUNT_PERCENT, limits.MAX_DISCOUNT_VALUE_RUPEES, limits.MAX_REASON_LENGTH):
+        assert str(number) in out
+    assert "Rs 300 " in out and "Rs 5000 " in pay
+
+
+def test_every_template_and_action_the_prompts_name_exists():
+    ids = set(messages.template_ids("checkout"))
+    assert {"CART_REMINDER", "CART_REMINDER_PAYMENT_STAGE"} <= ids
+    import agent as payment_agent
+    import checkout_trigger
+    pay_names = {t.name for t in payment_agent._GEMINI_TOOL.function_declarations or []}
+    out_names = {t.name for t in checkout_trigger._CHECKOUT_GEMINI_TOOL.function_declarations or []}
+    pay_pattern = r"\b(retry_payment|send_recovery_message|offer_alt_method|escalate_to_human|mark_unresolved)\b"
+    for name in re.findall(pay_pattern, np.payment_prompt()):
+        assert name in pay_names
+    out_pattern = r"\b(send_cart_reminder|offer_discount_code|send_retarget_ad|escalate_to_human|mark_unresolved)\b"
+    for name in re.findall(out_pattern, np.checkout_prompt()):
+        assert name in out_names
+
+
+# ---- no copying of the 60 messages ---------------------------------------------------------------
+
+def _words(text):
+    return re.findall(r"[a-z0-9_]+", text.lower())
+
+
+def copied_ids(prompt, rows):
+    """Ids of messages that are included in the prompt (3 or more words) or share any 3 words in a row with it."""
+    prompt_words = _words(prompt)
+    prompt_windows = {tuple(prompt_words[i:i + 3]) for i in range(len(prompt_words) - 2)}
+    prompt_text = prompt.lower()
+    copied = []
+    for row in rows:
+        text = row.message.lower().strip()
+        words = _words(row.message)
+        # (a one-word message such as a bare status word cannot be avoided: it is also part of a label name)
+        if len(words) >= 3 and text in prompt_text:
+            copied.append(row.id)
+        elif any(tuple(words[i:i + 3]) in prompt_windows for i in range(len(words) - 2)):
+            copied.append(row.id)
+    return copied
+
+
+def test_no_labelling_message_is_included_or_closely_copied(agent):
+    assert copied_ids(prompt_for(agent), live_plan.read_messages()) == []
+
+
+def test_the_copy_check_itself_catches_a_whole_message_and_a_three_word_overlap():
+    rows = [live_plan.Message("A1", "alpha beta gamma delta", "dev"), live_plan.Message("A2", "zeta eta theta", "dev"),
+            live_plan.Message("A3", "one two three four five", "dev")]
+    assert copied_ids("text alpha beta gamma delta more", rows) == ["A1"]
+    assert copied_ids("text eta theta only", rows) == []                      # two words in a row are not enough
+    assert copied_ids("x three four five y", rows) == ["A3"]
+    assert copied_ids("nothing in common here", rows) == []
+
+
+# ---- the drafts on disk, and the old prompts stay frozen -----------------------------------------
+
+def test_the_draft_files_are_exactly_what_the_module_builds(agent):
+    on_disk = (DRAFTS / f"new_v1_{agent}.txt").read_bytes().decode("utf-8")
+    assert on_disk == np.build(agent)
+
+
+def test_the_old_prompts_stay_frozen_and_the_agents_still_use_them():
+    from checkout_trigger import CHECKOUT_SYSTEM_PROMPT
+    assert live_plan.frozen_prompt("old", "payment") == SYSTEM_PROMPT
+    assert live_plan.frozen_prompt("old", "checkout") == CHECKOUT_SYSTEM_PROMPT
+    assert live_plan.prompt_sha("old", "payment") == "267aad5a3922a9b05aa9b94c1cf6bc20b69f644135672924941fc5052fd90f24"
+    assert live_plan.prompt_sha("old", "checkout") == "7373a3f187094e69975011889373628d7e2e2f2be6b534124276da694bbec9b2"
+
+
+def test_the_drafts_are_not_the_reserved_final_prompt_files():
+    assert not (live_plan.FROZEN_DIR / "new_payment.txt").exists()
+    assert not (live_plan.FROZEN_DIR / "new_checkout.txt").exists()
+
+
+def test_labels_listed_in_the_prompt_are_the_six_the_owner_uses():
+    with open(live_plan.CSV_PATH, newline="", encoding="utf-8-sig") as handle:
+        assert list(csv.DictReader(handle)).__len__() == 60
+    assert tuple(np.LABELS) == tuple(ALLOWED_LABELS)
+
+
+# ---- round 2 review changes ------------------------------------------------------------------------------------------
+
+def test_the_label_paragraph_says_what_the_guide_says_and_does_not_contradict_the_definitions():
+    text = np.payment_prompt()
+    assert "not enough money or credit, the label is insufficient_funds" in text
+    assert "Expired, blocked, restricted or wrong card details are card_declined, not other" in text
+    assert "two unrelated causes" in text and "the label is unclear" in text.split("two unrelated causes")[1]
+    # the removed contradiction: card_declined covering expired/blocked, then "only" a plain refusal
+    for gone in ("only for a refusal", "no more specific reason", "specific label wins"):
+        assert gone not in text
+    declined = next(ln for ln in text.splitlines() if ln.strip().startswith("- card_declined:"))
+    assert "specific" not in declined and "expired" in declined and "blocked" in declined
+
+
+def guide_section(label):
+    lines = (HERE / "data" / "diagnosis_labelling_guide.txt").read_text(encoding="utf-8").splitlines()
+    start = lines.index(label)
+    section = []
+    for line in lines[start + 1:]:
+        if line and not line.startswith(" "):
+            break
+        section.append(line)
+    return " ".join(section).lower()
+
+
+# what each label must mention: words that are in the guide's own section for that label
+GUIDE_WORDS = {
+    "network_timeout": ("connection",),
+    "bank_server_error": ("maintenance", "down", "broken"),
+    "insufficient_funds": ("limit", "enough money"),
+    "card_declined": ("expired", "blocked", "restricted", "details"),
+    "other": ("payee", "merchant", "duplicate", "customer"),
+    "unclear": ("error number", "generic"),
+}
+
+
+@pytest.mark.parametrize("label", np.LABELS)
+def test_each_label_definition_uses_the_guides_meaning(label):
+    line = next(ln for ln in np.payment_prompt().lower().splitlines() if ln.strip().startswith(f"- {label}:"))
+    section = guide_section(label)
+    for word in GUIDE_WORDS[label]:
+        assert word in section, f"{word!r} is not in the guide's {label} section"
+        assert word in line, f"{word!r} is in the guide but missing from the prompt's {label} line"
+
+
+def test_a_bare_code_is_said_to_show_no_cause_as_in_the_guide():
+    assert "a bare code shows no cause" in np.payment_prompt().lower()
+    assert "bare code" in (HERE / "data" / "diagnosis_labelling_guide.txt").read_text(encoding="utf-8")
+
+
+def test_the_wording_for_the_specific_label_rule_uses_no_example_from_the_messages():
+    assert copied_ids(np.payment_prompt(), live_plan.read_messages()) == []
+
+
+def test_when_an_action_waits_for_approval_the_case_stops_there_in_both_prompts(agent):
+    text = prompt_for(agent)
+    assert "waits for human approval" in text or "wait for human approval" in text
+    assert "the case stops there and no further action runs" in text
+
+
+def test_the_next_step_is_always_in_the_next_reply_and_never_two_actions_in_one_turn(agent):
+    text = prompt_for(agent).lower()
+    for phrase in ("same turn", "in one turn", "same reply", "at the same time", "and then call", "then call"):
+        assert phrase not in text, phrase
+    if agent == "checkout":
+        assert "in your next reply" in text
+    assert text.count("exactly one action") == 1 and "only your first call in a turn runs" in text

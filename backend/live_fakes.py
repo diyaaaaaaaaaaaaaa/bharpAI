@@ -59,11 +59,13 @@ class ScriptedModels:
         self.outcomes = list(outcomes)
         self.default = default
         self.models_used: list[str] = []
+        self.configs: list[Any] = []
         self.calls = 0
 
     def generate_content(self, model: str, contents: Any, config: Any) -> Any:
         self.calls += 1
         self.models_used.append(model)
+        self.configs.append(config)
         outcome = self.outcomes.pop(0) if self.outcomes else self.default
         if outcome is None:
             raise AssertionError("the fake ran out of scripted outcomes")

@@ -70,7 +70,7 @@ def first_dev_ids(n=3):
         return [r["id"] for r in csv.DictReader(handle) if r["split"] == "dev"][:n]
 
 
-# ---- plan (the dry run) ---------------------------------------------------------------------------------------------
+# ---- plan (the dry run) --------------------------------------------------------------------------
 
 def test_the_dry_run_prints_every_stage_the_totals_the_schedule_and_the_limitations(tmp_path, capsys):
     code, client, _, keys = drive(tmp_path, ["plan"], with_key=False)
@@ -117,7 +117,7 @@ def test_status_shows_the_counts_before_anything_has_run(tmp_path, capsys):
     assert "0 of 450" in out and "0 of 2500" in out and "left today: 450" in out and "left in total: 2500" in out
 
 
-# ---- the first live run of 3 calls (here against a fake) -----------------------------------------------------------
+# ---- the first live run of 3 calls (here against a fake) -----------------------------------------
 
 def test_the_first_run_shows_calls_used_and_left_before_asking_to_go_ahead(tmp_path, capsys):
     drive(tmp_path, ["run", "--stage", "first3"])
@@ -202,7 +202,7 @@ def test_the_stage_cap_of_3_counts_retries_and_stops_cleanly_with_only_complete_
     assert "Traceback" not in out
 
 
-# ---- the key -------------------------------------------------------------------------------------------------------
+# ---- the key -------------------------------------------------------------------------------------
 
 def test_the_tool_loads_the_key_from_the_env_file_itself(tmp_path):
     _, _, _, keys = drive(tmp_path, ["run", "--stage", "first3"])
@@ -245,7 +245,7 @@ def test_the_real_client_is_built_with_sdk_retries_switched_off(monkeypatch):
     assert seen["http_options"].retry_options.attempts == 1
 
 
-# ---- Google's own daily limit, locks, refusals ---------------------------------------------------------------------
+# ---- Google's own daily limit, locks, refusals ---------------------------------------------------
 
 def test_a_daily_limit_error_from_google_stops_cleanly_and_the_next_pacific_day_carries_on(tmp_path, capsys):
     clock = FakeClock(START)
@@ -478,3 +478,82 @@ def test_check_key_can_also_check_extra_files_and_needs_the_key_to_exist(tmp_pat
     (tmp_path / "other").mkdir()
     code, *_ = drive(tmp_path / "other", ["check-key"], with_key=False)
     assert code == lt.EXIT_CONFIG and FAKE_KEY not in capsys.readouterr().out
+
+
+# ---- B2: round 2 (the same 30 dev messages, the new payment prompt v1) and the action report -----
+
+def done_round_one(tmp_path, clock):
+    drive(tmp_path, ["run", "--stage", "first3"], replies(3), clock=clock)
+    drive(tmp_path, ["run", "--stage", "diag-dev-r1"], replies(27), inputs=("RUN 27",), clock=clock)
+
+
+def test_round_two_is_planned_as_the_same_30_messages_with_the_new_prompt(tmp_path, capsys):
+    drive(tmp_path, ["plan", "--stage", "diag-dev-r2"])
+    out = capsys.readouterr().out
+    for item in dev_ids():
+        assert f"diag-dev-r2|new|{item}|rep1" in out
+    stage_line = next(line for line in out.splitlines() if line.startswith("  diag-dev-r2"))
+    assert "30 units" in stage_line and "not built yet" not in stage_line
+
+
+def test_round_two_makes_30_new_calls_even_though_round_one_is_saved_and_uses_the_new_prompt(tmp_path, capsys):
+    import new_prompts
+    clock = FakeClock(START)
+    done_round_one(tmp_path, clock)
+    capsys.readouterr()
+    code, client, *_ = drive(tmp_path, ["run", "--stage", "diag-dev-r2"], replies(30), inputs=("RUN 30",), clock=clock)
+    out = capsys.readouterr().out
+    assert code == 0 and client.calls == 30 and "Complete runs: 30 of 30" in out
+    assert {c.system_instruction for c in client.models.configs} == {new_prompts.payment_prompt()}
+    rows = [r for r in read_lines(tmp_path / "runs" / "runs.jsonl") if r["stage"] == "diag-dev-r2"]
+    assert len(rows) == 30 and all(r["prompt"] == "new" and r["prompt_sha"] for r in rows)
+    assert all(r["unit"].startswith("diag-dev-r2|new|") for r in rows)
+
+
+def test_round_one_still_uses_the_frozen_old_prompt_and_round_two_never_changes_the_agent(tmp_path):
+    import agent
+    from live_plan import frozen_prompt
+    before = agent.PAYMENT_TRIGGER.config.system_instruction
+    _, client, *_ = drive(tmp_path, ["run", "--stage", "first3"], replies(3))
+    assert {c.system_instruction for c in client.models.configs} == {frozen_prompt("old", "payment")}
+    drive(tmp_path / "b", ["run", "--stage", "diag-dev-r2"], replies(30), inputs=("RUN 30",)) \
+        if (tmp_path / "b").mkdir() is None else None
+    assert agent.PAYMENT_TRIGGER.config.system_instruction == before == frozen_prompt("old", "payment")
+
+
+def test_round_two_is_refused_when_the_draft_is_out_of_date_with_limits(tmp_path, capsys, monkeypatch):
+    import limits
+    monkeypatch.setattr(limits, "APPROVAL_THRESHOLD_AMOUNT", 7777)
+    code, client, *_ = drive(tmp_path, ["run", "--stage", "diag-dev-r2"], replies(30), inputs=("RUN 30",))
+    assert code == lt.EXIT_REFUSED and client.calls == 0
+    assert "out of date" in capsys.readouterr().out
+
+
+def test_round_two_can_be_exported_and_scored_like_round_one(tmp_path, capsys):
+    clock = FakeClock(START)
+    done_round_one(tmp_path, clock)
+    drive(tmp_path, ["run", "--stage", "diag-dev-r2"], replies(30), inputs=("RUN 30",), clock=clock)
+    out_path = tmp_path / "out2" / "reading2.csv"
+    code, *_ = drive(tmp_path, ["export-reading", "--stage", "diag-dev-r2", "--out", str(out_path)])
+    assert code == 0 and len(read_rows_csv(out_path)) == 30
+
+
+def test_the_action_report_counts_replies_with_no_action_for_both_rounds(tmp_path, capsys):
+    clock = FakeClock(START)
+    words_only = reply("Cause: unclear. I cannot tell.")                    # explained, no action
+    drive(tmp_path, ["run", "--stage", "first3"], replies(3), clock=clock)
+    mixed = [words_only if n % 5 == 0 else r for n, r in enumerate(replies(27))]
+    drive(tmp_path, ["run", "--stage", "diag-dev-r1"], mixed, inputs=("RUN 27",), clock=clock)
+    drive(tmp_path, ["run", "--stage", "diag-dev-r2"], replies(30), inputs=("RUN 30",), clock=clock)
+    capsys.readouterr()
+    code, client, *_ = drive(tmp_path, ["action-report", "--stage", "diag-dev-r1", "--stage", "diag-dev-r2"],
+                             with_key=False)
+    out = capsys.readouterr().out
+    assert code == 0 and client.calls == 0
+    assert "diag-dev-r1" in out and "no action: 6 of 30" in out
+    assert "diag-dev-r2" in out and "no action: 0 of 30" in out
+
+
+def test_the_action_report_for_a_stage_with_no_runs_says_so(tmp_path, capsys):
+    code, *_ = drive(tmp_path, ["action-report", "--stage", "diag-dev-r2"], with_key=False)
+    assert code == 0 and "0 complete runs" in capsys.readouterr().out

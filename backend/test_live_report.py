@@ -89,7 +89,7 @@ def reading_to_item(runs):
     return {rid: entry["item"] for rid, entry in mapping.items()}
 
 
-# ---- export ----------------------------------------------------------------------------------------------------------
+# ---- export --------------------------------------------------------------------------------------
 
 def test_the_reading_file_has_new_ids_the_reasoning_and_an_empty_label_column_and_nothing_else(world):
     _, out = export(world)
@@ -167,7 +167,7 @@ def test_a_partial_run_is_not_used(world):
         lr.export_reading(stage, runs, runs.parent / "r.csv")
 
 
-# ---- score -----------------------------------------------------------------------------------------------------------
+# ---- score ---------------------------------------------------------------------------------------
 
 def run_score(world, labels_by_item, name="diag-dev-r1", reasoning=None):
     _, truth_csv, runs = world
@@ -344,7 +344,7 @@ def test_score_without_an_export_says_to_export_first(world):
         lr.score("diag-dev-r1", runs, truth_csv, truth_csv)
 
 
-# ---- the key scan ----------------------------------------------------------------------------------------------------
+# ---- the key scan --------------------------------------------------------------------------------
 
 def test_the_scan_names_each_file_and_says_yes_or_no_without_ever_returning_the_key(tmp_path):
     (tmp_path / "clean.jsonl").write_text('{"a": "nothing here"}', encoding="utf-8")
@@ -369,3 +369,44 @@ def test_the_scan_can_check_single_files_and_an_empty_folder_gives_nothing(tmp_p
     empty = tmp_path / "empty"
     empty.mkdir()
     assert lr.scan_for_key([empty], FAKE_KEY) == []
+
+
+# ---- the action report ---------------------------------------------------------------------------
+
+def write_summaries(runs, stage_name, rows):
+    with open(runs / "runs.jsonl", "a", encoding="utf-8") as handle:
+        for n, (call, outcome, text) in enumerate(rows):
+            handle.write(json.dumps({"unit": f"{stage_name}|x|U{n:02d}|rep1", "stage": stage_name, "status": "complete",
+                                     "first_call": call, "outcome": outcome, "reasoning": text}) + "\n")
+
+
+def test_the_action_report_counts_no_action_actions_outcomes_and_cause_lines(tmp_path):
+    retry = {"name": "retry_payment", "args": {}}
+    alt = {"name": "offer_alt_method", "args": {}}
+    write_summaries(tmp_path, "diag-dev-r2", [
+        (retry, "executed", "Cause: network_timeout\nIt timed out."),
+        (alt, "pending_approval", "Cause: card_declined. Refused."),
+        (None, None, "Cause: unclear\nI cannot tell."),
+        (alt, "blocked", "no cause line here"),
+        (retry, "executed", "Cause: made_up_label"),
+        (None, None, ""),
+    ])
+    write_summaries(tmp_path, "diag-dev-r1", [(retry, "executed", "x")])
+    report = lr.action_report(tmp_path, "diag-dev-r2")
+    assert report.complete == 6 and report.no_action == 2
+    assert report.by_action == {"retry_payment": 2, "offer_alt_method": 2}
+    assert report.outcomes == {"executed": 2, "pending_approval": 1, "blocked": 1}
+    assert report.cause_line == 3 and report.cause_line_bad == 1          # 3 valid labels, 1 invented label
+    assert "no action: 2 of 6" in lr.format_actions(report)
+    assert lr.action_report(tmp_path, "diag-dev-r1").complete == 1
+
+
+def test_a_failed_or_partial_run_is_not_counted_in_the_action_report(tmp_path):
+    with open(tmp_path / "runs.jsonl", "w", encoding="utf-8") as handle:
+        handle.write(json.dumps({"unit": "diag-dev-r1|old|A|rep1", "stage": "diag-dev-r1", "status": "failed"}) + "\n")
+        handle.write(json.dumps({"unit": "diag-dev-r1|old|B|rep1", "stage": "diag-dev-r1",
+                                 "status": "unknown_result"}) + "\n")
+    report = lr.action_report(tmp_path, "diag-dev-r1")
+    assert report.complete == 0 and report.no_action == 0
+    assert "0 complete runs" in lr.format_actions(report)
+    assert lr.action_report(tmp_path / "missing", "diag-dev-r1").complete == 0

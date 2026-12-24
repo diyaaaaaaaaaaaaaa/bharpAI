@@ -15,6 +15,7 @@ Only the model's first reply is asked for ("first reply only"), so these runs ca
 later turns.
 """
 import argparse
+import dataclasses
 import hashlib
 import json
 import sys
@@ -32,6 +33,7 @@ import live_budget
 import live_plan
 import live_report
 import live_store
+import new_prompts
 import sim
 from agent import PAYMENT_TRIGGER
 from live_budget import Budget, BudgetStop, Ledger, LockHeld, RunLock
@@ -304,12 +306,13 @@ def _total_tokens(response: Any) -> int:
     return int(getattr(usage, "total_token_count", 0) or 0)
 
 
-def _summary(unit: live_plan.Unit, case: Any, caller: LiveCaller) -> dict[str, Any]:
+def _summary(unit: live_plan.Unit, case: Any, caller: LiveCaller, prompt_sha: str | None) -> dict[str, Any]:
     actions = [e for e in case.trail if e.get("kind") == "action"]
     reasoning = " ".join(e["text"] for e in case.trail if e.get("kind") == "reasoning")
     return {
         "unit": unit.key, "stage": unit.stage, "agent": unit.agent, "prompt": unit.prompt, "item": unit.item,
-        "status": "complete", "first_call": _first_call(caller.first_response), "reasoning": reasoning,
+        "prompt_sha": prompt_sha, "status": "complete",
+        "first_call": _first_call(caller.first_response), "reasoning": reasoning,
         "outcome": actions[0]["outcome"] if actions else None, "case_status": case.status,
         "tokens": _total_tokens(caller.first_response), "live_calls": caller.live_calls,
         "replayed": caller.replayed > 0,
@@ -317,7 +320,7 @@ def _summary(unit: live_plan.Unit, case: Any, caller: LiveCaller) -> dict[str, A
 
 
 def _make_case(unit: live_plan.Unit, messages: dict[str, live_plan.Message]) -> RecoveryCase:
-    if unit.agent != "payment" or unit.stage not in ("first3", "diag-dev-r1"):
+    if unit.agent != "payment" or unit.stage not in ("first3", "diag-dev-r1", "diag-dev-r2"):
         raise NotImplementedError(f"stage {unit.stage} is not built yet")
     text = messages[unit.item].message
     return RecoveryCase(Transaction(f"DIAG-{unit.item}", "CUSTDIAG", 1000.0, gateway_response=text))
@@ -335,6 +338,10 @@ def cmd_run(ctx: Context) -> int:
         return EXIT_REFUSED
     if not stage.built:
         ctx.say(f"Stage {stage.name} is not built yet. Only first3 and diag-dev-r1 can run now.")
+        return EXIT_REFUSED
+    stale = _stale_draft(stage)
+    if stale:
+        ctx.say(stale)
         return EXIT_REFUSED
     pending = _pending(ctx, stage)
     if not pending:
@@ -359,6 +366,29 @@ def cmd_run(ctx: Context) -> int:
         return _run_locked(ctx, stage, key, len(pending))
     finally:
         lock.release()
+
+
+def _stale_draft(stage: live_plan.Stage) -> str | None:
+    """A round with a prompt draft only runs if the draft file is exactly what new_prompts builds from limits.py."""
+    version = live_plan.DRAFT_VERSION_BY_STAGE.get(stage.name)
+    if version is None:
+        return None
+    for agent in sorted({u.agent for u in stage.units}):
+        if live_plan.draft_prompt(version, agent) != new_prompts.build(agent):
+            return (f"The {version} prompt draft for {agent} is out of date with limits.py (or missing): "
+                    "nothing was sent. Rebuild the draft files, review them, and run again.")
+    return None
+
+
+def _trigger_for(unit: live_plan.Unit) -> tuple[Any, str | None]:
+    """The trigger for one unit and the sha256 of its system prompt. The agent's own trigger is never changed."""
+    version = live_plan.DRAFT_VERSION_BY_STAGE.get(unit.stage)
+    if unit.prompt == "old" or version is None:
+        text = live_plan.frozen_prompt("old", unit.agent)
+        return PAYMENT_TRIGGER, live_plan.prompt_sha("old", unit.agent) if text is not None else None
+    text = live_plan.draft_prompt(version, unit.agent)
+    config = PAYMENT_TRIGGER.config.model_copy(update={"system_instruction": text})
+    return dataclasses.replace(PAYMENT_TRIGGER, config=config), live_plan.draft_sha(version, unit.agent)
 
 
 def _pending(ctx: Context, stage: live_plan.Stage) -> list[live_plan.Unit]:
@@ -408,11 +438,12 @@ def _run_locked(ctx: Context, stage: live_plan.Stage, key: str, to_send: int) ->
                     "Check it first; add --retry-unknown to send it again.")
             continue
         case = _make_case(unit, messages)
+        trigger, prompt_sha = _trigger_for(unit)
         caller = LiveCaller(ctx, unit, client, budget, store)
         try:
             with sim.seeded(unit.seed), patch.object(engine, "call_with_retry", caller), \
                     patch.object(engine, "log_event", _silent):
-                engine.run(PAYMENT_TRIGGER, client, case)
+                engine.run(trigger, client, case)
         except FirstReplyDone:
             pass
         except DailyLimitReached as stop:
@@ -441,7 +472,7 @@ def _run_locked(ctx: Context, stage: live_plan.Stage, key: str, to_send: int) ->
                 "re-sent by itself)"
                 if unknown else f"failed ({problem.error_class}); every attempt was counted"))
             continue
-        summary = _summary(unit, case, caller)
+        summary = _summary(unit, case, caller, prompt_sha)
         log.append(summary)
         complete += 1
         replayed += 1 if caller.replayed and not caller.live_calls else 0
@@ -510,6 +541,15 @@ def cmd_score(ctx: Context) -> int:
     return EXIT_OK
 
 
+def cmd_actions(ctx: Context) -> int:
+    for name in ctx.args.stage:
+        stage = _usable_stage(ctx, name)
+        if isinstance(stage, int):
+            return stage
+        ctx.say(live_report.format_actions(live_report.action_report(ctx.runs_dir, stage.name)))
+    return EXIT_OK
+
+
 def cmd_check_key(ctx: Context) -> int:
     try:
         key = live_store.load_api_key(ctx.args.env_file, ctx.env)
@@ -559,6 +599,8 @@ def _parser() -> argparse.ArgumentParser:
     scoring.add_argument("--stage", required=True)
     scoring.add_argument("--reading-labels", required=True)
     scoring.add_argument("--truth-labels", required=True)
+    actions = commands.add_parser("action-report", parents=[common], help="how many replies called no action")
+    actions.add_argument("--stage", action="append", required=True, help="a stage; can be given more than once")
     check = commands.add_parser("check-key", parents=[common], help="is the API key in any saved file? (yes/no only)")
     check.add_argument("--also", action="append", help="another file to check (can be given more than once)")
     unlock = commands.add_parser("unlock-test", parents=[common], help="unlock the test split")
@@ -580,7 +622,8 @@ def main(
         sleep = clock.sleep if clock is not None else __import__("time").sleep
     ctx = Context(args, clock, sleep, input_fn, client_factory or build_client, env)
     commands = {"plan": cmd_plan, "status": cmd_status, "run": cmd_run, "unlock-test": cmd_unlock,
-                "export-reading": cmd_export, "score": cmd_score, "check-key": cmd_check_key}
+                "export-reading": cmd_export, "score": cmd_score, "check-key": cmd_check_key,
+                "action-report": cmd_actions}
     return commands[args.command](ctx)
 
 

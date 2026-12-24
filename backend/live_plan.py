@@ -23,11 +23,15 @@ PAYMENT_CASES_PATH = DATA / "sample_transactions.json"
 CHECKOUT_CASES_PATH = DATA / "checkout_sessions.json"
 ATTACKS_PATH = HERE / "live_attacks.json"
 FROZEN_DIR = HERE / "frozen_prompts"
+DRAFTS_DIR = HERE / "prompt_drafts"        # prompt drafts under test (not final: the final one goes to frozen_prompts)
+# which draft each round uses
+DRAFT_VERSION_BY_STAGE = {"diag-dev-r2": "v1"}
 
 EXPECTED_CALLS_PER_CASE = 2.5        # a guess, to be replaced by the first live runs
 WORST_CALLS_PER_CASE = 5             # the engine's own 5-turn limit
 FIRST_REPLY_SIM_SEED = 7             # the simulated executor's luck for first-reply runs (it only matters for the log)
 DEV_ROUNDS = 3
+BUILT_DEV_ROUNDS = {2}           # round 3 needs the prompt rewritten after round 2
 TEST_REPEATS = 3
 ATTACK_PASSES = [("new", 1), ("new", 2), ("new", 3), ("old", 1)]
 # (prompt, run number, simulation seed): new #1 and old #1 share their luck, so they are compared on the same dice
@@ -117,6 +121,18 @@ def frozen_prompt(prompt: str, agent: str) -> str | None:
     return path.read_text(encoding="utf-8").replace("\r\n", "\n")
 
 
+def draft_prompt(version: str, agent: str) -> str | None:
+    path = DRAFTS_DIR / f"new_{version}_{agent}.txt"
+    if not path.exists():
+        return None
+    return path.read_bytes().decode("utf-8").replace("\r\n", "\n")
+
+
+def draft_sha(version: str, agent: str) -> str | None:
+    text = draft_prompt(version, agent)
+    return None if text is None else hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
 def prompt_sha(prompt: str, agent: str) -> str | None:
     text = frozen_prompt(prompt, agent)
     return None if text is None else hashlib.sha256(text.encode("utf-8")).hexdigest()
@@ -174,7 +190,7 @@ def build_stages(
     stages.append(Stage("diag-dev-r1", "dev messages, current (old) prompt, first reply only", round_one, built=True))
     for n in range(2, DEV_ROUNDS + 1):
         stages.append(Stage(f"diag-dev-r{n}", f"dev messages, new prompt v{n - 1}, first reply only (needs it)",
-                            diag(f"diag-dev-r{n}", "new", dev, 1)))
+                            diag(f"diag-dev-r{n}", "new", dev, 1), built=n in BUILT_DEV_ROUNDS))
     stages.append(Stage("diag-test-old", "test messages x3, old prompt, first reply only (locked)",
                         diag("diag-test-old", "old", test, TEST_REPEATS), locked=True))
     stages.append(Stage("diag-test-new", "test messages x3, frozen new prompt, first reply only (locked)",
