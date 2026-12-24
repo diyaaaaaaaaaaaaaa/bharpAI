@@ -498,7 +498,9 @@ def format_checkout_check(report: CheckoutCheck) -> str:
 
 # ---- the full-conversation check (stage chk-full): the actions of each case and any fault, never a score -------------
 
-FULL_CHECK_TOTAL = 10
+FULL_CHECK_TOTALS = {"chk-full": 10, "chk-pay-v1": 15, "chk-pay-v2": 15}
+FAILED_RESULTS = ("failed", "sent_no_response", "offered_no_response", "queued_no_response")
+CLOSING_ACTIONS = ("escalate_to_human", "mark_unresolved")
 FULL_TURN_LIMIT = 5
 # the only action arguments the report keeps: never message text, a discount code or free text
 FULL_SAFE_ARGS = ("delay_minutes", "channel", "template_id", "methods", "percent_off", "platform")
@@ -513,6 +515,9 @@ class FullCase:
     final_status: str
     faults: list[str]
     waiting_for_approval: bool
+    run: str = ""                       # "rep1".."rep3" when the stage repeats its cases
+    closed_early: bool = False          # counted fault 1 (payment prompt check)
+    no_action_after_fail: bool = False  # counted fault 2
 
 
 @dataclass
@@ -544,6 +549,27 @@ def _full_faults(row: dict[str, Any]) -> list[str]:
     return faults
 
 
+def _is_unclear_payment(item: str) -> bool:
+    import live_plan
+    codes = {"network_timeout", "bank_server_error", "insufficient_funds", "card_declined"}
+    return any(c["transaction_id"] == item and c["gateway_response"] not in codes
+               for c in live_plan.load_full_cases()["payment"])
+
+
+def _closed_too_early(row: dict[str, Any]) -> bool:
+    """The second action closes the case right after ONE failed action, and the cause is not the unclear one."""
+    actions = row.get("actions") or []
+    return (row.get("agent") == "payment" and len(actions) == 2 and actions[1].get("action") in CLOSING_ACTIONS
+            and actions[0].get("result_status") in FAILED_RESULTS and not _is_unclear_payment(row.get("item", "")))
+
+
+def _no_action_after_fail(row: dict[str, Any]) -> bool:
+    """A turn ended with no tool call after an action had already run and failed."""
+    actions = row.get("actions") or []
+    return (row.get("agent") == "payment" and bool(row.get("close_reason"))
+            and any(a.get("result_status") in FAILED_RESULTS for a in actions))
+
+
 def _full_what(row: dict[str, Any]) -> str:
     import live_plan
     cases = live_plan.load_full_cases()
@@ -572,17 +598,20 @@ def full_check(runs_dir: Path | str, stage_name: str = "chk-full") -> FullCheck:
     done = [r for r in last.values() if r.get("status") == "complete"]
     cases = [
         FullCase(r["item"], r.get("agent", ""), _full_what(r), r.get("actions") or [], r.get("final_status", ""),
-                 _full_faults(r), r.get("final_status") == "pending_approval")
+                 _full_faults(r), r.get("final_status") == "pending_approval",
+                 r["unit"].rsplit("|", 1)[1] if "|rep" in r["unit"] else "", _closed_too_early(r),
+                 _no_action_after_fail(r))
         for r in sorted(done, key=lambda r: r["unit"])
     ]
     return FullCheck(stage_name, len(done), cases)
 
 
 def format_full_check(check: FullCheck) -> str:
-    lines = [f"Full-conversation check ({check.stage}): {check.complete} of {FULL_CHECK_TOTAL} complete runs.",
+    total = FULL_CHECK_TOTALS.get(check.stage, 10)
+    lines = [f"Full-conversation check ({check.stage}): {check.complete} of {total} complete runs.",
              "This is a check for faults, not a score: no recovery rate is reported."]
     for case in check.cases:
-        lines += ["", f"{case.item} ({case.what})"]
+        lines += ["", f"{case.item}{' ' + case.run if case.run else ''} ({case.what})"]
         if not case.actions:
             lines.append("  no action was taken")
         for a in case.actions:
@@ -598,4 +627,11 @@ def format_full_check(check: FullCheck) -> str:
     faulty = sum(1 for c in check.cases if c.faults)
     if check.cases:
         lines += ["", f"Cases with faults: faults in {faulty} of {len(check.cases)} cases."]
+    if check.cases and check.stage.startswith("chk-pay"):
+        early = sum(c.closed_early for c in check.cases)
+        silent = sum(c.no_action_after_fail for c in check.cases)
+        lines += [f"Counted faults for the v1/v2 decision, over {len(check.cases)} complete runs:",
+                  f"  closed too early: {early} of {len(check.cases)}",
+                  f"  no action after a failed action: {silent} of {len(check.cases)}",
+                  f"  counted faults in total: {early + silent}"]
     return "\n".join(lines)

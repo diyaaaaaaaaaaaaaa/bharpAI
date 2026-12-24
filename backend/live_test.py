@@ -338,7 +338,7 @@ def _action_list(case: Any) -> list[dict[str, Any]]:
 
 def _make_case(unit: live_plan.Unit, messages: dict[str, live_plan.Message],
                sessions: dict[str, dict[str, Any]] | None = None) -> RecoveryCase | CheckoutCase:
-    if unit.stage == "chk-full":
+    if unit.stage in ("chk-full", "chk-pay-v1", "chk-pay-v2"):
         full = live_plan.load_full_cases()
         if unit.agent == "payment":
             row = next(c for c in full["payment"] if c["transaction_id"] == unit.item)
@@ -349,8 +349,8 @@ def _make_case(unit: live_plan.Unit, messages: dict[str, live_plan.Message],
         return CheckoutCase(CheckoutSession(**fields))
     if unit.agent == "checkout" and unit.stage == "chk-checkout":
         return CheckoutCase(CheckoutSession(**(sessions or {})[unit.item]))
-    if unit.agent != "payment" or unit.stage not in ("first3", "diag-dev-r1", "diag-dev-r2", "diag-test-old",
-                                                       "diag-test-new"):
+    if unit.agent != "payment" or unit.stage not in ("first3", "diag-dev-r1", "diag-dev-r2", "diag-dev-v2",
+                                                       "diag-test-old", "diag-test-new"):
         raise NotImplementedError(f"stage {unit.stage} is not built yet")
     text = messages[unit.item].message
     return RecoveryCase(Transaction(f"DIAG-{unit.item}", "CUSTDIAG", 1000.0, gateway_response=text))
@@ -408,7 +408,7 @@ def _stale_draft(stage: live_plan.Stage) -> str | None:
     if version is None:
         return None
     for agent in sorted({u.agent for u in stage.units}):
-        if live_plan.draft_prompt(version, agent) != new_prompts.build(agent):
+        if live_plan.draft_prompt(version, agent) != new_prompts.build(agent, version):
             return (f"The {version} prompt draft for {agent} is out of date with limits.py (or missing): "
                     "nothing was sent. Rebuild the draft files, review them, and run again.")
     return None
@@ -629,7 +629,10 @@ def cmd_checkout_check(ctx: Context) -> int:
 
 
 def cmd_full_check(ctx: Context) -> int:
-    ctx.say(live_report.format_full_check(live_report.full_check(ctx.runs_dir)))
+    if ctx.args.stage not in live_report.FULL_CHECK_TOTALS:
+        ctx.say(f"Unknown stage {ctx.args.stage!r}. Stages: {', '.join(live_report.FULL_CHECK_TOTALS)}")
+        return EXIT_CONFIG
+    ctx.say(live_report.format_full_check(live_report.full_check(ctx.runs_dir, ctx.args.stage)))
     return EXIT_OK
 
 
@@ -722,7 +725,8 @@ def _parser() -> argparse.ArgumentParser:
     check = commands.add_parser("check-key", parents=[common], help="is the API key in any saved file? (yes/no only)")
     check.add_argument("--also", action="append", help="another file to check (can be given more than once)")
     commands.add_parser("checkout-check", parents=[common], help="the 3 checks on the checkout sessions (no key)")
-    commands.add_parser("full-check", parents=[common], help="actions and faults of the whole-conversation cases")
+    full = commands.add_parser("full-check", parents=[common], help="actions and faults of the full cases")
+    full.add_argument("--stage", default="chk-full", help="chk-full (default), chk-pay-v1 or chk-pay-v2")
     commands.add_parser("freeze-prompts", parents=[common], help="freeze both new prompts, unlock the final test")
     unlock = commands.add_parser("unlock-test", parents=[common], help="unlock the test split")
     unlock.add_argument("--prompt-sha", required=True)

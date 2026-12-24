@@ -27,7 +27,8 @@ CHECKOUT_CHECK_PATH = DATA / "checkout_check_sessions.json"
 FULL_CHECK_PATH = DATA / "chk_full_cases.json"
 DRAFTS_DIR = HERE / "prompt_drafts"        # prompt drafts under test (not final: the final one goes to frozen_prompts)
 # which draft each round uses
-DRAFT_VERSION_BY_STAGE = {"diag-dev-r2": "v1", "chk-checkout": "v1", "chk-full": "v1"}
+DRAFT_VERSION_BY_STAGE = {"diag-dev-r2": "v1", "chk-checkout": "v1", "chk-full": "v1",
+                          "chk-pay-v1": "v1", "chk-pay-v2": "v2", "diag-dev-v2": "v2"}
 
 EXPECTED_CALLS_PER_CASE = 2.5        # a guess, to be replaced by the first live runs
 WORST_CALLS_PER_CASE = 5             # the engine's own 5-turn limit
@@ -250,6 +251,17 @@ def build_stages(
     stages.append(Stage("chk-full", "5 payment + 5 checkout seeded cases (not in the final evaluation), new prompts, "
                         "the whole conversation (up to 5 turns). A check for faults, not a score", full_units,
                         built=True))
+    for version in ("v1", "v2"):
+        name = f"chk-pay-{version}"
+        pay_units = [
+            Unit(f"{name}|new|payment|{c['transaction_id']}|rep{r}", name, "payment", "new", c["transaction_id"], r,
+                 WORST_CALLS_PER_CASE, EXPECTED_CALLS_PER_CASE, False, c["seed"])
+            for c in full_cases["payment"] for r in (1, 2, 3)
+        ]
+        stages.append(Stage(name, f"the 5 payment cases of chk-full x3, payment prompt {version}, the whole "
+                            "conversation. A check for faults, not a score", pay_units, built=True))
+    stages.append(Stage("diag-dev-v2", "dev messages, new payment prompt v2, first reply only",
+                        diag("diag-dev-v2", "new", dev, 1), built=True))
     stages.append(Stage("diag-test-old", "test messages x1, old prompt, first reply only (locked until the freeze)",
                         diag("diag-test-old", "old", test, TEST_REPEATS_OLD), locked=True, built=True))
     stages.append(Stage("diag-test-new", "test messages x3, frozen new prompt, first reply only (locked until "

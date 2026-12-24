@@ -286,3 +286,57 @@ def test_if_the_prompts_are_frozen_the_files_the_record_the_drafts_and_the_code_
         assert frozen == np.build(agent), f"the {agent} prompt (or a limit it reads) changed after the freeze"
         assert frozen == (DRAFTS / f"new_v1_{agent}.txt").read_bytes().decode("utf-8")
     assert live_plan.combined_new_sha() == record["combined_sha256"]
+
+
+# ---- payment prompt v2: the one change before the freeze (retry rule and "After a tool reply" only) ------------------
+
+def v1_v2_sections():
+    v1, v2 = np.build("payment"), np.build("payment", "v2")
+    return v1, v2
+
+
+def test_v2_differs_from_v1_only_in_the_retry_rule_and_the_after_a_tool_reply_part():
+    import difflib
+    v1, v2 = v1_v2_sections()
+    assert v1 != v2 and np.build("payment", "v1") == v1
+    changed = [line for line in difflib.unified_diff(v1.splitlines(), v2.splitlines(), lineterm="", n=0)
+               if line[:1] in "+-" and line[:3] not in ("+++", "---")]
+    assert changed
+    start = v2.index("After a tool reply:")
+    rule_start = v2.index("- network_timeout or bank_server_error:")
+    rule_end = v2.index("- insufficient_funds or card_declined")
+    # everything before the retry rule, the unclear bullet, and the text between are word for word the same as v1
+    assert v1[:v1.index("- network_timeout or bank_server_error:")] == v2[:rule_start]
+    assert v1[v1.index("- insufficient_funds or card_declined"):v1.index("After a tool reply:")] == \
+        v2[rule_end:start]
+
+
+def test_v2_says_every_reply_calls_one_action_retries_again_after_a_failure_and_does_not_close_early():
+    _, v2 = v1_v2_sections()
+    text = " ".join(v2.split())
+    retries = limits.RETRY_LIMIT_BY_CAUSE["network_timeout"]
+    assert "Every reply must call exactly one action, including a reply after a failed action" in text
+    assert (f"After a failed retry, call retry_payment again until it succeeds, {retries} retries have been used, "
+            "or the system rejects one") in text
+    assert "Do not call escalate_to_human or mark_unresolved after only one failed action while a sensible " \
+           "allowed action is left" in text
+    assert "the unclear rule above is the exception" in text
+    unclear = [b for b in v2.split("\n") if b.startswith("- unclear:")]
+    assert unclear == [b for b in np.build("payment").split("\n") if b.startswith("- unclear:")]
+
+
+def test_v2_adds_no_new_strategy_and_the_checkout_prompt_stays_v1_and_the_numbers_still_come_from_limits():
+    _, v2 = v1_v2_sections()
+    assert "every action" not in v2.lower() and "try all" not in v2.lower()
+    assert np.build("checkout", "v2") == np.build("checkout") == np.checkout_prompt()
+    assert len(v2.split()) <= len(np.build("payment").split()) * 1.15       # a small change, not a rewrite
+    assert f"Rs {limits.APPROVAL_THRESHOLD_AMOUNT}" in v2
+    with pytest.raises(ValueError):
+        np.build("payment", "v9")
+
+
+def test_the_v2_draft_file_is_exactly_what_the_module_builds_and_the_v1_files_are_untouched():
+    on_disk = (DRAFTS / "new_v2_payment.txt").read_bytes().decode("utf-8")
+    assert on_disk == np.build("payment", "v2")
+    assert not (DRAFTS / "new_v2_checkout.txt").exists()
+    assert live_plan.draft_prompt("v1", "payment") == np.build("payment")

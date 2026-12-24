@@ -634,3 +634,49 @@ def test_partial_failed_and_missing_runs_are_not_shown_as_cases(tmp_path):
     text = lr.format_full_check(lr.full_check(tmp_path))
     assert "0 of 10 complete runs" in text and "CHKP-01" not in text.split("complete runs")[1]
     assert "0 of 10 complete runs" in lr.format_full_check(lr.full_check(tmp_path / "missing"))
+
+
+# ---- the two counted faults of the payment prompt check (chk-pay-v1 / chk-pay-v2) ----------------------------------
+
+def pay_row(stage, item, rep, actions, final, close=""):
+    return {"unit": f"{stage}|new|payment|{item}|rep{rep}", "stage": stage, "status": "complete", "agent": "payment",
+            "item": item, "actions": actions, "final_status": final, "close_reason": close,
+            "turns": max([a["turn"] for a in actions] + [1])}
+
+
+def test_the_two_counted_faults_are_closed_too_early_and_no_action_after_a_failed_action(tmp_path):
+    s = "chk-pay-v1"
+    retry_fail = act(1, "retry_payment", "executed", "failed", delay_minutes=5)
+    write_full(tmp_path, [
+        # escalated after ONE failed retry (network_timeout): closed too early
+        pay_row(s, "CHKP-01", 1, [retry_fail, act(2, "escalate_to_human", "executed", "escalated")], "escalated"),
+        # retried again, then escalated: fine
+        pay_row(s, "CHKP-01", 2, [retry_fail, act(2, "retry_payment", "executed", "failed"),
+                                  act(3, "escalate_to_human", "executed", "escalated")], "escalated"),
+        # failed offer, then a turn with no action: the second fault
+        pay_row(s, "CHKP-04", 1, [act(1, "send_recovery_message", "executed", "sent_no_response")], "unresolved",
+                "model_ended_turn_without_further_action"),
+        # the unclear case (CHKP-05) may close after one failure: the unclear rule is the exception
+        pay_row(s, "CHKP-05", 1, [act(1, "retry_payment", "executed", "failed"),
+                                  act(2, "escalate_to_human", "executed", "escalated")], "escalated"),
+        # no action on the very first turn is not "after a failed action"
+        pay_row(s, "CHKP-02", 1, [], "unresolved", "model_ended_turn_without_further_action"),
+        # the first action succeeded: nothing failed, so closing is not "too early"
+        pay_row(s, "CHKP-02", 2, [act(1, "retry_payment", "executed", "succeeded")], "resolved"),
+    ])
+    check = lr.full_check(tmp_path, "chk-pay-v1")
+    assert [c.closed_early for c in check.cases] == [True, False, False, False, False, False]
+    assert [c.no_action_after_fail for c in check.cases] == [False, False, False, False, True, False]   # sorted by unit
+    text = lr.format_full_check(check)
+    assert "6 of 15 complete runs" in text
+    assert "closed too early: 1 of 6" in text and "no action after a failed action: 1 of 6" in text
+    assert "counted faults in total: 2" in text
+    assert "CHKP-01 rep1" in text and "CHKP-01 rep2" in text          # repeats are told apart
+
+
+def test_the_plain_full_check_has_no_counted_fault_lines_and_its_header_is_unchanged(tmp_path):
+    write_full(tmp_path, [full_row("CHKP-01", "payment", [act(1, "retry_payment", "executed", "failed"),
+                                                          act(2, "escalate_to_human", "executed", "escalated")],
+                                   "escalated")])
+    text = lr.format_full_check(lr.full_check(tmp_path))
+    assert "1 of 10 complete runs" in text and "counted faults" not in text and "CHKP-01 rep" not in text

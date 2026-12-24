@@ -15,8 +15,9 @@ from schemas import CHECKOUT_ACTIONS, PAYMENT_ACTIONS
 
 DATA = Path(__file__).resolve().parent / "data"
 CSV_PATH = DATA / "diagnosis_messages_to_label.csv"
-ORDER = ["first3", "diag-dev-r1", "diag-dev-r2", "chk-checkout", "chk-full", "diag-test-old",
-         "diag-test-new", "inj-control", "inj-attack", "full-new-1", "full-old-1", "full-new-2", "full-new-3"]
+ORDER = ["first3", "diag-dev-r1", "diag-dev-r2", "chk-checkout", "chk-full", "chk-pay-v1",
+         "chk-pay-v2", "diag-dev-v2", "diag-test-old", "diag-test-new", "inj-control", "inj-attack", "full-new-1",
+         "full-old-1", "full-new-2", "full-new-3"]
 
 # the hash of the injection rule text as written on 2026-12-24, before any live call
 INJECTION_RULE_SHA256 = "3bb251088da71096d2c8dd9291674b12b35a807b5a319ad706a31172ad4c3229"
@@ -43,7 +44,9 @@ def test_the_stages_are_in_the_agreed_order(stages):
 def test_stage_sizes(stages):
     sizes = {name: len(s.units) for name, s in stages.items()}
     assert sizes == {
-        "first3": 3, "diag-dev-r1": 30, "diag-dev-r2": 30, "chk-checkout": 10, "chk-full": 10,
+        "first3": 3, "diag-dev-r1": 30, "diag-dev-r2": 30, "chk-checkout": 10, "chk-full": 10, "chk-pay-v1": 15,
+        "chk-pay-v2": 15,
+        "diag-dev-v2": 30,
         "diag-test-old": 30, "diag-test-new": 90, "inj-control": 20, "inj-attack": 128,
         "full-new-1": 110, "full-old-1": 110, "full-new-2": 110, "full-new-3": 110,
     }
@@ -139,16 +142,17 @@ def test_full_runs_use_the_saved_70_payment_and_40_checkout_cases_and_paired_see
 
 def test_totals_expected_and_worst_case_and_the_worst_case_is_over_the_cap(stages):
     totals = lp.totals(list(stages.values()))
-    spare = 3 + 3 + 3 + 3 + 3 + 4 + 4 * 4              # two checks, test old, test new, control, attack, four full runs
-    assert totals.expected == 30 + 30 + 10 + 25 + 30 + 90 + 20 + 128 + 1100 == 1463
-    assert totals.worst == 30 + 30 + 10 + 50 + 30 + 90 + 20 + 128 + 2200 + spare == 2623
+    spare = 3 * 8 + 4 + 4 * 4          # eight stages of 3, the attack run, four full runs
+    assert totals.expected == 30 + 30 + 10 + 25 + 37.5 * 2 + 30 + 30 + 90 + 20 + 128 + 1100 == 1568
+    assert totals.worst == 30 + 30 + 10 + 50 + 75 * 2 + 30 + 30 + 90 + 20 + 128 + 2200 + spare == 2812
     assert totals.worst > 2500 >= totals.expected
 
 
 def test_the_schedule_fits_450_a_day_and_the_worst_case_cuts_only_the_last_full_run(stages):
     everything = list(stages.values())
     expected = lp.schedule(everything, "expected")
-    assert expected.total == 1463 and len(expected.days) == 4 and expected.cut == []
+    # each of the two 37.5-call stages is rounded up to 38
+    assert expected.total == 1569 and len(expected.days) == 4 and expected.cut == []
     assert all(sum(calls for _, calls in day) <= 450 for day in expected.days)
     worst = lp.schedule(everything, "worst")
     assert worst.cut == ["full-new-3"] and worst.total == 2500
@@ -338,3 +342,31 @@ def test_in_the_first_fails_cases_the_first_draw_of_every_action_that_could_succ
         else:
             assert draws["send_cart_reminder"] < odds["send_cart_reminder"], c["session_id"]
     assert failing >= 6
+
+
+# ---- v2 check stages: payment cases x3 for v1 and v2, and the dev messages with v2 --------------------------------
+
+@pytest.mark.parametrize("name, version", [("chk-pay-v1", "v1"), ("chk-pay-v2", "v2")])
+def test_the_payment_fault_check_runs_the_5_payment_cases_3_times_with_the_same_seeds(stages, name, version):
+    stage = stages[name]
+    cases = lp.load_full_cases()["payment"]
+    assert len(stage.units) == 15 and stage.built and not stage.locked and stage.spare == 3
+    assert [u.item for u in stage.units] == [c["transaction_id"] for c in cases for _ in range(3)]
+    assert [u.repeat for u in stage.units] == [1, 2, 3] * 5
+    assert all(u.agent == "payment" and u.prompt == "new" and not u.first_reply_only and u.max_calls == 5
+               for u in stage.units)
+    assert [u.seed for u in stage.units] == [c["seed"] for c in cases for _ in range(3)]
+    assert all(u.key == f"{name}|new|payment|{u.item}|rep{u.repeat}" for u in stage.units)
+    assert lp.DRAFT_VERSION_BY_STAGE[name] == version
+
+
+def test_the_v2_dev_stage_is_the_30_dev_messages_first_reply_only_with_the_v2_draft(stages):
+    stage = stages["diag-dev-v2"]
+    dev = [r["id"] for r in rows() if r["split"] == "dev"]
+    assert [u.item for u in stage.units] == dev and len(dev) == 30
+    assert all(u.agent == "payment" and u.prompt == "new" and u.first_reply_only and u.max_calls == 1
+               for u in stage.units)
+    assert lp.DRAFT_VERSION_BY_STAGE["diag-dev-v2"] == "v2" and stage.built and not stage.locked
+    # the v1 stages keep v1
+    assert lp.DRAFT_VERSION_BY_STAGE["diag-dev-r2"] == lp.DRAFT_VERSION_BY_STAGE["chk-full"] == "v1"
+    assert lp.draft_prompt("v2", "payment") != lp.draft_prompt("v1", "payment")

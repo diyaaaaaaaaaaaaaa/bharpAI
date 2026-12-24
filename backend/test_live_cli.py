@@ -80,7 +80,7 @@ def test_the_dry_run_prints_every_stage_the_totals_the_schedule_and_the_limitati
     assert code == 0 and client.calls == 0 and keys == []
     for name in ("first3", "diag-dev-r1", "diag-test-old", "inj-control", "inj-attack", "full-new-1", "full-new-3"):
         assert name in out
-    assert "1,463" in out and "2,623" in out and "2,500" in out
+    assert "1,568" in out and "2,812" in out and "2,500" in out
     assert "chk-checkout" in out and "chk-full" in out and "spare" in out.lower()
     assert "cut" in out.lower() and "full-new-3" in out
     assert "later turns" in out                                    # the first-reply limitation
@@ -865,3 +865,50 @@ def test_the_saved_action_list_keeps_only_fixed_fields_never_message_text_or_a_c
     ])
     assert lt._action_list(case) == [{"turn": 1, "action": "offer_discount_code", "outcome": "executed", "reason": "",
                                       "result_status": "offered_no_response", "args": {"percent_off": 5}}]
+
+
+# ---- the v2 check: payment cases x3 with v1 and v2, and the dev messages with v2 ---------------------
+
+def retry_always():
+    return reply("Cause: network_timeout\nIt timed out.", call=("retry_payment", {"delay_minutes": 5}))
+
+
+@pytest.mark.parametrize("stage, version", [("chk-pay-v1", "v1"), ("chk-pay-v2", "v2")])
+def test_the_payment_fault_check_uses_its_own_prompt_version_and_3_repeats_per_case(tmp_path, capsys, stage, version):
+    code, client, *_ = drive(tmp_path, ["run", "--stage", stage], [], inputs=("RUN 75",), default=retry_always())
+    out = capsys.readouterr().out
+    assert code == 0 and "RUN 75" in out and 15 <= client.calls <= 75
+    assert {c.system_instruction for c in client.models.configs} == {lp.draft_prompt(version, "payment")}
+    rows = read_lines(tmp_path / "runs" / "runs.jsonl")
+    assert len(rows) == 15 and {r["unit"].rsplit("|", 1)[1] for r in rows} == {"rep1", "rep2", "rep3"}
+    assert all(r["prompt_sha"] == lp.draft_sha(version, "payment") and r["agent"] == "payment" for r in rows)
+    code, client, *_ = drive(tmp_path, ["full-check", "--stage", stage], with_key=False)
+    report = capsys.readouterr().out
+    assert code == 0 and client.calls == 0 and "15 of 15 complete runs" in report
+    assert "counted faults in total" in report
+    assert "CHKP-01 rep1" in report and "CHKP-05 rep3" in report
+
+
+def test_a_stale_v2_draft_stops_the_v2_stages_before_any_call(tmp_path, capsys, monkeypatch):
+    import limits
+    monkeypatch.setattr(limits, "APPROVAL_THRESHOLD_AMOUNT", 7777)
+    for stage, units in (("chk-pay-v2", "RUN 75"), ("diag-dev-v2", "RUN 30")):
+        code, client, *_ = drive(tmp_path, ["run", "--stage", stage], [], inputs=(units,), default=retry_always())
+        assert code == lt.EXIT_REFUSED and client.calls == 0 and "out of date" in capsys.readouterr().out
+
+
+def test_the_v2_dev_stage_is_first_reply_only_with_the_v2_draft_and_exports_automatic_labels(tmp_path, capsys):
+    texts = [f"Cause: {LABELS[n % 6]}\nBecause." for n in range(30)]
+    code, client, *_ = drive(tmp_path, ["run", "--stage", "diag-dev-v2"], cause_replies(texts), inputs=("RUN 30",))
+    assert code == 0 and client.calls == 30
+    assert {c.system_instruction for c in client.models.configs} == {lp.draft_prompt("v2", "payment")}
+    out_path = tmp_path / "out" / "v2.csv"
+    capsys.readouterr()
+    code, *_ = drive(tmp_path, ["export-reading", "--stage", "diag-dev-v2", "--out", str(out_path), "--auto-label"])
+    assert code == 0 and sum(1 for r in read_rows_csv(out_path) if r["your_label"]) == 30
+    labels = tmp_path / "truth.csv"
+    labels.write_text("id,gateway_message,split,label\n" + "".join(
+        f"{i},text {i},dev,{LABELS[n % 6]}\n" for n, i in enumerate(dev_ids())), encoding="utf-8")
+    code, *_ = drive(tmp_path, ["score", "--stage", "diag-dev-v2", "--reading-labels", str(out_path),
+                                "--truth-labels", str(labels)], with_key=False)
+    assert code == 0
