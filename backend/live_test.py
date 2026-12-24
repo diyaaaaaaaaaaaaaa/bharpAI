@@ -373,6 +373,9 @@ def cmd_run(ctx: Context) -> int:
     if not stage.built:
         ctx.say(f"Stage {stage.name} is not built yet. Only first3 and diag-dev-r1 can run now.")
         return EXIT_REFUSED
+    if _is_final(stage.name) and live_plan.read_freeze() is None:
+        ctx.say(f"Stage {stage.name} is a final stage: run python live_test.py freeze-prompts first. Nothing was sent.")
+        return EXIT_REFUSED
     stale = _stale_draft(stage)
     if stale:
         ctx.say(stale)
@@ -414,22 +417,32 @@ def _stale_draft(stage: live_plan.Stage) -> str | None:
     return None
 
 
+def _is_final(name: str) -> bool:
+    """The final evaluation stages: the test diagnosis, the injection runs and the full agent runs."""
+    return name.startswith(("diag-test", "inj-", "full-"))
+
+
 def _frozen_problem(stage: live_plan.Stage) -> str | None:
-    """Once the prompts are frozen, any change to a frozen file (or to limits.py) stops every final stage."""
+    """Once frozen, a change to a frozen prompt, its record, or a tool, schema, policy or engine file stops every
+    final stage. Nothing is sent."""
     record = live_plan.read_freeze()
-    if record is None:
-        return None
-    uses_new = any(u.prompt == "new" for u in stage.units) and stage.name not in live_plan.DRAFT_VERSION_BY_STAGE
-    if not (uses_new or stage.locked):
+    if record is None or not _is_final(stage.name):
         return None
     for agent in ("payment", "checkout"):
         text = live_plan.frozen_prompt("new", agent)
+        version = record.get(f"{agent}_version", "v1")
         if (text is None or live_plan.prompt_sha("new", agent) != record.get(f"{agent}_sha256")
-                or text != new_prompts.build(agent)):
+                or text != new_prompts.build(agent, version)):
             return (f"The {agent} prompt has changed since the freeze (its file, its recorded hash or limits.py "
                     f"no longer agree): stage {stage.name} will not run. Nothing was sent.")
     if live_plan.combined_new_sha() != record.get("combined_sha256"):
         return f"The prompts have changed since the freeze: stage {stage.name} will not run. Nothing was sent."
+    recorded = record.get("code_sha256") or {}
+    now = live_plan.code_hashes()
+    changed = [name for name in live_plan.FROZEN_CODE_FILES if now.get(name) is None or now[name] != recorded.get(name)]
+    if changed:
+        return (f"{', '.join(changed)} changed since the freeze (or is missing): stage {stage.name} will not run. "
+                "Nothing was sent.")
     return None
 
 
@@ -641,18 +654,26 @@ def cmd_freeze(ctx: Context) -> int:
         ctx.say("The new prompts are already frozen. Nothing was changed.")
         return EXIT_REFUSED
     texts = {}
-    for agent in ("payment", "checkout"):
-        draft = live_plan.draft_prompt("v1", agent)
-        if draft is None or draft != new_prompts.build(agent):
-            ctx.say(f"The v1 prompt draft for {agent} is out of date with limits.py (or missing): nothing was frozen.")
+    for agent, version in live_plan.FREEZE_VERSIONS.items():
+        draft = live_plan.draft_prompt(version, agent)
+        if draft is None or draft != new_prompts.build(agent, version):
+            ctx.say(f"The {version} prompt draft for {agent} is out of date with limits.py (or missing): "
+                    "nothing was frozen.")
             return EXIT_REFUSED
         texts[agent] = draft
+    code = live_plan.code_hashes()
+    if any(sha is None for sha in code.values()):
+        ctx.say("A file the freeze covers is missing: nothing was frozen.")
+        return EXIT_REFUSED
     shas = {agent: hashlib.sha256(text.encode("utf-8")).hexdigest() for agent, text in texts.items()}
     combined = hashlib.sha256("|".join(shas[a] for a in ("payment", "checkout")).encode("utf-8")).hexdigest()
-    ctx.say("Freezing the two new prompts. After this they cannot change: the final test only runs on exactly these.")
-    ctx.say(f"  payment  sha256 {shas['payment']}")
-    ctx.say(f"  checkout sha256 {shas['checkout']}")
+    ctx.say("Freezing the two new prompts and the code around them. After this they cannot change: the final "
+            "stages only run on exactly these, and stop if any of them changes.")
+    ctx.say(f"  payment {live_plan.FREEZE_VERSIONS['payment']}   sha256 {shas['payment']}")
+    ctx.say(f"  checkout {live_plan.FREEZE_VERSIONS['checkout']}  sha256 {shas['checkout']}")
     ctx.say(f"  combined sha256 {combined}")
+    for name, sha in code.items():
+        ctx.say(f"  {name:<20} sha256 {sha}")
     ctx.say("Type FREEZE to freeze them and unlock the final test (anything else cancels):")
     if ctx.input_fn("> ") != "FREEZE":
         ctx.say("Cancelled. Nothing was frozen.")
@@ -660,8 +681,9 @@ def cmd_freeze(ctx: Context) -> int:
     live_plan.FROZEN_DIR.mkdir(parents=True, exist_ok=True)
     for agent, text in texts.items():
         (live_plan.FROZEN_DIR / f"new_{agent}.txt").write_bytes(text.encode("utf-8"))
-    record = {"version": "v1", "date": ctx.now().date().isoformat(), "payment_sha256": shas["payment"],
-              "checkout_sha256": shas["checkout"], "combined_sha256": combined}
+    record = {"date": ctx.now().date().isoformat(), "payment_version": live_plan.FREEZE_VERSIONS["payment"],
+              "checkout_version": live_plan.FREEZE_VERSIONS["checkout"], "payment_sha256": shas["payment"],
+              "checkout_sha256": shas["checkout"], "combined_sha256": combined, "code_sha256": code}
     live_plan.freeze_path().write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
     ctx.runs_dir.mkdir(parents=True, exist_ok=True)
     _unlock_file(ctx).write_text(json.dumps({"prompt_sha": combined}), encoding="utf-8")

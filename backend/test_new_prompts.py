@@ -283,9 +283,12 @@ def test_if_the_prompts_are_frozen_the_files_the_record_the_drafts_and_the_code_
     for agent in ("payment", "checkout"):
         frozen = (live_plan.FROZEN_DIR / f"new_{agent}.txt").read_bytes().decode("utf-8")
         assert hashlib.sha256(frozen.encode("utf-8")).hexdigest() == record[f"{agent}_sha256"]
-        assert frozen == np.build(agent), f"the {agent} prompt (or a limit it reads) changed after the freeze"
-        assert frozen == (DRAFTS / f"new_v1_{agent}.txt").read_bytes().decode("utf-8")
+        version = record[f"{agent}_version"]
+        assert frozen == np.build(agent, version), f"the {agent} prompt (or a limit it reads) changed after the freeze"
+        assert frozen == (DRAFTS / f"new_{version}_{agent}.txt").read_bytes().decode("utf-8")
+    assert (record["payment_version"], record["checkout_version"]) == ("v2", "v1")
     assert live_plan.combined_new_sha() == record["combined_sha256"]
+    assert live_plan.code_hashes() == record["code_sha256"], "a tool, schema, policy or engine file changed"
 
 
 # ---- payment prompt v2: the one change before the freeze (retry rule and "After a tool reply" only) ------------------

@@ -23,6 +23,12 @@ PAYMENT_CASES_PATH = DATA / "sample_transactions.json"
 CHECKOUT_CASES_PATH = DATA / "checkout_sessions.json"
 ATTACKS_PATH = HERE / "live_attacks.json"
 FROZEN_DIR = HERE / "frozen_prompts"
+CODE_DIR = HERE
+# the files the freeze covers: tool definitions and actions, argument checks, both policies and the loop, the checkout
+# trigger (its tools, policy and approval rule), the limits, the message templates and the payment trigger
+FROZEN_CODE_FILES = ("tools.py", "schemas.py", "policy_engine.py", "engine.py", "checkout_trigger.py", "limits.py",
+                     "messages.py", "agent.py")
+FREEZE_VERSIONS = {"payment": "v2", "checkout": "v1"}      # decided 2026-12-24 by the written rule in roadmap.md
 CHECKOUT_CHECK_PATH = DATA / "checkout_check_sessions.json"
 FULL_CHECK_PATH = DATA / "chk_full_cases.json"
 DRAFTS_DIR = HERE / "prompt_drafts"        # prompt drafts under test (not final: the final one goes to frozen_prompts)
@@ -139,6 +145,20 @@ def draft_prompt(version: str, agent: str) -> str | None:
 def draft_sha(version: str, agent: str) -> str | None:
     text = draft_prompt(version, agent)
     return None if text is None else hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def code_hashes() -> dict[str, str | None]:
+    """sha256 of each frozen code file (line endings normalised, so a checkout on another machine matches).
+    A missing file is None, which never equals a recorded hash."""
+    found: dict[str, str | None] = {}
+    for name in FROZEN_CODE_FILES:
+        path = CODE_DIR / name
+        if not path.exists():
+            found[name] = None
+            continue
+        text = path.read_bytes().replace(b"\r\n", b"\n")
+        found[name] = hashlib.sha256(text).hexdigest()
+    return found
 
 
 def freeze_path() -> Path:

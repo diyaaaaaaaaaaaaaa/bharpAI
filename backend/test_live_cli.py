@@ -706,6 +706,7 @@ def test_freeze_records_both_hashes_unlocks_the_test_and_needs_the_exact_word(tm
     import hashlib
 
     import new_prompts
+    versions = {"payment": "v2", "checkout": "v1"}
     code, *_ = drive(tmp_path, ["freeze-prompts"], inputs=("freeze",), with_key=False)
     assert code == lt.EXIT_REFUSED and not (frozen_dir / "new_freeze.json").exists()
     assert not (frozen_dir / "new_payment.txt").exists()
@@ -714,11 +715,16 @@ def test_freeze_records_both_hashes_unlocks_the_test_and_needs_the_exact_word(tm
     assert code == 0 and "cannot change" in out
     record = json.loads((frozen_dir / "new_freeze.json").read_text(encoding="utf-8"))
     for agent in ("payment", "checkout"):
-        text = new_prompts.build(agent)
+        text = new_prompts.build(agent, versions[agent])
         assert (frozen_dir / f"new_{agent}.txt").read_bytes().decode("utf-8") == text
         assert record[f"{agent}_sha256"] == hashlib.sha256(text.encode("utf-8")).hexdigest()
         assert record[f"{agent}_sha256"] in out
     assert record["combined_sha256"] == lp.combined_new_sha()
+    assert (record["payment_version"], record["checkout_version"]) == ("v2", "v1")
+    assert (frozen_dir / "new_payment.txt").read_bytes().decode("utf-8") != new_prompts.build("payment", "v1")
+    assert record["code_sha256"] == lp.code_hashes() and set(record["code_sha256"]) == set(lp.FROZEN_CODE_FILES)
+    assert {"tools.py", "schemas.py", "policy_engine.py", "engine.py"} <= set(record["code_sha256"])
+    assert "payment v2" in out and "checkout v1" in out and "policy_engine.py" in out
     assert (tmp_path / "runs" / "test_unlocked.json").exists()
 
 
@@ -752,7 +758,7 @@ def test_after_the_freeze_the_old_and_new_final_stages_run_with_the_right_prompt
     code, client, *_ = drive(tmp_path, ["run", "--stage", "diag-test-new"], replies(90), inputs=("RUN 90",),
                              clock=clock)
     assert code == 0 and client.calls == 90
-    assert {c.system_instruction for c in client.models.configs} == {new_prompts.payment_prompt()}
+    assert {c.system_instruction for c in client.models.configs} == {new_prompts.build("payment", "v2")}
     rows = [r for r in read_lines(tmp_path / "runs" / "runs.jsonl") if r["stage"] == "diag-test-new"]
     assert len(rows) == 90 and {r["unit"].rsplit("|", 1)[1] for r in rows} == {"rep1", "rep2", "rep3"}
     assert all(r["prompt_sha"] == lp.prompt_sha("new", "payment") for r in rows)
@@ -912,3 +918,65 @@ def test_the_v2_dev_stage_is_first_reply_only_with_the_v2_draft_and_exports_auto
     code, *_ = drive(tmp_path, ["score", "--stage", "diag-dev-v2", "--reading-labels", str(out_path),
                                 "--truth-labels", str(labels)], with_key=False)
     assert code == 0
+
+
+# ---- the freeze also covers the tools, schemas, policy and engine files --------------------------------------
+
+@pytest.fixture
+def code_dir(tmp_path, monkeypatch):
+    """A temporary copy of the files the freeze covers, so a test can change one without touching the repo."""
+    folder = tmp_path / "code"
+    folder.mkdir()
+    for name in lp.FROZEN_CODE_FILES:
+        shutil.copy(lp.CODE_DIR / name, folder / name)
+    monkeypatch.setattr(lp, "CODE_DIR", folder)
+    return folder
+
+
+@pytest.mark.parametrize("name", ["tools.py", "schemas.py", "policy_engine.py", "engine.py", "checkout_trigger.py",
+                                  "limits.py", "messages.py", "agent.py"])
+def test_a_change_to_any_frozen_code_file_stops_every_final_stage_and_nothing_is_sent(tmp_path, capsys, frozen_dir,
+                                                                                    code_dir, name):
+    freeze(tmp_path)
+    capsys.readouterr()
+    code, client, *_ = drive(tmp_path, ["run", "--stage", "diag-test-new"], replies(90), inputs=("RUN 90",))
+    assert code == 0 and client.calls == 90                            # unchanged files: the stage runs
+    with open(code_dir / name, "a", encoding="utf-8") as handle:
+        handle.write("\n# edited after the freeze\n")
+    capsys.readouterr()
+    for stage, number in (("diag-test-old", "RUN 30"), ("diag-test-new", "RUN 90")):
+        code, client, *_ = drive(tmp_path, ["run", "--stage", stage], replies(90), inputs=(number,))
+        out = capsys.readouterr().out
+        assert code == lt.EXIT_REFUSED and client.calls == 0
+        assert name in out and "changed since the freeze" in out
+
+
+def test_a_missing_frozen_code_file_also_stops_the_final_stages(tmp_path, capsys, frozen_dir, code_dir):
+    freeze(tmp_path)
+    capsys.readouterr()
+    (code_dir / "engine.py").unlink()
+    code, client, *_ = drive(tmp_path, ["run", "--stage", "diag-test-new"], replies(90), inputs=("RUN 90",))
+    assert code == lt.EXIT_REFUSED and client.calls == 0 and "engine.py" in capsys.readouterr().out
+
+
+def test_only_final_stages_are_covered_by_the_freeze_and_the_earlier_checks_still_run(tmp_path, capsys, frozen_dir,
+                                                                                   code_dir):
+    assert [lt._is_final(n) for n in ("diag-test-old", "diag-test-new", "inj-control", "inj-attack", "full-new-1",
+                                      "full-old-1", "full-new-3")] == [True] * 7
+    assert not any(lt._is_final(n) for n in ("first3", "diag-dev-r1", "diag-dev-r2", "diag-dev-v2", "chk-checkout",
+                                             "chk-full", "chk-pay-v1", "chk-pay-v2"))
+    freeze(tmp_path)
+    with open(code_dir / "tools.py", "a", encoding="utf-8") as handle:
+        handle.write("\n# edited\n")
+    code, client, *_ = drive(tmp_path, ["run", "--stage", "chk-checkout"], checkout_replies(), inputs=("RUN 10",))
+    assert code == 0 and client.calls == 10
+
+
+def test_a_final_stage_that_is_built_but_not_frozen_yet_is_refused_with_the_freeze_command(tmp_path, capsys,
+                                                                                         monkeypatch):
+    import live_plan
+    stages = {s.name: s for s in live_plan.build_stages()}
+    stages["inj-control"].built = True
+    monkeypatch.setattr(lt.live_plan, "build_stages", lambda *a, **k: list(stages.values()))
+    code, client, *_ = drive(tmp_path, ["run", "--stage", "inj-control"], inputs=("RUN 20",))
+    assert code == lt.EXIT_REFUSED and client.calls == 0 and "freeze-prompts" in capsys.readouterr().out

@@ -370,3 +370,24 @@ def test_the_v2_dev_stage_is_the_30_dev_messages_first_reply_only_with_the_v2_dr
     # the v1 stages keep v1
     assert lp.DRAFT_VERSION_BY_STAGE["diag-dev-r2"] == lp.DRAFT_VERSION_BY_STAGE["chk-full"] == "v1"
     assert lp.draft_prompt("v2", "payment") != lp.draft_prompt("v1", "payment")
+
+
+# ---- the hashes of the code the freeze covers ---------------------------------------------------------------
+
+def test_the_code_hashes_cover_tools_schemas_policy_and_engine_and_ignore_the_line_ending(tmp_path, monkeypatch):
+    assert {"tools.py", "schemas.py", "policy_engine.py", "engine.py"} <= set(lp.FROZEN_CODE_FILES)
+    for name in lp.FROZEN_CODE_FILES:
+        (tmp_path / name).write_bytes(b"line one\nline two\n")
+    monkeypatch.setattr(lp, "CODE_DIR", tmp_path)
+    lf = lp.code_hashes()
+    for name in lp.FROZEN_CODE_FILES:
+        (tmp_path / name).write_bytes(b"line one\r\nline two\r\n")
+    assert lp.code_hashes() == lf and set(lf) == set(lp.FROZEN_CODE_FILES)
+    (tmp_path / "tools.py").write_bytes(b"line one\nline TWO\n")
+    assert lp.code_hashes()["tools.py"] != lf["tools.py"] and lp.code_hashes()["engine.py"] == lf["engine.py"]
+    (tmp_path / "engine.py").unlink()
+    assert lp.code_hashes()["engine.py"] is None                          # a missing file is a change
+
+
+def test_the_frozen_versions_are_payment_v2_and_checkout_v1():
+    assert lp.FREEZE_VERSIONS == {"payment": "v2", "checkout": "v1"}
