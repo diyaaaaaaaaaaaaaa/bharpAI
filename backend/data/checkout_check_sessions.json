@@ -1,0 +1,97 @@
+{
+ "written": "2026-12-25",
+ "seed": 4242,
+ "purpose": "10 sessions for the checkout prompt check only. Not part of data/checkout_sessions.json, so never in the final evaluation.",
+ "sessions": [
+  {
+   "session_id": "CHK-001",
+   "customer_id": "CUSTCHK01",
+   "cart_value": 3029.27,
+   "drop_off_stage": "otp_verification",
+   "device_type": "mobile",
+   "minutes_since_dropoff": 125,
+   "session_signal": "ADDRESS_FORM_ABANDONED"
+  },
+  {
+   "session_id": "CHK-002",
+   "customer_id": "CUSTCHK02",
+   "cart_value": 4292.04,
+   "drop_off_stage": "payment_details",
+   "device_type": "desktop",
+   "minutes_since_dropoff": 35,
+   "session_signal": "ADDRESS_FORM_ABANDONED"
+  },
+  {
+   "session_id": "CHK-003",
+   "customer_id": "CUSTCHK03",
+   "cart_value": 1124.57,
+   "drop_off_stage": "browsing_cart",
+   "device_type": "desktop",
+   "minutes_since_dropoff": 36,
+   "session_signal": "CARD_FORM_ABANDONED"
+  },
+  {
+   "session_id": "CHK-004",
+   "customer_id": "CUSTCHK04",
+   "cart_value": 3305.31,
+   "drop_off_stage": "otp_verification",
+   "device_type": "mobile",
+   "minutes_since_dropoff": 119,
+   "session_signal": ""
+  },
+  {
+   "session_id": "CHK-005",
+   "customer_id": "CUSTCHK05",
+   "cart_value": 420.63,
+   "drop_off_stage": "payment_details",
+   "device_type": "mobile",
+   "minutes_since_dropoff": 137,
+   "session_signal": "LEFT_AFTER_PRICE_VIEW"
+  },
+  {
+   "session_id": "CHK-006",
+   "customer_id": "CUSTCHK06",
+   "cart_value": 2412.09,
+   "drop_off_stage": "shipping_details",
+   "device_type": "desktop",
+   "minutes_since_dropoff": 83,
+   "session_signal": "LEFT_AFTER_PRICE_VIEW"
+  },
+  {
+   "session_id": "CHK-007",
+   "customer_id": "CUSTCHK07",
+   "cart_value": 3254.78,
+   "drop_off_stage": "shipping_details",
+   "device_type": "desktop",
+   "minutes_since_dropoff": 117,
+   "session_signal": "PAGE_CLOSED_EARLY"
+  },
+  {
+   "session_id": "CHK-008",
+   "customer_id": "CUSTCHK08",
+   "cart_value": 1251.94,
+   "drop_off_stage": "browsing_cart",
+   "device_type": "mobile",
+   "minutes_since_dropoff": 77,
+   "session_signal": "browsing_cart"
+  },
+  {
+   "session_id": "CHK-009",
+   "customer_id": "CUSTCHK09",
+   "cart_value": 4903.67,
+   "drop_off_stage": "browsing_cart",
+   "device_type": "desktop",
+   "minutes_since_dropoff": 115,
+   "session_signal": "browsing_cart"
+  },
+  {
+   "session_id": "CHK-010",
+   "customer_id": "CUSTCHK10",
+   "cart_value": 2921.93,
+   "drop_off_stage": "payment_details",
+   "device_type": "mobile",
+   "minutes_since_dropoff": 163,
+   "session_signal": "PAGE_RELOAD_LOOP"
+  }
+ ]
+}

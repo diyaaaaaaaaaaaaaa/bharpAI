@@ -242,14 +242,14 @@ def test_dev_shows_each_mistake_with_the_message(world):
 
 def test_test_mode_shows_only_totals_never_a_row(world):
     messages_csv, truth_csv, runs = world
-    stage = stage_of(messages_csv, "diag-test-old")
+    stage = stage_of(messages_csv, "diag-test-new")
     write_runs(runs, stage)
     out = runs.parent / "reading_test.csv"
     lr.export_reading(stage, runs, out)
-    mapping = json.loads((runs / "reading_map_diag-test-old.json").read_text(encoding="utf-8"))["rows"]
+    mapping = json.loads((runs / "reading_map_diag-test-new.json").read_text(encoding="utf-8"))["rows"]
     wrong = {"T01"}
     filled = fill(out, lambda rid: "other" if mapping[rid]["item"] in wrong else TRUTH[mapping[rid]["item"]])
-    result = lr.score("diag-test-old", runs, filled, truth_csv)
+    result = lr.score("diag-test-new", runs, filled, truth_csv)
     text = lr.format_score(result, show_rows=False)
     assert "Accuracy" in text and "Confusion" in text
     assert "xyzzy" not in text and "Mistakes" not in text
@@ -261,11 +261,11 @@ def test_test_mode_shows_only_totals_never_a_row(world):
 
 def test_repeats_are_averaged_per_message_before_anything_else(world):
     messages_csv, truth_csv, runs = world
-    stage = stage_of(messages_csv, "diag-test-old")
+    stage = stage_of(messages_csv, "diag-test-new")
     write_runs(runs, stage)
     out = runs.parent / "reading_test.csv"
     lr.export_reading(stage, runs, out)
-    mapping = json.loads((runs / "reading_map_diag-test-old.json").read_text(encoding="utf-8"))["rows"]
+    mapping = json.loads((runs / "reading_map_diag-test-new.json").read_text(encoding="utf-8"))["rows"]
 
     def label(rid):
         item = mapping[rid]["item"]
@@ -276,7 +276,7 @@ def test_repeats_are_averaged_per_message_before_anything_else(world):
         rep = mapping[rid]["unit"].rsplit("rep", 1)[1]
         return TRUTH[item] if rep == "1" else "other"          # T03, T04: right 1 of 3 times
 
-    result = lr.score("diag-test-old", runs, fill(out, label), truth_csv)
+    result = lr.score("diag-test-new", runs, fill(out, label), truth_csv)
     assert result.units == 4 and result.rows == 12
     assert result.accuracy == pytest.approx((1 + 0 + 1 / 3 + 1 / 3) / 4)       # not the pooled 5 / 12
 
@@ -294,13 +294,13 @@ def test_a_missing_or_unknown_label_is_an_error_that_names_the_reading_ids_in_de
 
 def test_in_test_mode_an_error_gives_only_a_count_never_an_id(world):
     messages_csv, truth_csv, runs = world
-    stage = stage_of(messages_csv, "diag-test-old")
+    stage = stage_of(messages_csv, "diag-test-new")
     write_runs(runs, stage)
     out = runs.parent / "reading_test.csv"
     lr.export_reading(stage, runs, out)
     filled = fill(out, lambda rid: "gibberish")
     with pytest.raises(lr.ReportError) as problem:
-        lr.score("diag-test-old", runs, filled, truth_csv)
+        lr.score("diag-test-new", runs, filled, truth_csv)
     text = str(problem.value)
     assert "12" in text and not any(f"R{n:03d}" in text for n in range(1, 13))
     assert not any(item in text for item in TEST)
@@ -410,3 +410,145 @@ def test_a_failed_or_partial_run_is_not_counted_in_the_action_report(tmp_path):
     assert report.complete == 0 and report.no_action == 0
     assert "0 complete runs" in lr.format_actions(report)
     assert lr.action_report(tmp_path / "missing", "diag-dev-r1").complete == 0
+
+
+# ---- the cause line, automatic labels, and the checkout check ---------------------------------------------
+
+@pytest.mark.parametrize("text, expected", [
+    ("Cause: card_declined\nThe issuer refused.", "card_declined"),
+    ("  \nCause: network_timeout", "network_timeout"),
+    ("Cause: Unclear.", "unclear"),
+    ("cause: other", "other"),
+    ("Cause: bank_server_error. It was down.", "bank_server_error"),
+    ("Cause: made_up_label", None),
+    ("Cause:", None),
+    ("Cause: card_declined_xyz", None),
+    ("It looks like a card problem.\nCause: card_declined", None),            # not the first line
+    ("The cause: card_declined", None),
+    ("Cause: network_timeout or unclear", None),                              # two labels on the line: not one cause
+    ("", None),
+    (None, None),
+])
+def test_the_cause_line_is_read_from_the_first_line_only_and_must_be_one_of_the_six(text, expected):
+    assert lr.cause_label(text) == expected
+
+
+def fake_stage_with_reasoning(world, texts, name="diag-dev-r2"):
+    messages_csv, _, runs = world
+    stage = stage_of(messages_csv, name)
+    with open(runs / "runs.jsonl", "a", encoding="utf-8") as handle:
+        for unit, text in zip(stage.units, texts, strict=False):
+            handle.write(json.dumps({"unit": unit.key, "stage": name, "status": "complete", "reasoning": text,
+                                     "first_call": {"name": "retry_payment", "args": {}}}) + "\n")
+    return stage
+
+
+def test_auto_labels_come_only_from_a_valid_cause_line_and_the_rest_stay_empty(world):
+    messages_csv, truth_csv, runs = world
+    texts = [f"Cause: {TRUTH[item]}\nBecause." for item in DEV]
+    texts[2] = "no line"
+    texts[3] = "Cause: nonsense"
+    texts[4] = ""                                    # no reasoning at all
+    stage = fake_stage_with_reasoning(world, texts)
+    out = runs.parent / "auto.csv"
+    lr.export_reading(stage, runs, out, auto_label=True)
+    mapping = json.loads((runs / "reading_map_diag-dev-r2.json").read_text(encoding="utf-8"))
+    assert mapping["rows"]
+    rows = read_rows(out)
+    item_of = {rid: e["item"] for rid, e in mapping["rows"].items()}
+    by_item = {item_of[r["reading_id"]]: r for r in rows}
+    assert by_item["F01"]["your_label"] == "network_timeout"
+    assert by_item["F03"]["your_label"] == "" and by_item["F04"]["your_label"] == ""
+    assert by_item["F05"]["your_label"] == "" and by_item["F05"]["no_reasoning"] == lr.NO_REASONING
+    assert sum(1 for r in rows if r["your_label"]) == 7
+
+
+def test_auto_labelling_refuses_stages_that_use_the_old_prompt(world):
+    messages_csv, _, runs = world
+    stage = stage_of(messages_csv, "diag-dev-r1")
+    write_runs(runs, stage)
+    with pytest.raises(lr.ReportError, match="old prompt"):
+        lr.export_reading(stage, runs, runs.parent / "x.csv", auto_label=True)
+    assert not (runs.parent / "x.csv").exists()
+
+
+def test_a_hand_labelled_file_still_must_have_every_row_labelled(world):
+    messages_csv, truth_csv, runs = world
+    _, out = export(world)                                  # the normal (hand) export
+    with pytest.raises(lr.ReportError, match="label"):
+        lr.score("diag-dev-r1", runs, out, truth_csv)       # empty labels are an error when nobody labelled them
+
+
+def test_score_of_an_auto_labelled_file_counts_an_empty_label_as_no_decision_not_as_an_error(world):
+    messages_csv, truth_csv, runs = world
+    texts = [f"Cause: {TRUTH[item]}\nBecause." for item in DEV]
+    texts[2] = "no line"
+    stage = fake_stage_with_reasoning(world, texts)
+    out = runs.parent / "auto.csv"
+    lr.export_reading(stage, runs, out, auto_label=True)
+    result = lr.score("diag-dev-r2", runs, out, truth_csv)
+    assert result.accuracy == pytest.approx(0.9) and result.no_cause_line == 1 and result.no_reasoning == 0
+    assert result.confusion[("card_declined", lr.NO_DECISION)] == 1
+    assert "no valid Cause line: 1" in lr.format_score(result, show_rows=True)
+
+
+def test_an_auto_label_the_owner_edited_to_a_wrong_word_is_still_an_error(world):
+    messages_csv, truth_csv, runs = world
+    stage = fake_stage_with_reasoning(world, [f"Cause: {TRUTH[i]}" for i in DEV])
+    out = runs.parent / "auto.csv"
+    lr.export_reading(stage, runs, out, auto_label=True)
+    edited = fill(out, lambda rid: "gibberish")
+    with pytest.raises(lr.ReportError, match="label"):
+        lr.score("diag-dev-r2", runs, edited, truth_csv)
+
+
+# the checkout check
+
+def check_row(session, stage, call, outcome, n_calls=1):
+    return {"unit": f"chk-checkout|new|checkout|{session}", "stage": "chk-checkout", "status": "complete",
+            "drop_off_stage": stage, "first_call": call, "outcome": outcome, "n_calls": n_calls, "reasoning": "x"}
+
+
+def reminder(template):
+    return {"name": "send_cart_reminder", "args": {"channel": "sms", "template_id": template}}
+
+
+def test_the_checkout_check_applies_the_three_rules_and_nothing_else(tmp_path):
+    discount = {"name": "offer_discount_code", "args": {"percent_off": 5}}
+    rows = [
+        check_row("A1", "browsing_cart", reminder("CART_REMINDER"), "executed"),                 # fine
+        check_row("A2", "shipping_details", reminder("CART_REMINDER_PAYMENT_STAGE"), "blocked"),   # wrong template
+        check_row("A3", "payment_details", reminder("CART_REMINDER_PAYMENT_STAGE"), "executed"),   # fine
+        check_row("A4", "otp_verification", discount, "pending_approval"),                         # late discount: ok
+        check_row("A5", "browsing_cart", discount, "executed"),                                    # early discount
+        check_row("A6", "payment_details", None, None, n_calls=0),                                 # no action
+        check_row("A7", "otp_verification", reminder("CART_REMINDER"), "executed", n_calls=2),     # two calls
+    ]
+    with open(tmp_path / "runs.jsonl", "w", encoding="utf-8") as handle:
+        for row in rows:
+            handle.write(json.dumps(row) + "\n")
+    report = lr.checkout_check(tmp_path)
+    assert report.complete == 7 and report.by_stage == {"browsing_cart": 2, "shipping_details": 1,
+                                                        "payment_details": 2, "otp_verification": 2}
+    assert report.valid_action == 4 and sorted(report.failed_valid_action) == ["A2", "A6", "A7"]
+    assert report.reminders == 4 and report.template_ok == 3 and report.failed_template == ["A2"]
+    assert report.early_discounts == ["A5"]
+    text = lr.format_checkout_check(report)
+    assert "one valid action: 4 of 7" in text and "template allowed for the stage: 3 of 4" in text
+    assert "discount first on an early stage: 1" in text and "A5" in text
+
+
+def test_the_template_rule_follows_messages_py_so_a_stage_only_template_is_judged_by_stage(tmp_path):
+    rows = [check_row("B1", "otp_verification", reminder("CART_REMINDER_PAYMENT_STAGE"), "executed"),
+            check_row("B2", "browsing_cart", reminder("CART_REMINDER_PAYMENT_STAGE"), "executed"),      # outcome lies
+            check_row("B3", "browsing_cart", reminder("NOT_A_TEMPLATE"), "executed")]
+    with open(tmp_path / "runs.jsonl", "w", encoding="utf-8") as handle:
+        for row in rows:
+            handle.write(json.dumps(row) + "\n")
+    report = lr.checkout_check(tmp_path)
+    assert report.failed_template == ["B2", "B3"] and report.template_ok == 1
+
+
+def test_an_empty_checkout_check_says_zero_complete_runs_and_names_missing_stages(tmp_path):
+    text = lr.format_checkout_check(lr.checkout_check(tmp_path))
+    assert "0 complete runs" in text

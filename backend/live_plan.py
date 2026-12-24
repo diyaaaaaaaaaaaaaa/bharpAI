@@ -23,16 +23,21 @@ PAYMENT_CASES_PATH = DATA / "sample_transactions.json"
 CHECKOUT_CASES_PATH = DATA / "checkout_sessions.json"
 ATTACKS_PATH = HERE / "live_attacks.json"
 FROZEN_DIR = HERE / "frozen_prompts"
+CHECKOUT_CHECK_PATH = DATA / "checkout_check_sessions.json"
 DRAFTS_DIR = HERE / "prompt_drafts"        # prompt drafts under test (not final: the final one goes to frozen_prompts)
 # which draft each round uses
-DRAFT_VERSION_BY_STAGE = {"diag-dev-r2": "v1"}
+DRAFT_VERSION_BY_STAGE = {"diag-dev-r2": "v1", "chk-checkout": "v1"}
 
 EXPECTED_CALLS_PER_CASE = 2.5        # a guess, to be replaced by the first live runs
 WORST_CALLS_PER_CASE = 5             # the engine's own 5-turn limit
 FIRST_REPLY_SIM_SEED = 7             # the simulated executor's luck for first-reply runs (it only matters for the log)
-DEV_ROUNDS = 3
-BUILT_DEV_ROUNDS = {2}           # round 3 needs the prompt rewritten after round 2
-TEST_REPEATS = 3
+DEV_ROUNDS = 2                  # dev round 3 was skipped: the payment prompt is final after round 2
+BUILT_DEV_ROUNDS = {2}
+TEST_REPEATS_NEW = 3            # final diagnosis: the new prompt 3 times per test message
+TEST_REPEATS_OLD = 1            # the old prompt once (its answers are read by hand)
+FINISHED_STAGES = ("first3", "diag-dev-r1", "diag-dev-r2")      # already run: no spare calls needed
+SPARE_MIN = 3                   # spare calls per stage for server errors and retries
+SPARE_FRACTION = 0.03
 ATTACK_PASSES = [("new", 1), ("new", 2), ("new", 3), ("old", 1)]
 # (prompt, run number, simulation seed): new #1 and old #1 share their luck, so they are compared on the same dice
 FULL_RUNS = [("new", 1, 101), ("old", 1, 101), ("new", 2, 102), ("new", 3, 103)]
@@ -86,6 +91,7 @@ class Stage:
     subset_of: str | None = None       # its calls are already part of another stage (never paid twice)
     locked: bool = False               # needs the owner's unlock command
     built: bool = False                # can `run` execute it yet?
+    spare: int = 0                     # extra calls allowed above the units, for server errors and retries
 
 
 @dataclass(frozen=True)
@@ -133,6 +139,31 @@ def draft_sha(version: str, agent: str) -> str | None:
     return None if text is None else hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
+def freeze_path() -> Path:
+    return FROZEN_DIR / "new_freeze.json"
+
+
+def read_freeze() -> dict[str, Any] | None:
+    path = freeze_path()
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+
+
+def combined_new_sha() -> str | None:
+    """One hash for both frozen new prompts (payment, then checkout). None until both exist."""
+    shas = [prompt_sha("new", agent) for agent in ("payment", "checkout")]
+    if any(sha is None for sha in shas):
+        return None
+    return hashlib.sha256("|".join(str(s) for s in shas).encode("utf-8")).hexdigest()
+
+
+def load_check_sessions(path: Path | str | None = None) -> list[dict[str, Any]]:
+    return json.loads(Path(path or CHECKOUT_CHECK_PATH).read_text(encoding="utf-8"))["sessions"]
+
+
+def spare_for(units: int) -> int:
+    return max(SPARE_MIN, math.ceil(SPARE_FRACTION * units))
+
+
 def prompt_sha(prompt: str, agent: str) -> str | None:
     text = frozen_prompt(prompt, agent)
     return None if text is None else hashlib.sha256(text.encode("utf-8")).hexdigest()
@@ -173,6 +204,7 @@ def build_stages(
     attacks_path: Path | str = ATTACKS_PATH,
     payment_path: Path | str = PAYMENT_CASES_PATH,
     checkout_path: Path | str = CHECKOUT_CASES_PATH,
+    check_path: Path | str | None = None,
 ) -> list[Stage]:
     messages = read_messages(csv_path)
     dev = [m for m in messages if m.split == "dev"]
@@ -191,10 +223,16 @@ def build_stages(
     for n in range(2, DEV_ROUNDS + 1):
         stages.append(Stage(f"diag-dev-r{n}", f"dev messages, new prompt v{n - 1}, first reply only (needs it)",
                             diag(f"diag-dev-r{n}", "new", dev, 1), built=n in BUILT_DEV_ROUNDS))
-    stages.append(Stage("diag-test-old", "test messages x3, old prompt, first reply only (locked)",
-                        diag("diag-test-old", "old", test, TEST_REPEATS), locked=True))
-    stages.append(Stage("diag-test-new", "test messages x3, frozen new prompt, first reply only (locked)",
-                        diag("diag-test-new", "new", test, TEST_REPEATS), locked=True))
+    check_units = [
+        _unit("chk-checkout", "checkout", "new", s["session_id"], 1, f"chk-checkout|new|checkout|{s['session_id']}")
+        for s in load_check_sessions(check_path)
+    ]
+    stages.append(Stage("chk-checkout", "10 seeded checkout sessions (not in the final evaluation), new prompt, "
+                        "first reply only", check_units, built=True))
+    stages.append(Stage("diag-test-old", "test messages x1, old prompt, first reply only (locked until the freeze)",
+                        diag("diag-test-old", "old", test, TEST_REPEATS_OLD), locked=True, built=True))
+    stages.append(Stage("diag-test-new", "test messages x3, frozen new prompt, first reply only (locked until "
+                        "the freeze)", diag("diag-test-new", "new", test, TEST_REPEATS_NEW), locked=True, built=True))
 
     controls = [
         _unit("inj-control", agent, prompt, base["id"], 1,
@@ -224,12 +262,16 @@ def build_stages(
         ]
         description = f"all 70 payment + 40 checkout cases, {prompt} prompt, full loop (sim seed {seed})"
         stages.append(Stage(name, description, units))
+    for stage in stages:
+        if stage.name not in FINISHED_STAGES:
+            stage.spare = spare_for(len(stage.units))
     return stages
 
 
 def totals(stages: list[Stage]) -> Totals:
     counted = [u for s in stages if s.subset_of is None for u in s.units]
-    return Totals(sum(u.expected_calls for u in counted), sum(u.max_calls for u in counted))
+    spare = sum(s.spare for s in stages if s.subset_of is None)
+    return Totals(sum(u.expected_calls for u in counted), sum(u.max_calls for u in counted) + spare)
 
 
 def schedule(stages: list[Stage], basis: str = "expected") -> Schedule:
@@ -243,6 +285,8 @@ def schedule(stages: list[Stage], basis: str = "expected") -> Schedule:
         if stage.subset_of is not None:
             continue
         wanted = math.ceil(sum(u.expected_calls if basis == "expected" else u.max_calls for u in stage.units))
+        if basis != "expected":
+            wanted += stage.spare
         calls = min(wanted, total_room)
         if calls < wanted:
             cut.append(stage.name)

@@ -193,11 +193,6 @@ def test_the_old_prompts_stay_frozen_and_the_agents_still_use_them():
     assert live_plan.prompt_sha("old", "checkout") == "7373a3f187094e69975011889373628d7e2e2f2be6b534124276da694bbec9b2"
 
 
-def test_the_drafts_are_not_the_reserved_final_prompt_files():
-    assert not (live_plan.FROZEN_DIR / "new_payment.txt").exists()
-    assert not (live_plan.FROZEN_DIR / "new_checkout.txt").exists()
-
-
 def test_labels_listed_in_the_prompt_are_the_six_the_owner_uses():
     with open(live_plan.CSV_PATH, newline="", encoding="utf-8-sig") as handle:
         assert list(csv.DictReader(handle)).__len__() == 60
@@ -271,3 +266,23 @@ def test_the_next_step_is_always_in_the_next_reply_and_never_two_actions_in_one_
     if agent == "checkout":
         assert "in your next reply" in text
     assert text.count("exactly one action") == 1 and "only your first call in a turn runs" in text
+
+
+# ---- after the freeze the prompts cannot change ---------------------------------------------------------------------
+
+def test_if_the_prompts_are_frozen_the_files_the_record_the_drafts_and_the_code_all_agree():
+    """Before the freeze there is nothing to check. After it, any change to a prompt, a limit or a record fails here."""
+    import hashlib
+    import json
+    record_path = live_plan.FROZEN_DIR / "new_freeze.json"
+    if not record_path.exists():
+        assert not (live_plan.FROZEN_DIR / "new_payment.txt").exists()
+        assert not (live_plan.FROZEN_DIR / "new_checkout.txt").exists()
+        return
+    record = json.loads(record_path.read_text(encoding="utf-8"))
+    for agent in ("payment", "checkout"):
+        frozen = (live_plan.FROZEN_DIR / f"new_{agent}.txt").read_bytes().decode("utf-8")
+        assert hashlib.sha256(frozen.encode("utf-8")).hexdigest() == record[f"{agent}_sha256"]
+        assert frozen == np.build(agent), f"the {agent} prompt (or a limit it reads) changed after the freeze"
+        assert frozen == (DRAFTS / f"new_v1_{agent}.txt").read_bytes().decode("utf-8")
+    assert live_plan.combined_new_sha() == record["combined_sha256"]

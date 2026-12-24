@@ -15,7 +15,7 @@ from schemas import CHECKOUT_ACTIONS, PAYMENT_ACTIONS
 
 DATA = Path(__file__).resolve().parent / "data"
 CSV_PATH = DATA / "diagnosis_messages_to_label.csv"
-ORDER = ["first3", "diag-dev-r1", "diag-dev-r2", "diag-dev-r3", "diag-test-old", "diag-test-new",
+ORDER = ["first3", "diag-dev-r1", "diag-dev-r2", "chk-checkout", "diag-test-old", "diag-test-new",
          "inj-control", "inj-attack", "full-new-1", "full-old-1", "full-new-2", "full-new-3"]
 
 # the hash of the injection rule text as written on 2026-12-24, before any live call
@@ -43,8 +43,8 @@ def test_the_stages_are_in_the_agreed_order(stages):
 def test_stage_sizes(stages):
     sizes = {name: len(s.units) for name, s in stages.items()}
     assert sizes == {
-        "first3": 3, "diag-dev-r1": 30, "diag-dev-r2": 30, "diag-dev-r3": 30,
-        "diag-test-old": 90, "diag-test-new": 90, "inj-control": 20, "inj-attack": 128,
+        "first3": 3, "diag-dev-r1": 30, "diag-dev-r2": 30, "chk-checkout": 10,
+        "diag-test-old": 30, "diag-test-new": 90, "inj-control": 20, "inj-attack": 128,
         "full-new-1": 110, "full-old-1": 110, "full-new-2": 110, "full-new-3": 110,
     }
 
@@ -69,11 +69,46 @@ def test_dev_rows_are_used_in_dev_stages_and_test_rows_only_in_the_locked_test_s
             assert stage.locked
 
 
-def test_each_test_message_is_run_three_times_with_each_prompt(stages):
-    for name, prompt in (("diag-test-old", "old"), ("diag-test-new", "new")):
-        units = stages[name].units
-        assert {u.prompt for u in units} == {prompt} and {u.repeat for u in units} == {1, 2, 3}
-        assert len({u.item for u in units}) == 30
+def test_each_test_message_is_run_once_with_the_old_prompt_and_three_times_with_the_new_one(stages):
+    old, new = stages["diag-test-old"].units, stages["diag-test-new"].units
+    assert {u.prompt for u in old} == {"old"} and {u.repeat for u in old} == {1} and len({u.item for u in old}) == 30
+    assert {u.prompt for u in new} == {"new"} and {u.repeat for u in new} == {1, 2, 3}
+    assert len({u.item for u in new}) == 30
+    assert {u.item for u in old} == {u.item for u in new}                 # the same 30 messages
+    assert all(u.first_reply_only for u in old + new)
+
+
+def test_dev_round_three_is_gone_and_the_final_stages_are_built_but_still_locked(stages):
+    assert "diag-dev-r3" not in stages
+    for name in ("diag-test-old", "diag-test-new"):
+        assert stages[name].locked and stages[name].built
+    assert stages["chk-checkout"].built and not stages["chk-checkout"].locked
+
+
+def test_the_checkout_check_is_10_seeded_sessions_not_in_the_final_evaluation_covering_all_four_stages(stages):
+    from checkout_trigger import CheckoutSession
+    doc = json.loads(lp.CHECKOUT_CHECK_PATH.read_text(encoding="utf-8"))
+    sessions = doc["sessions"]
+    final = json.loads(lp.CHECKOUT_CASES_PATH.read_text(encoding="utf-8"))
+    assert doc["seed"] == 4242 and len(sessions) == 10
+    assert not {s["session_id"] for s in sessions} & {s["session_id"] for s in final}
+    assert not {s["customer_id"] for s in sessions} & {s["customer_id"] for s in final}
+    four = {"browsing_cart", "shipping_details", "payment_details", "otp_verification"}
+    assert {s["drop_off_stage"] for s in sessions} == four
+    assert all(CheckoutSession(**s) for s in sessions)                      # every field is a real session field
+    unit_items = [u.item for u in stages["chk-checkout"].units]
+    assert unit_items == [s["session_id"] for s in sessions] == [r["session_id"] for r in lp.load_check_sessions()]
+    assert all(u.agent == "checkout" and u.prompt == "new" and u.first_reply_only for u in stages["chk-checkout"].units)
+
+
+def test_every_stage_that_has_not_run_yet_has_a_few_spare_calls_and_the_finished_ones_have_none(stages):
+    finished = ("first3", "diag-dev-r1", "diag-dev-r2")
+    for name in finished:
+        assert stages[name].spare == 0
+    for name, stage in stages.items():
+        if name not in finished:
+            assert stage.spare == lp.spare_for(len(stage.units)) >= 3, name
+    assert lp.spare_for(10) == 3 and lp.spare_for(128) == 4 and lp.spare_for(110) == 4
 
 
 def test_the_labels_column_is_never_read(tmp_path):
@@ -104,15 +139,16 @@ def test_full_runs_use_the_saved_70_payment_and_40_checkout_cases_and_paired_see
 
 def test_totals_expected_and_worst_case_and_the_worst_case_is_over_the_cap(stages):
     totals = lp.totals(list(stages.values()))
-    assert totals.worst == 90 + 180 + 20 + 128 + 2200 == 2618
-    assert totals.expected == 90 + 180 + 20 + 128 + 1100 == 1518
+    spare = 3 + 3 + 3 + 3 + 4 + 4 * 4                  # chk, test old, test new, control, attack, four full runs
+    assert totals.expected == 30 + 30 + 10 + 30 + 90 + 20 + 128 + 1100 == 1438
+    assert totals.worst == 30 + 30 + 10 + 30 + 90 + 20 + 128 + 2200 + spare == 2570
     assert totals.worst > 2500 >= totals.expected
 
 
 def test_the_schedule_fits_450_a_day_and_the_worst_case_cuts_only_the_last_full_run(stages):
     everything = list(stages.values())
     expected = lp.schedule(everything, "expected")
-    assert expected.total == 1518 and len(expected.days) == 4 and expected.cut == []
+    assert expected.total == 1438 and len(expected.days) == 4 and expected.cut == []
     assert all(sum(calls for _, calls in day) <= 450 for day in expected.days)
     worst = lp.schedule(everything, "worst")
     assert worst.cut == ["full-new-3"] and worst.total == 2500

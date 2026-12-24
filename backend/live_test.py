@@ -5,6 +5,8 @@ The live test tool (Phase 2, B1): the only place that sends real calls to Gemini
     python live_test.py status                          calls used and left (today and in total)
     python live_test.py run --stage first3              the first live run: 3 calls, first reply only
     python live_test.py unlock-test --prompt-sha SHA    unlock the test split (needs a frozen new prompt)
+    python live_test.py checkout-check                  the 3 checks on the 10 checkout sessions (no key)
+    python live_test.py freeze-prompts                  freeze both new prompts and unlock the final test (type FREEZE)
 
 Every limit is in live_budget.py. Every reply is saved BEFORE the engine sees it (live_store.py) in backend/live_runs/
 (git-ignored: back that folder up yourself). The API key is read from backend/.env here, handed only to the client, and
@@ -15,6 +17,7 @@ Only the model's first reply is asked for ("first reply only"), so these runs ca
 later turns.
 """
 import argparse
+import csv
 import dataclasses
 import hashlib
 import json
@@ -36,6 +39,7 @@ import live_store
 import new_prompts
 import sim
 from agent import PAYMENT_TRIGGER
+from checkout_trigger import CHECKOUT_TRIGGER, CheckoutCase, CheckoutSession
 from live_budget import Budget, BudgetStop, Ledger, LockHeld, RunLock
 from live_store import MissingKey, ReplyStore, RunLog, Scrubber
 from llm_client import DailyLimitReached, StopCalling, UnclassifiedRateLimit, call_with_retry
@@ -124,8 +128,9 @@ def _stage_line(stage: live_plan.Stage) -> str:
     if not stage.built:
         notes.append("not built yet")
     suffix = f"  [{'; '.join(notes)}]" if notes else ""
+    spare = f" + {stage.spare} spare" if stage.spare else ""
     head = f"  {stage.name:<14} {len(stage.units):>4} units"
-    return f"{head}  expected {expected:>7,.0f} calls  worst {worst:>5,} calls{suffix}"
+    return f"{head}  expected {expected:>7,.0f} calls  worst {worst:>5,} calls{spare}{suffix}"
 
 
 def _print_schedule(ctx: Context, title: str, plan: live_plan.Schedule) -> None:
@@ -189,10 +194,7 @@ def _unlock_file(ctx: Context) -> Path:
 
 
 def _new_prompt_sha() -> str | None:
-    shas = [live_plan.prompt_sha("new", agent) for agent in ("payment", "checkout")]
-    if any(sha is None for sha in shas):
-        return None
-    return hashlib.sha256("|".join(str(s) for s in shas).encode("utf-8")).hexdigest()
+    return live_plan.combined_new_sha()
 
 
 def _test_unlocked(ctx: Context) -> bool:
@@ -316,11 +318,17 @@ def _summary(unit: live_plan.Unit, case: Any, caller: LiveCaller, prompt_sha: st
         "outcome": actions[0]["outcome"] if actions else None, "case_status": case.status,
         "tokens": _total_tokens(caller.first_response), "live_calls": caller.live_calls,
         "replayed": caller.replayed > 0,
+        "n_calls": len((caller.first_response.function_calls if caller.first_response is not None else None) or []),
+        "drop_off_stage": case.session.drop_off_stage if isinstance(case, CheckoutCase) else None,
     }
 
 
-def _make_case(unit: live_plan.Unit, messages: dict[str, live_plan.Message]) -> RecoveryCase:
-    if unit.agent != "payment" or unit.stage not in ("first3", "diag-dev-r1", "diag-dev-r2"):
+def _make_case(unit: live_plan.Unit, messages: dict[str, live_plan.Message],
+               sessions: dict[str, dict[str, Any]] | None = None) -> RecoveryCase | CheckoutCase:
+    if unit.agent == "checkout" and unit.stage == "chk-checkout":
+        return CheckoutCase(CheckoutSession(**(sessions or {})[unit.item]))
+    if unit.agent != "payment" or unit.stage not in ("first3", "diag-dev-r1", "diag-dev-r2", "diag-test-old",
+                                                       "diag-test-new"):
         raise NotImplementedError(f"stage {unit.stage} is not built yet")
     text = messages[unit.item].message
     return RecoveryCase(Transaction(f"DIAG-{unit.item}", "CUSTDIAG", 1000.0, gateway_response=text))
@@ -332,9 +340,13 @@ def cmd_run(ctx: Context) -> int:
     if stage is None:
         ctx.say(f"Unknown stage {args.stage!r}.")
         return EXIT_CONFIG
+    changed = _frozen_problem(stage)
+    if changed:
+        ctx.say(changed)
+        return EXIT_REFUSED
     if stage.locked and not _test_unlocked(ctx):
         ctx.say(f"Stage {stage.name} is locked until you run: python live_test.py unlock-test "
-                "--prompt-sha <hash of the frozen new prompt>")
+                "--prompt-sha <hash of the frozen new prompt> (or freeze-prompts)")
         return EXIT_REFUSED
     if not stage.built:
         ctx.say(f"Stage {stage.name} is not built yet. Only first3 and diag-dev-r1 can run now.")
@@ -380,15 +392,38 @@ def _stale_draft(stage: live_plan.Stage) -> str | None:
     return None
 
 
+def _frozen_problem(stage: live_plan.Stage) -> str | None:
+    """Once the prompts are frozen, any change to a frozen file (or to limits.py) stops every final stage."""
+    record = live_plan.read_freeze()
+    if record is None:
+        return None
+    uses_new = any(u.prompt == "new" for u in stage.units) and stage.name not in live_plan.DRAFT_VERSION_BY_STAGE
+    if not (uses_new or stage.locked):
+        return None
+    for agent in ("payment", "checkout"):
+        text = live_plan.frozen_prompt("new", agent)
+        if (text is None or live_plan.prompt_sha("new", agent) != record.get(f"{agent}_sha256")
+                or text != new_prompts.build(agent)):
+            return (f"The {agent} prompt has changed since the freeze (its file, its recorded hash or limits.py "
+                    f"no longer agree): stage {stage.name} will not run. Nothing was sent.")
+    if live_plan.combined_new_sha() != record.get("combined_sha256"):
+        return f"The prompts have changed since the freeze: stage {stage.name} will not run. Nothing was sent."
+    return None
+
+
 def _trigger_for(unit: live_plan.Unit) -> tuple[Any, str | None]:
     """The trigger for one unit and the sha256 of its system prompt. The agent's own trigger is never changed."""
-    version = live_plan.DRAFT_VERSION_BY_STAGE.get(unit.stage)
-    if unit.prompt == "old" or version is None:
+    base = CHECKOUT_TRIGGER if unit.agent == "checkout" else PAYMENT_TRIGGER
+    if unit.prompt == "old":
         text = live_plan.frozen_prompt("old", unit.agent)
-        return PAYMENT_TRIGGER, live_plan.prompt_sha("old", unit.agent) if text is not None else None
-    text = live_plan.draft_prompt(version, unit.agent)
-    config = PAYMENT_TRIGGER.config.model_copy(update={"system_instruction": text})
-    return dataclasses.replace(PAYMENT_TRIGGER, config=config), live_plan.draft_sha(version, unit.agent)
+        return base, live_plan.prompt_sha("old", unit.agent) if text is not None else None
+    version = live_plan.DRAFT_VERSION_BY_STAGE.get(unit.stage)
+    if version is not None:
+        text, sha = live_plan.draft_prompt(version, unit.agent), live_plan.draft_sha(version, unit.agent)
+    else:
+        text, sha = live_plan.frozen_prompt("new", unit.agent), live_plan.prompt_sha("new", unit.agent)
+    config = base.config.model_copy(update={"system_instruction": text})
+    return dataclasses.replace(base, config=config), sha
 
 
 def _pending(ctx: Context, stage: live_plan.Stage) -> list[live_plan.Unit]:
@@ -405,11 +440,14 @@ def _pending(ctx: Context, stage: live_plan.Stage) -> list[live_plan.Unit]:
 
 def _run_locked(ctx: Context, stage: live_plan.Stage, key: str, to_send: int) -> int:
     ledger = ctx.ledger()
-    budget = Budget(ledger, clock=ctx.now, sleep=ctx.sleep, stage_cap=to_send)
+    budget = Budget(ledger, clock=ctx.now, sleep=ctx.sleep, stage_cap=to_send + stage.spare)
     ctx.say(f"Stage {stage.name}: {to_send} calls ({len(stage.units) - to_send} of {len(stage.units)} units are "
             f"already complete), first reply only, model {live_budget.PINNED_MODEL}.")
     for line in status_block(ctx, budget):
         ctx.say(line)
+    if stage.spare:
+        ctx.say(f"Up to {stage.spare} spare calls are allowed for server errors and retries, still inside the "
+                f"{live_budget.MAX_PER_DAY} a day and {live_budget.MAX_TOTAL:,} in total limits.")
     confirm = f"RUN {to_send}"
     ctx.say(f"Type {confirm} to send these calls (anything else cancels):")
     if ctx.input_fn("> ") != confirm:
@@ -420,6 +458,8 @@ def _run_locked(ctx: Context, stage: live_plan.Stage, key: str, to_send: int) ->
     store = ReplyStore(ctx.runs_dir / "replies.jsonl", ctx.scrubber)
     log = RunLog(ctx.runs_dir / "runs.jsonl", ctx.scrubber)
     messages = {m.id: m for m in live_plan.read_messages(ctx.args.csv)}
+    sessions = ({row["session_id"]: row for row in live_plan.load_check_sessions()}
+                if any(u.agent == "checkout" for u in stage.units) else {})
     past = {row.get("unit"): row for row in log.read()}
 
     complete = replayed = failed = tokens = 0
@@ -437,7 +477,7 @@ def _run_locked(ctx: Context, stage: live_plan.Stage, key: str, to_send: int) ->
             ctx.say(f"[{number}/{len(stage.units)}] {unit.item}: the last result was unknown (timeout). "
                     "Check it first; add --retry-unknown to send it again.")
             continue
-        case = _make_case(unit, messages)
+        case = _make_case(unit, messages, sessions)
         trigger, prompt_sha = _trigger_for(unit)
         caller = LiveCaller(ctx, unit, client, budget, store)
         try:
@@ -514,7 +554,8 @@ def cmd_export(ctx: Context) -> int:
     if isinstance(stage, int):
         return stage
     try:
-        rows = live_report.export_reading(stage, ctx.runs_dir, ctx.args.out, force=ctx.args.force)
+        rows = live_report.export_reading(stage, ctx.runs_dir, ctx.args.out, force=ctx.args.force,
+                                          auto_label=ctx.args.auto_label)
     except live_report.FileExists as problem:
         ctx.say(str(problem))
         return EXIT_REFUSED
@@ -522,6 +563,11 @@ def cmd_export(ctx: Context) -> int:
         ctx.say(str(problem))
         return EXIT_CONFIG
     ctx.say(f"Wrote {rows} rows to {ctx.args.out} (shuffled, new ids, no message and no correct label).")
+    if ctx.args.auto_label:
+        with open(ctx.args.out, newline="", encoding="utf-8") as handle:
+            left = sum(1 for r in csv.DictReader(handle) if not r["your_label"] and not r["no_reasoning"])
+        ctx.say(f"Labels were taken from a valid 'Cause:' line. {left} rows have reasoning but no valid Cause line: "
+                "they were left empty and count as wrong. Fill them in yourself, or leave them.")
     ctx.say("Fill the your_label column with the cause you think the agent decided on, from its reasoning only.")
     ctx.say("Leave rows marked NO REASONING empty. Allowed labels: " + ", ".join(live_report.ALLOWED_LABELS))
     ctx.say(f"The map from reading ids back to messages stays in {live_report.map_path(ctx.runs_dir, stage.name)}.")
@@ -547,6 +593,44 @@ def cmd_actions(ctx: Context) -> int:
         if isinstance(stage, int):
             return stage
         ctx.say(live_report.format_actions(live_report.action_report(ctx.runs_dir, stage.name)))
+    return EXIT_OK
+
+
+def cmd_checkout_check(ctx: Context) -> int:
+    ctx.say(live_report.format_checkout_check(live_report.checkout_check(ctx.runs_dir)))
+    return EXIT_OK
+
+
+def cmd_freeze(ctx: Context) -> int:
+    if live_plan.read_freeze() is not None:
+        ctx.say("The new prompts are already frozen. Nothing was changed.")
+        return EXIT_REFUSED
+    texts = {}
+    for agent in ("payment", "checkout"):
+        draft = live_plan.draft_prompt("v1", agent)
+        if draft is None or draft != new_prompts.build(agent):
+            ctx.say(f"The v1 prompt draft for {agent} is out of date with limits.py (or missing): nothing was frozen.")
+            return EXIT_REFUSED
+        texts[agent] = draft
+    shas = {agent: hashlib.sha256(text.encode("utf-8")).hexdigest() for agent, text in texts.items()}
+    combined = hashlib.sha256("|".join(shas[a] for a in ("payment", "checkout")).encode("utf-8")).hexdigest()
+    ctx.say("Freezing the two new prompts. After this they cannot change: the final test only runs on exactly these.")
+    ctx.say(f"  payment  sha256 {shas['payment']}")
+    ctx.say(f"  checkout sha256 {shas['checkout']}")
+    ctx.say(f"  combined sha256 {combined}")
+    ctx.say("Type FREEZE to freeze them and unlock the final test (anything else cancels):")
+    if ctx.input_fn("> ") != "FREEZE":
+        ctx.say("Cancelled. Nothing was frozen.")
+        return EXIT_REFUSED
+    live_plan.FROZEN_DIR.mkdir(parents=True, exist_ok=True)
+    for agent, text in texts.items():
+        (live_plan.FROZEN_DIR / f"new_{agent}.txt").write_bytes(text.encode("utf-8"))
+    record = {"version": "v1", "date": ctx.now().date().isoformat(), "payment_sha256": shas["payment"],
+              "checkout_sha256": shas["checkout"], "combined_sha256": combined}
+    live_plan.freeze_path().write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+    ctx.runs_dir.mkdir(parents=True, exist_ok=True)
+    _unlock_file(ctx).write_text(json.dumps({"prompt_sha": combined}), encoding="utf-8")
+    ctx.say("Frozen. The prompts cannot change from now on, and the final diagnosis test is unlocked.")
     return EXIT_OK
 
 
@@ -594,6 +678,8 @@ def _parser() -> argparse.ArgumentParser:
     export = commands.add_parser("export-reading", parents=[common], help="write the shuffled reading file")
     export.add_argument("--stage", required=True)
     export.add_argument("--out", required=True)
+    export.add_argument("--auto-label", action="store_true",
+                        help="fill your_label from a valid 'Cause:' line (new-prompt stages only)")
     export.add_argument("--force", action="store_true", help="replace an existing file (it may hold your labels)")
     scoring = commands.add_parser("score", parents=[common], help="score your reading labels against your truth labels")
     scoring.add_argument("--stage", required=True)
@@ -603,6 +689,8 @@ def _parser() -> argparse.ArgumentParser:
     actions.add_argument("--stage", action="append", required=True, help="a stage; can be given more than once")
     check = commands.add_parser("check-key", parents=[common], help="is the API key in any saved file? (yes/no only)")
     check.add_argument("--also", action="append", help="another file to check (can be given more than once)")
+    commands.add_parser("checkout-check", parents=[common], help="the 3 checks on the checkout sessions (no key)")
+    commands.add_parser("freeze-prompts", parents=[common], help="freeze both new prompts, unlock the final test")
     unlock = commands.add_parser("unlock-test", parents=[common], help="unlock the test split")
     unlock.add_argument("--prompt-sha", required=True)
     return parser
@@ -623,7 +711,8 @@ def main(
     ctx = Context(args, clock, sleep, input_fn, client_factory or build_client, env)
     commands = {"plan": cmd_plan, "status": cmd_status, "run": cmd_run, "unlock-test": cmd_unlock,
                 "export-reading": cmd_export, "score": cmd_score, "check-key": cmd_check_key,
-                "action-report": cmd_actions}
+                "action-report": cmd_actions, "checkout-check": cmd_checkout_check,
+                "freeze-prompts": cmd_freeze}
     return commands[args.command](ctx)
 
 

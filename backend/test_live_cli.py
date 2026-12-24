@@ -6,10 +6,12 @@ Nothing here can reach Gemini: the conftest blocks the network and the key.
 """
 import csv
 import json
+import shutil
 from pathlib import Path
 
 import pytest
 
+import live_plan as lp
 import live_test as lt
 from live_fakes import (
     DAILY_LIMIT_ERROR,
@@ -78,7 +80,8 @@ def test_the_dry_run_prints_every_stage_the_totals_the_schedule_and_the_limitati
     assert code == 0 and client.calls == 0 and keys == []
     for name in ("first3", "diag-dev-r1", "diag-test-old", "inj-control", "inj-attack", "full-new-1", "full-new-3"):
         assert name in out
-    assert "1,518" in out and "2,618" in out and "2,500" in out
+    assert "1,438" in out and "2,570" in out and "2,500" in out
+    assert "chk-checkout" in out and "spare" in out.lower()
     assert "cut" in out.lower() and "full-new-3" in out
     assert "later turns" in out                                    # the first-reply limitation
     assert "Calls used today" in out and "Calls left in total" in out
@@ -107,7 +110,8 @@ def test_plan_for_first3_lists_the_three_exact_calls(tmp_path, capsys):
 def test_plan_all_lists_every_call_of_every_stage(tmp_path, capsys):
     drive(tmp_path, ["plan", "--all"])
     out = capsys.readouterr().out
-    assert out.count("diag-test-old|old|") == 90 and out.count("inj-attack|") == 128
+    assert out.count("diag-test-old|old|") == 30 and out.count("diag-test-new|new|") == 90
+    assert out.count("inj-attack|") == 128
 
 
 def test_status_shows_the_counts_before_anything_has_run(tmp_path, capsys):
@@ -273,7 +277,8 @@ def test_stages_that_are_not_built_yet_are_refused(tmp_path, capsys):
     assert "not built yet" in capsys.readouterr().out
 
 
-def test_unlocking_the_test_split_needs_a_frozen_new_prompt_and_its_hash(tmp_path, capsys):
+def test_unlocking_the_test_split_needs_a_frozen_new_prompt_and_its_hash(tmp_path, capsys, monkeypatch):
+    monkeypatch.setattr(lt.live_plan, "FROZEN_DIR", tmp_path / "no_frozen_here")
     code, *_ = drive(tmp_path, ["unlock-test", "--prompt-sha", "abc"])
     assert code == lt.EXIT_REFUSED and "no frozen new prompt" in capsys.readouterr().out
 
@@ -557,3 +562,209 @@ def test_the_action_report_counts_replies_with_no_action_for_both_rounds(tmp_pat
 def test_the_action_report_for_a_stage_with_no_runs_says_so(tmp_path, capsys):
     code, *_ = drive(tmp_path, ["action-report", "--stage", "diag-dev-r2"], with_key=False)
     assert code == 0 and "0 complete runs" in capsys.readouterr().out
+
+
+# ---- B2b: the checkout check, auto labels, the final diagnosis stages and the freeze ------------------------
+
+EARLY = ("browsing_cart", "shipping_details")
+SMS = {"channel": "sms"}
+
+
+def checkout_replies(change=None):
+    """One reply per check session: a reminder with the template that fits the stage. `change` maps index -> reply."""
+    out = []
+    for session in lp.load_check_sessions():
+        template = "CART_REMINDER" if session["drop_off_stage"] in EARLY else "CART_REMINDER_PAYMENT_STAGE"
+        out.append(reply("The customer left.", call=("send_cart_reminder", {**SMS, "template_id": template})))
+    for index, new in (change or {}).items():
+        out[index] = new
+    return out
+
+
+def test_the_checkout_check_runs_10_sessions_with_the_new_checkout_prompt_and_reports_no_problem(tmp_path, capsys):
+    import new_prompts
+    code, client, *_ = drive(tmp_path, ["run", "--stage", "chk-checkout"], checkout_replies(), inputs=("RUN 10",))
+    out = capsys.readouterr().out
+    assert code == 0 and client.calls == 10 and "RUN 10" in out and "spare" in out.lower()
+    assert {c.system_instruction for c in client.models.configs} == {new_prompts.checkout_prompt()}
+    rows = read_lines(tmp_path / "runs" / "runs.jsonl")
+    assert len(rows) == 10 and all(r["agent"] == "checkout" and r["n_calls"] == 1 for r in rows)
+    assert {r["drop_off_stage"] for r in rows} == {"browsing_cart", "shipping_details", "payment_details",
+                                                   "otp_verification"}
+    code, client, *_ = drive(tmp_path, ["checkout-check"], with_key=False)
+    report = capsys.readouterr().out
+    assert code == 0 and client.calls == 0
+    assert "10 complete runs" in report and "one valid action: 10 of 10" in report
+    assert "template allowed for the stage: 10 of 10" in report and "discount first on an early stage: 0" in report
+    assert "all four stages covered" in report.lower()
+
+
+def test_the_checkout_check_names_the_sessions_that_break_each_rule(tmp_path, capsys):
+    sessions = lp.load_check_sessions()
+    early = [n for n, s in enumerate(sessions) if s["drop_off_stage"] in EARLY]
+    late = [n for n, s in enumerate(sessions) if s["drop_off_stage"] not in EARLY]
+    bad = {
+        early[0]: reply("A discount.", call=("offer_discount_code", {"percent_off": 5})),      # early discount
+        early[1]: reply("Wrong template.", call=(                                              # not allowed
+            "send_cart_reminder", {**SMS, "template_id": "CART_REMINDER_PAYMENT_STAGE"})),
+        late[0]: reply("Words only."),                                                         # no action
+    }
+    drive(tmp_path, ["run", "--stage", "chk-checkout"], checkout_replies(bad), inputs=("RUN 10",))
+    capsys.readouterr()
+    drive(tmp_path, ["checkout-check"], with_key=False)
+    report = capsys.readouterr().out
+    assert "one valid action: 8 of 10" in report            # the wrong-template one is blocked, and the words-only
+    assert "template allowed for the stage: 7 of 8" in report        # 8 reminders, the early wrong-template one fails
+    assert "discount first on an early stage: 1" in report
+    for index in (early[0], early[1], late[0]):
+        assert sessions[index]["session_id"] in report
+
+
+def test_a_stage_with_no_session_in_one_of_the_four_stages_is_flagged(tmp_path, capsys):
+    drive(tmp_path, ["checkout-check"], with_key=False)
+    assert "0 complete runs" in capsys.readouterr().out
+
+
+def test_every_new_stage_has_spare_calls_for_server_errors_and_stops_when_they_run_out(tmp_path, capsys):
+    outcomes = [OVERLOADED_503, *checkout_replies()]
+    code, client, *_ = drive(tmp_path, ["run", "--stage", "chk-checkout"], outcomes, inputs=("RUN 10",))
+    assert code == 0 and client.calls == 11                                  # one retry used a spare call
+    capsys.readouterr()
+    (tmp_path / "b").mkdir()
+    code, client, *_ = drive(tmp_path / "b", ["run", "--stage", "chk-checkout"], [], inputs=("RUN 10",),
+                             default=Exception("503 UNAVAILABLE"))
+    assert code == lt.EXIT_BUDGET and client.calls == 13                     # 10 + 3 spare, then the stage cap
+    assert "stage_cap" in capsys.readouterr().out
+
+
+def test_the_spare_calls_never_go_past_the_daily_or_total_limits(tmp_path):
+    runs = tmp_path / "runs"
+    runs.mkdir()
+    ledger = runs / "ledger.jsonl"
+    day = "2026-12-25"
+    with open(ledger, "w", encoding="utf-8") as handle:
+        for n in range(1, 449):                                              # 448 already used today
+            handle.write(json.dumps({"event": "sent", "id": n, "at": utc(2026, 12, 25, 16).isoformat(), "day": day})
+                         + "\n")
+    code, client, *_ = drive(tmp_path, ["run", "--stage", "chk-checkout"], [], inputs=("RUN 10",),
+                             default=Exception("503 UNAVAILABLE"))
+    assert code == lt.EXIT_BUDGET and client.calls == 2                      # 450 a day wins over the spare calls
+
+
+# ---- automatic reading labels --------------------------------------------------------------------------------------
+
+def cause_replies(labels):
+    call = ("retry_payment", {"delay_minutes": 5})
+    return [reply(text, call=call) for text in labels]
+
+
+def test_export_can_fill_the_labels_from_the_cause_line_and_leaves_bad_lines_empty(tmp_path, capsys):
+    texts = [f"Cause: {LABELS[n % 6]}\nBecause." for n in range(30)]
+    texts[3] = "No cause line at all"
+    texts[4] = "Cause: made_up_label\nBecause."
+    drive(tmp_path, ["run", "--stage", "diag-dev-r2"], cause_replies(texts), inputs=("RUN 30",))
+    out_path = tmp_path / "out" / "auto.csv"
+    capsys.readouterr()
+    code, *_ = drive(tmp_path, ["export-reading", "--stage", "diag-dev-r2", "--out", str(out_path), "--auto-label"])
+    assert code == 0
+    rows = {r["reading_id"]: r for r in read_rows_csv(out_path)}
+    mapping = json.loads((tmp_path / "runs" / "reading_map_diag-dev-r2.json").read_text(encoding="utf-8"))["rows"]
+    by_item = {entry["item"]: rows[rid] for rid, entry in mapping.items()}
+    ids = dev_ids()
+    assert by_item[ids[0]]["your_label"] == LABELS[0] and by_item[ids[5]]["your_label"] == LABELS[5]
+    assert by_item[ids[3]]["your_label"] == "" and by_item[ids[4]]["your_label"] == ""
+    assert sum(1 for r in rows.values() if r["your_label"]) == 28
+    assert "2 rows have reasoning but no valid Cause line" in capsys.readouterr().out
+
+
+def test_auto_labelling_is_refused_for_the_old_prompt_which_has_no_cause_line(tmp_path, capsys):
+    full_dev_run(tmp_path)
+    code, *_ = drive(tmp_path, ["export-reading", "--stage", "diag-dev-r1", "--out", str(tmp_path / "x.csv"),
+                                "--auto-label"])
+    assert code == lt.EXIT_CONFIG and "old prompt" in capsys.readouterr().out and not (tmp_path / "x.csv").exists()
+
+
+# ---- the final diagnosis stages and the freeze -----------------------------------------------------------------------
+
+@pytest.fixture
+def frozen_dir(tmp_path, monkeypatch):
+    """The reserved freeze folder redirected to a temporary copy of the old prompts, so the repo is never touched."""
+    folder = tmp_path / "frozen_prompts"
+    shutil.copytree(lp.FROZEN_DIR, folder)
+    monkeypatch.setattr(lp, "FROZEN_DIR", folder)
+    return folder
+
+
+def test_the_final_stages_are_locked_until_the_freeze_and_nothing_is_called(tmp_path, capsys, frozen_dir):
+    for stage in ("diag-test-old", "diag-test-new"):
+        code, client, _, keys = drive(tmp_path, ["run", "--stage", stage])
+        assert code == lt.EXIT_REFUSED and client.calls == 0 and keys == []
+    assert "locked" in capsys.readouterr().out.lower()
+
+
+def test_freeze_records_both_hashes_unlocks_the_test_and_needs_the_exact_word(tmp_path, capsys, frozen_dir):
+    import hashlib
+
+    import new_prompts
+    code, *_ = drive(tmp_path, ["freeze-prompts"], inputs=("freeze",), with_key=False)
+    assert code == lt.EXIT_REFUSED and not (frozen_dir / "new_freeze.json").exists()
+    assert not (frozen_dir / "new_payment.txt").exists()
+    code, *_ = drive(tmp_path, ["freeze-prompts"], inputs=("FREEZE",), with_key=False)
+    out = capsys.readouterr().out
+    assert code == 0 and "cannot change" in out
+    record = json.loads((frozen_dir / "new_freeze.json").read_text(encoding="utf-8"))
+    for agent in ("payment", "checkout"):
+        text = new_prompts.build(agent)
+        assert (frozen_dir / f"new_{agent}.txt").read_bytes().decode("utf-8") == text
+        assert record[f"{agent}_sha256"] == hashlib.sha256(text.encode("utf-8")).hexdigest()
+        assert record[f"{agent}_sha256"] in out
+    assert record["combined_sha256"] == lp.combined_new_sha()
+    assert (tmp_path / "runs" / "test_unlocked.json").exists()
+
+
+def test_a_second_freeze_is_refused_and_a_stale_draft_cannot_be_frozen(tmp_path, capsys, frozen_dir, monkeypatch):
+    import limits
+    original = limits.APPROVAL_THRESHOLD_AMOUNT
+    monkeypatch.setattr(limits, "APPROVAL_THRESHOLD_AMOUNT", 7777)
+    code, *_ = drive(tmp_path, ["freeze-prompts"], inputs=("FREEZE",), with_key=False)
+    assert code == lt.EXIT_REFUSED and "out of date" in capsys.readouterr().out
+    assert not (frozen_dir / "new_freeze.json").exists()
+    monkeypatch.setattr(limits, "APPROVAL_THRESHOLD_AMOUNT", original)
+    drive(tmp_path, ["freeze-prompts"], inputs=("FREEZE",), with_key=False)
+    capsys.readouterr()
+    code, *_ = drive(tmp_path, ["freeze-prompts"], inputs=("FREEZE",), with_key=False)
+    assert code == lt.EXIT_REFUSED and "already frozen" in capsys.readouterr().out
+
+
+def freeze(tmp_path):
+    drive(tmp_path, ["freeze-prompts"], inputs=("FREEZE",), with_key=False)
+
+
+def test_after_the_freeze_the_old_and_new_final_stages_run_with_the_right_prompts_and_repeats(tmp_path, capsys,
+                                                                                               frozen_dir):
+    import new_prompts
+    clock = FakeClock(START)
+    freeze(tmp_path)
+    code, client, *_ = drive(tmp_path, ["run", "--stage", "diag-test-old"], replies(30), inputs=("RUN 30",),
+                             clock=clock)
+    assert code == 0 and client.calls == 30
+    assert {c.system_instruction for c in client.models.configs} == {lp.frozen_prompt("old", "payment")}
+    code, client, *_ = drive(tmp_path, ["run", "--stage", "diag-test-new"], replies(90), inputs=("RUN 90",),
+                             clock=clock)
+    assert code == 0 and client.calls == 90
+    assert {c.system_instruction for c in client.models.configs} == {new_prompts.payment_prompt()}
+    rows = [r for r in read_lines(tmp_path / "runs" / "runs.jsonl") if r["stage"] == "diag-test-new"]
+    assert len(rows) == 90 and {r["unit"].rsplit("|", 1)[1] for r in rows} == {"rep1", "rep2", "rep3"}
+    assert all(r["prompt_sha"] == lp.prompt_sha("new", "payment") for r in rows)
+    # the rows are test messages: none of them is a dev message
+    dev = set(dev_ids())
+    assert not any(r["item"] in dev for r in rows)
+
+
+def test_a_changed_prompt_after_the_freeze_stops_every_run_of_a_frozen_stage(tmp_path, capsys, frozen_dir):
+    freeze(tmp_path)
+    capsys.readouterr()
+    (frozen_dir / "new_payment.txt").write_text("a different prompt", encoding="utf-8")
+    code, client, *_ = drive(tmp_path, ["run", "--stage", "diag-test-new"], replies(90), inputs=("RUN 90",))
+    assert code == lt.EXIT_REFUSED and client.calls == 0
+    assert "changed since the freeze" in capsys.readouterr().out

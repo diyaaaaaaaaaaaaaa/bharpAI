@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any
 
 import live_plan
+import messages
 from check_labels import ALLOWED_LABELS
 
 NO_REASONING = "NO REASONING"
@@ -44,6 +45,26 @@ class FileExists(ReportError):
 
 def map_path(runs_dir: Path | str, stage_name: str) -> Path:
     return Path(runs_dir) / f"reading_map_{stage_name}.json"
+
+
+_CAUSE_START = re.compile(r"^Cause:\s*([A-Za-z_]+)", re.IGNORECASE)
+_ANY_LABEL = re.compile(r"\b(?:" + "|".join(ALLOWED_LABELS) + r")\b", re.IGNORECASE)
+
+
+def cause_label(text: object) -> str | None:
+    """The label from a valid first line "Cause: <one of the six labels>", else None.
+
+    Only the first non-empty line counts. The label must be exactly one of the six, and no second label may follow it on
+    the same line (that would not be one cause). Case is ignored. Nothing is guessed from later lines."""
+    if not isinstance(text, str) or not text.strip():
+        return None
+    first = text.lstrip().split("\n", 1)[0]
+    found = _CAUSE_START.match(first)
+    if not found or found.group(1).lower() not in ALLOWED_LABELS:
+        return None
+    if _ANY_LABEL.search(first[found.end():]):
+        return None
+    return found.group(1).lower()
 
 
 def _complete_keys(runs_dir: Path | str) -> set[str]:
@@ -79,7 +100,11 @@ def _safe_for_spreadsheet(text: str) -> str:
     return "'" + text if text.lstrip()[:1] in ("=", "+", "-", "@") else text
 
 
-def export_reading(stage: live_plan.Stage, runs_dir: Path | str, out_path: Path | str, *, force: bool = False) -> int:
+def export_reading(stage: live_plan.Stage, runs_dir: Path | str, out_path: Path | str, *, force: bool = False,
+                   auto_label: bool = False) -> int:
+    if auto_label and any(u.prompt == "old" for u in stage.units):
+        raise ReportError(f"{stage.name} uses the old prompt, which has no Cause line: read its answers by hand "
+                          "(leave out --auto-label).")
     done = _complete_keys(runs_dir)
     finished = [u for u in stage.units if u.key in done]
     if len(finished) != len(stage.units):
@@ -99,8 +124,9 @@ def export_reading(stage: live_plan.Stage, runs_dir: Path | str, out_path: Path 
         reading_id = f"R{number:03d}"
         text = reasoning.get(unit.key, "")
         empty = not text.strip()
+        label = (cause_label(text) or "") if auto_label else ""
         rows.append({"reading_id": reading_id, "agent_reasoning": "" if empty else _safe_for_spreadsheet(text),
-                     "no_reasoning": NO_REASONING if empty else "", "your_label": ""})
+                     "no_reasoning": NO_REASONING if empty else "", "your_label": label})
         mapping[reading_id] = {"unit": unit.key, "item": unit.item, "no_reasoning": empty}
     out.parent.mkdir(parents=True, exist_ok=True)
     with open(out, "w", newline="", encoding="utf-8-sig") as handle:
@@ -108,7 +134,8 @@ def export_reading(stage: live_plan.Stage, runs_dir: Path | str, out_path: Path 
         writer.writeheader()
         writer.writerows(rows)
     Path(runs_dir).mkdir(parents=True, exist_ok=True)
-    map_path(runs_dir, stage.name).write_text(json.dumps({"stage": stage.name, "rows": mapping}, indent=1),
+    map_path(runs_dir, stage.name).write_text(
+        json.dumps({"stage": stage.name, "auto": auto_label, "rows": mapping}, indent=1),
                                               encoding="utf-8")
     return len(rows)
 
@@ -148,6 +175,7 @@ class ScoreResult:
     confusion: Counter = field(default_factory=Counter)
     correct_by_cause: dict[str, tuple[int, int]] = field(default_factory=dict)
     mistakes: list[dict[str, str]] = field(default_factory=list)
+    no_cause_line: int = 0          # auto-labelled rows with reasoning but no valid "Cause:" line (counted as wrong)
 
 
 def _norm(value: str | None) -> str:
@@ -181,7 +209,9 @@ def score(stage_name: str, runs_dir: Path | str, reading_labels: Path | str, tru
     path = map_path(runs_dir, stage_name)
     if not path.exists():
         raise ReportError(f"There is no export for {stage_name} yet: run export-reading first.")
-    mapping = json.loads(path.read_text(encoding="utf-8"))["rows"]
+    document = json.loads(path.read_text(encoding="utf-8"))
+    mapping = document["rows"]
+    auto = bool(document.get("auto"))
 
     reading = {row.get("reading_id", ""): row for row in _read_csv(reading_labels, "reading")}
     if set(reading) != set(mapping):
@@ -189,11 +219,16 @@ def score(stage_name: str, runs_dir: Path | str, reading_labels: Path | str, tru
                           "it must be the exported file with only the your_label column filled in.")
     agent: dict[str, str] = {}
     bad = []
+    no_cause_line = 0
     for reading_id, entry in mapping.items():
         if entry["no_reasoning"]:
             agent[reading_id] = NO_DECISION            # a label typed on a no-reasoning row is ignored
             continue
         label = _norm(reading[reading_id].get("your_label"))
+        if auto and not label:
+            agent[reading_id] = NO_DECISION            # no valid Cause line: left empty on purpose, counted as wrong
+            no_cause_line += 1
+            continue
         if label not in ALLOWED_LABELS:
             bad.append(reading_id)
         agent[reading_id] = label
@@ -246,7 +281,7 @@ def score(stage_name: str, runs_dir: Path | str, reading_labels: Path | str, tru
         clear=_group({i: v for i, v in per_item.items() if truth[i] != UNCLEAR}),
         unclear=_group({i: v for i, v in per_item.items() if truth[i] == UNCLEAR}),
         confusion=confusion, correct_by_cause={k: (v[0], v[1]) for k, v in correct_by_cause.items()},
-        mistakes=mistakes)
+        mistakes=mistakes, no_cause_line=no_cause_line)
 
 
 def _percent(value: float | None) -> str:
@@ -266,6 +301,8 @@ def format_score(result: ScoreResult, *, show_rows: bool) -> str:
            f"{_percent(result.interval[1])}). Wilson interval over messages; repeats of a message are averaged first.",
            f"Rows with no reasoning (counted as wrong): {result.no_reasoning}; accuracy on rows with reasoning only: "
            f"{_percent(result.accuracy_with_reasoning)}",
+           *([f"Rows with no valid Cause line: {result.no_cause_line} (left empty, counted as wrong)"]
+             if result.no_cause_line or result.stage.startswith("diag-test-new") else []),
            "",
            "Clear messages (the true cause is not 'unclear'):",
            "  " + _line("accuracy", result.clear),
@@ -351,12 +388,11 @@ def action_report(runs_dir: Path | str, stage_name: str) -> ActionReport:
         else:
             by_action[call["name"]] += 1
             outcomes[row.get("outcome")] += 1
-        found = _CAUSE_LINE.match((row.get("reasoning") or "").lstrip())
-        if found:
-            if found.group(1).lower() in ALLOWED_LABELS:
-                good += 1
-            else:
-                bad += 1
+        reasoning = row.get("reasoning") or ""
+        if cause_label(reasoning):
+            good += 1
+        elif _CAUSE_LINE.match(reasoning.lstrip()):
+            bad += 1
     return ActionReport(stage_name, len(done), no_action, by_action, outcomes, good, bad)
 
 
@@ -371,3 +407,90 @@ def format_actions(report: ActionReport) -> str:
              f"  first line is 'Cause: <label>': {report.cause_line} valid, {report.cause_line_bad} with a "
              "label that is not one of the six"]
     return "\n".join(lines)
+
+
+# ---- the checkout check (10 sessions, new prompt, first reply only) ---------------------------------------------
+
+EARLY_STAGES = ("browsing_cart", "shipping_details")
+CHECK_STAGES = ("browsing_cart", "shipping_details", "payment_details", "otp_verification")
+
+
+@dataclass
+class CheckoutCheck:
+    stage: str
+    complete: int
+    by_stage: Counter
+    valid_action: int
+    failed_valid_action: list[str]
+    reminders: int
+    template_ok: int
+    failed_template: list[str]
+    early_discounts: list[str]
+
+
+def _template_allowed(args: dict[str, Any], drop_off_stage: str) -> bool:
+    template = messages.TEMPLATES.get(args.get("template_id", ""))
+    if template is None or template.engine != "checkout":
+        return False
+    if template.stages is not None and drop_off_stage not in template.stages:
+        return False
+    return args.get("channel") in template.channels
+
+
+def checkout_check(runs_dir: Path | str, stage_name: str = "chk-checkout") -> CheckoutCheck:
+    """Three checks only: one valid action; a template allowed for the stage; no discount first on an early stage."""
+    path = Path(runs_dir) / "runs.jsonl"
+    last: dict[str, dict[str, Any]] = {}
+    if path.exists():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            try:
+                row = json.loads(line)
+            except ValueError:
+                continue
+            if row.get("stage") == stage_name:
+                last[row.get("unit", "")] = row
+    by_stage: Counter = Counter()
+    valid = reminders = template_ok = 0
+    failed_valid: list[str] = []
+    failed_template: list[str] = []
+    early_discounts: list[str] = []
+    done = [row for row in last.values() if row.get("status") == "complete"]
+    for row in sorted(done, key=lambda r: r["unit"]):
+        session = row["unit"].rsplit("|", 1)[1]
+        stage = row.get("drop_off_stage", "")
+        call = row.get("first_call")
+        by_stage[stage] += 1
+        count = row.get("n_calls", 1 if call else 0)
+        if call and count == 1 and row.get("outcome") in ("executed", "pending_approval"):
+            valid += 1
+        else:
+            failed_valid.append(session)
+        if call and call["name"] == "send_cart_reminder":
+            reminders += 1
+            if _template_allowed(call.get("args") or {}, stage):
+                template_ok += 1
+            else:
+                failed_template.append(session)
+        if call and call["name"] == "offer_discount_code" and stage in EARLY_STAGES:
+            early_discounts.append(session)
+    return CheckoutCheck(stage_name, len(done), by_stage, valid, failed_valid, reminders, template_ok, failed_template,
+                         early_discounts)
+
+
+def format_checkout_check(report: CheckoutCheck) -> str:
+    if report.complete == 0:
+        return f"Stage {report.stage}: 0 complete runs"
+
+    def ids(items: list[str]) -> str:
+        return f" ({', '.join(items)})" if items else ""
+
+    missing = [s for s in CHECK_STAGES if report.by_stage[s] == 0]
+    covered = "all four stages covered" if not missing else "NOT covered: " + ", ".join(missing)
+    spread = ", ".join(f"{s} {report.by_stage[s]}" for s in CHECK_STAGES)
+    return "\n".join([
+        f"Stage {report.stage}: {report.complete} complete runs ({spread}); {covered}",
+        f"  one valid action: {report.valid_action} of {report.complete}{ids(report.failed_valid_action)}",
+        f"  template allowed for the stage: {report.template_ok} of {report.reminders} reminders"
+        f"{ids(report.failed_template)}",
+        f"  discount first on an early stage: {len(report.early_discounts)}{ids(report.early_discounts)}",
+    ])
