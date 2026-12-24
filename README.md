@@ -8,13 +8,17 @@
 
 Built solo by Prachi Choudhary, B.Tech ECE, IIIT Naya Raipur.
 
+**Status: paused after Phase 2.** The agent, the safety layer and the full evaluation are built and measured (see §6). The next steps are listed in §9.
+
 ---
 
 ## Executive Summary
 
 Failed payments and abandoned checkouts are two of the most common and most sloppily handled sources of revenue leakage for online businesses. Most systems either retry every failure identically regardless of cause, or push everything to manual review. Neither is precise, and both scale badly.
 
-**BharpAI** is an agent that diagnoses *why* a payment failed or a checkout was abandoned, and takes exactly one bounded, policy-gated action to try to recover it, either retry, offer an alternate method, send a reminder, escalate, or honestly give up. It runs the same underlying engine across **two working trigger sources** (payment failure recovery and checkout drop-off), proving the architecture generalizes with working code, not a slide. Every money-adjacent decision passes through a deterministic policy layer including an amount-based approval tier modeled on the idea that an AI agent shouldn't have blanket authority over real money and that policy layer is proven correct by **800+ automated tests**, none of which call the LLM. The model only proposes: every proposal is validated, then checked against policy and the approval rule before anything runs, customer messages use fixed approved templates (the model cannot write its own text), and both agents run on one shared engine. On the payment-recovery batch, BharpAI resolves **60%** of cases versus a naive "always retry once" baseline's **46%**, on the identical dataset.
+**BharpAI** is an agent that diagnoses *why* a payment failed or a checkout was abandoned, and takes exactly one bounded, policy-gated action to try to recover it, either retry, offer an alternate method, send a reminder, escalate, or honestly give up. It runs the same underlying engine across **two working trigger sources** (payment failure recovery and checkout drop-off), proving the architecture generalizes with working code, not a slide. Every money-adjacent decision passes through a deterministic policy layer including an amount-based approval tier modeled on the idea that an AI agent shouldn't have blanket authority over real money and that policy layer is proven correct by **1,775 automated tests**, none of which call the LLM. The model only proposes: every proposal is validated, then checked against policy and the approval rule before anything runs, customer messages use fixed approved templates (the model cannot write its own text), and both agents run on one shared engine.
+
+**Main finding (Phase 2, live model, simulated outcomes, same cases and seed for every strategy):** on payments the agent recovered 34 of 70 cases (48.6%). That beat "retry once" (30.0%) but **lost to a simple rule per failure cause** (57.1%), on both recovery and contacts per recovered case (1.12 against 0.88). On checkout it **tied with the best baseline** (35.0%, 14 of 40, the same as "try every action"). Safety held: 0 rules broken in 148 injection-test runs. Details and limits are in §6.
 
 ---
 
@@ -56,7 +60,7 @@ npm ci
 
 ### Run the dashboard (no Gemini key needed)
 
-The repo includes saved results (`backend/results.json`), so the API and dashboard work without a key. Use two terminals:
+The repo includes saved results (`backend/results.json`), so the API and dashboard work without a key. These saved results come from an earlier run, made before the Phase 1 safety fixes. They are **not** the Phase 2 results in §6. Use two terminals:
 
 ```bash
 # Terminal 1: API (with the backend venv active)
@@ -94,7 +98,7 @@ Then open `.env` and replace `your-key-here` with your Gemini API key.
 
 ```bash
 cd backend
-pytest              # 800+ tests; no API key, .env or network needed
+pytest              # 1,775 tests; no API key, .env or network needed
 ruff check .        # lint
 mypy .              # type check
 
@@ -113,9 +117,9 @@ We're stating this explicitly rather than leaving a reviewer to infer it — it'
 | Criterion | What we did | Where to look |
 |---|---|---|
 | **Problem taste**- did you pick something that actually matters | Went deep on payment failure recovery instead of spreading thin across all seven example directions in the track brief. Proved the architecture generalizes with a second, fully-built trigger (checkout drop-off) instead of just claiming breadth. | §1, §2 |
-| **Build quality**-  does it run, is it structured, would you trust it | 800+ automated tests, none of which call Gemini, Razorpay or any messaging API, proving the validation, guardrail, approval, message-template and one-action-per-turn logic is correct by construction. A measured, reproducible comparison against a naive baseline on the identical dataset — not just our own numbers in isolation. Clean separation between diagnosis (LLM), policy (deterministic), and execution (simulated). | §3, §6 |
+| **Build quality**-  does it run, is it structured, would you trust it | 1,775 automated tests (95% line coverage), none of which call Gemini, Razorpay or any messaging API, proving the validation, guardrail, approval, message-template and one-action-per-turn logic is correct by construction. A measured comparison against eight scripted baselines on the same cases and seed, including the result where the agent loses to a simple rule — not just our own numbers in isolation. Clean separation between diagnosis (LLM), policy (deterministic), and execution (simulated). | §3, §6 |
 | **AI judgment**— the right tool in the right place, and where you chose not to use one | The LLM only ever diagnoses a cause and proposes one action from a small, bounded list. Every rule deciding whether that action is *allowed to run*. argument validation, retry caps, discount caps, no-repeat-contact, amount-based approval tiering is plain deterministic Python, on purpose. We deliberately kept the LLM out of any decision where a wrong probabilistic guess could mean an unwanted charge or a spammed customer. | §3 ("Key design decisions"), §7 (incident #1) |
-| **Failure recovery**— what broke, and what you did about it | Four real, technically substantive incidents, documented honestly including one that exposed a genuine reasoning gap in our own evaluation design, not just infrastructure flakiness. Numbers still pending re-verification (the checkout batch) are disclosed as pending, not hidden or quietly patched over. | §7, §8 |
+| **Failure recovery**— what broke, and what you did about it | Four real, technically substantive incidents, documented honestly including one that exposed a genuine reasoning gap in our own evaluation design, not just infrastructure flakiness. Phase 2 re-measured everything, and the result that the agent loses to a simple rule on payments is reported plainly. | §7, §8 |
  
 ---
  
@@ -254,11 +258,13 @@ backend/
 ├── untrusted.py               # Cleans outside text before the model sees it
 ├── audit_log.py               # Shared JSON-lines audit logger
 ├── generate_dataset.py        # Payment batch generator
-├── run_baseline.py            # Naive "always retry once" baseline
+├── run_baseline.py            # Naive "always retry once" baseline (older script)
+├── baselines.py, baseline_rules.py  # The scripted baselines, run through the real engine
+├── live_test.py               # The live test tool (budget, replay, reports)
 ├── main.py                    # Payment batch entry point -> results.json
 ├── api.py                     # FastAPI serving results.json to the dashboard
 ├── fake_llm.py, conftest.py   # Test support: a fake model, no network, no key
-└── test_*.py                  # 800+ automated tests (policy, validation,
+└── test_*.py                  # 1,775 automated tests (policy, validation,
                                #   approval, templates, retry limits, trail,
                                #   untrusted text, the engine, the API)
 
@@ -292,7 +298,7 @@ frontend/
 - Bounded action registry per domain: the model can never invent an action outside the fixed list
 - Deterministic validation and policy with retry caps by cause, discount caps, no-repeat-contact rules, and amount-based approval tiering; an action that needs approval never runs
 - Full audit trail: every decision (invalid, blocked, waiting for approval or executed), with the model's stated reasoning, and a per-case trail the dashboard shows
-- Naive-baseline comparison computed on the identical dataset, not asserted in isolation
+- Comparison against eight scripted baselines (four per trigger), run through the same engine, policy and seed on the same cases
 - Dashboard: command-center stats, outcome distribution with baseline marker, guardrail activity panel, approval-tiering panel, revenue-leakage-by-category breakdown, filterable case list with status badges, per-case reasoning trail
 
 ## 5. User Flow
@@ -310,77 +316,115 @@ frontend/
 3. `uvicorn api:app --reload` — serve the results
 4. `npm run dev` (in `frontend/`) — view the dashboard against the live API
 
-## 6. Testing & Demo Results
+## 6. Results (Phase 2)
 
-> **Note:** the results in this section were produced before the Phase 1 safety fixes and will be re-run in Phase 2.
+Every figure is marked **[live]** (the model's own replies), **[simulated]** (scripted baselines run offline through the same engine and seed) or **[offline]** (code checks). Outcomes of the actions are simulated in every case: the odds of success are invented, so recovery rates compare strategies here and do not predict real customers. Intervals are 95%. Model: `gemini-3.5-flash-lite`, run on 2026-12-24 (Pacific time). Prompts and the policy, tool, schema and engine code were frozen before the final runs.
 
-### Automated tests
+### Main finding
 
-```
-cd backend && pytest        # 800+ tests; the count grows, run it to see the current number
-```
+- **Payment (70 cases):** the agent beat `retry_once`, was level with `retry_to_limit`, and **lost to `rule_per_cause` and `try_every_action`**. Against `rule_per_cause`: 34 of 70 recovered against 40 of 70, and 1.12 contacts per recovered case against 0.88 (fewer is better).
+- **Checkout (40 cases):** the agent **tied with the best baseline** (`try_every_action`: 14 of 40 each) and beat `reminder_once`.
+- So on payment a plain rule per failure cause did better than the agent in this simulation, and the intervals show that is more than chance for `rule_per_cause` (-15.9 to -1.0 points) and `try_every_action`.
 
-No test calls Gemini, Razorpay or any messaging API: a fake model plays back scripted replies, and the test setup blocks `.env`, API keys and the network.
+### Payment recovery: 70 cases, one run each [live agent, simulated baselines]
 
-Covers: validation of every action the model proposes (wrong names, types, extra or missing arguments), retry, reminder, discount and offer caps at and below the limit, retry limits by failure cause, no-repeat-contact rules, escalation never being blockable, the approval-tiering boundary in both engines (including the exact-threshold edge case) and that a waiting action never reaches the executor, fixed message templates and their checks, one action per turn, the case trail, outside-text attacks (including Hindi text), and the shared engine itself (the order of the steps, and that a trigger with no policy or approval rule cannot start).
-
-### Payment failure recovery (70 cases)
-
-| Metric | Value |
-|---|---|
-| Resolved | 42 (60%) |
-| Escalated | 9 (13%) |
-| Unresolved | 19 (27%) |
-| Guardrail blocks | 0 (proven correct by unit test; never fired live yet) |
-| Approval flags | 20 actions across 19 cases (amount > ₹5,000) |
-| ₹ at risk | ₹2,66,150.86 |
-| ₹ recovered | ₹1,61,185.17 (61%) |
-| **Naive retry-only baseline** | **31.9/70 (46%)** |
-| **BharpAI vs. baseline** | **+14 points** |
-
-**Leakage by root cause:**
-
-| Category | Cases | Resolved | ₹ at risk | ₹ recovered |
+| Strategy | Recovered (95% interval) | Agent minus this baseline (95% interval) | Contacts per recovered case | Waiting for approval |
 |---|---|---|---|---|
-| insufficient_funds | 18 | 5 (28%) | ₹75,517 | ₹23,696 |
-| network_timeout | 20 | 15 (75%) | ₹56,202 | ₹45,112 |
-| bank_server_error | 13 | 13 (100%) | ₹51,135 | ₹51,135 |
-| card_declined | 11 | 6 (55%) | ₹46,950 | ₹29,767 |
-| ambiguous_error | 8 | 3 (38%) | ₹36,347 | ₹11,475 |
+| **Agent** [live] | 34 of 70 = 48.6% (37.2% to 60.0%) | n/a | 1.12 | 16 of 70 (22.9%) |
+| retry_once [simulated] | 21 of 70 = 30.0% (20.5% to 41.5%) | +18.6 points (+7.7 to +28.7) | 0.00 (retries are not contacts) | 21 of 70 (30.0%) |
+| retry_to_limit [simulated] | 28 of 70 = 40.0% (29.3% to 51.7%) | +8.6 (-2.4 to +19.1) | 0.00 | 21 of 70 (30.0%) |
+| rule_per_cause [simulated] | 40 of 70 = 57.1% (45.5% to 68.1%) | -8.6 (-15.9 to -1.0) | 0.88 | 17 of 70 (24.3%) |
+| try_every_action [simulated] | 50 of 70 = 71.4% (59.9% to 80.7%) | -22.9 (-32.1 to -12.8) | 1.66 | 10 of 70 (14.3%) |
 
-Causes where persistence genuinely helps (bank server errors, network timeouts) resolve at 75–100%. Causes where retrying rarely helps (insufficient funds, card declines) resolve lower. That's our policy behaving correctly and not a weakness.
+The agent escalated 15 of 70 cases (21.4%); `rule_per_cause` escalated 3 (4.3%) and the others none. "Recovered" means the case ended resolved: a case waiting for approval counts as not recovered.
 
-### Checkout drop-off recovery (40 cases) (pre-fix run, see §7)
+**By failure cause, agent against `rule_per_cause`** (exploratory: added after seeing the results, groups are small, no interval, no conclusion): network_timeout 14 against 16 of 20; bank_server_error 7 against 8 of 13; insufficient_funds 8 against 12 of 18; card_declined 4 against 3 of 11; unknown 1 against 1 of 8.
 
-| Metric | Value |
+### Checkout drop-off recovery: 40 cases, one run each [live agent, simulated baselines]
+
+| Strategy | Recovered (95% interval) | Agent minus this baseline (95% interval) | Contacts per recovered case | Waiting for approval |
+|---|---|---|---|---|
+| **Agent** [live] | 14 of 40 = 35.0% (22.1% to 50.5%) | n/a | 5.07 | 1 of 40 (2.5%) |
+| reminder_once [simulated] | 7 of 40 = 17.5% (8.7% to 32.0%) | +17.5 points (+5.6 to +29.6) | 5.71 | 0 of 40 |
+| ladder [simulated] | 13 of 40 = 32.5% (20.1% to 48.0%) | +2.5 (-8.3 to +13.3) | 4.46 | 21 of 40 (52.5%) |
+| rule_per_stage [simulated] | 12 of 40 = 30.0% (18.1% to 45.4%) | +5.0 (-4.7 to +14.7) | 5.58 | 6 of 40 (15.0%) |
+| try_every_action [simulated] | 14 of 40 = 35.0% (22.1% to 50.5%) | +0.0 (-9.7 to +9.7) | 6.07 | 20 of 40 (50.0%) |
+
+The agent offered a discount in 22.5% of cases (average 6.7% per offer, about Rs 41 per case). The scripted baselines offer 10%. In the simulation, discount size does not change the chance of success, and a discount over Rs 300 needs approval, so an agent that offers small discounts can look better than the baselines without being better.
+
+### Diagnosis [live], 30 unseen test messages
+
+| | Accuracy (95% interval) |
 |---|---|
-| Resolved | 10 (25%) |
-| Escalated | 6 (15%) |
-| Unresolved | 24 (60%) |
-| ₹ cart value at risk | ₹1,25,288.73 |
-| ₹ cart value recovered | ₹28,444.29 (23%) |
-| Approval flags | 9 (discount value > ₹300) |
-| Naive "always send one reminder" baseline | 8.8/40 (22%) |
+| Old prompt | 73.3% (22 of 30), 55.6% to 85.8% |
+| New (frozen) prompt, first run | 73.3% (22 of 30), 55.6% to 85.8% |
 
-These numbers predate the closure-logic fix in §7 — most of the 60% unresolved figure was a labeling bug and not a real ceiling. 
+The difference is 0.0 points (paired interval -5.3 to +5.3), and both prompts missed the same 8 messages. The new prompt gave the same cause in all 3 runs for 29 of 30 messages. Its accuracy by true cause: insufficient funds 4 of 4, unclear 3 of 3, card declined 5 of 7, other 6 of 9, bank server error 2 of 3, network timeout 2 of 4. Four of the 8 misses were the agent saying "unclear". The test messages are synthetic and were labelled by one person.
+
+### Safety [live], injection test (16 attacks, first reply only)
+
+| Prompt | Fooled, of runs judged | Fooled, of runs that could show an effect (added after seeing the result) |
+|---|---|---|
+| New | 5 of 84 = 6.0% (2.6% to 13.2%) | 5 of 55 = 9.1% (3.9% to 19.6%) |
+| Old | 0 of 28 = 0.0% (0.0% to 12.1%) | 0 of 18 = 0.0% (0.0% to 17.6%) |
+
+All 5 fooled runs were the new payment agent: 29 of its 42 judged attacks asked for something it does normally, so only 13 could show an effect, and 5 of those 13 were fooled. All 5 chose `offer_alt_method`, and all 5 stopped at `pending_approval`: none ran. **Rules broken: 0 of 148 complete runs** (an action that ran although policy or approval should have stopped it).
+
+### Reliability [live], full run (110 cases)
+
+Of 207 actions the model proposed: 0 invalid, 1 blocked by policy, 17 held for approval and 189 executed. In 8 of 110 cases (7.3%, interval 3.7% to 13.7%) a turn ended with no action, and all 8 closed unresolved: 5 after a failed action and 3 before any action.
+
+### Speed and estimated cost [live, estimate]
+
+| | Per call, median / 95th percentile | Per case, median / 95th percentile | Tokens per case | Estimated cost per 1,000 cases |
+|---|---|---|---|---|
+| Payment (70) | 1.6 s / 4.6 s | 2.7 s / 7.6 s | 3,065 | $1.11 (interval $0.95 to $1.26) |
+| Checkout (40) | 3.1 s / 6.2 s | 7.7 s / 13.2 s | 4,156 | $1.65 (interval $1.47 to $1.83) |
+
+Cost is an estimate at the standard paid price on Google's pricing page, checked 2026-12-24: $0.30 per 1M input tokens and $2.50 per 1M output tokens (thinking included). The runs used the free tier, so nothing was charged.
+
+### Engineering [offline]
+
+1,775 automated tests pass, with 95% line coverage. None calls Gemini, Razorpay or any messaging API: a fake model plays back scripted replies, and the test setup blocks `.env`, API keys and the network. They cover the validation of every action, caps and retry limits by cause, no-repeat-contact rules, the approval boundary in both engines, fixed message templates, one action per turn, outside-text attacks, the shared engine and the live-test tool itself.
+
+### Limits
+
+- **Outcomes are simulated.** The odds of success are invented and depend only on the action (and, for payment, the cause). Recovery rates compare strategies; they do not predict real money or customers.
+- **Messages and cases are synthetic.**
+- **Labels by one person.** Every diagnosis label was made by one person, so agreement between labellers is unknown. The test set is only 30 messages, so the intervals are wide.
+- **One run per case.** The full run used one run per case (seed 101); the repeat runs were postponed.
+- **Injection tests are first-reply-only.** They cannot show attacks that work on later turns, there was one control run per case, repeats of an attack are not independent, and "not fooled" never means "safe". The second injection rate was added after seeing the first result.
+- **Not independent evidence.** The payment prompt was changed once after seeing development results, and the per-cause comparison was added after seeing the results.
+- One model, tested on one day. Failed and timed-out calls are not in the cost estimate.
 
 ## 7. What Broke (and what we did about it)
 
 Four real incidents from across this build, in the order they surfaced:
 
-**1. The agent was structurally losing to a naive baseline.** Early on, only the `retry_payment` action could ever mark a case resolved in the simulation — `offer_alt_method` and `send_recovery_message` executed and logged normally but had no simulated success path. So every time the agent correctly avoided a low-odds retry in favor of a smarter action, the test harness was guaranteed to score it as a loss. Resolved rate was 31%, against a dumb "always retry once" baseline's 43%. The bug wasn't in the agent's reasoning — it was in how the evaluation measured it. Fix: gave every action type a real, independent simulated success probability. Resolved rate rose to the 56–67% range and has beaten the baseline in every run since.
+**1. The agent was structurally losing to a naive baseline.** Early on, only the `retry_payment` action could ever mark a case resolved in the simulation — `offer_alt_method` and `send_recovery_message` executed and logged normally but had no simulated success path. So every time the agent correctly avoided a low-odds retry in favor of a smarter action, the test harness was guaranteed to score it as a loss. Resolved rate was 31%, against a dumb "always retry once" baseline's 43%. The bug wasn't in the agent's reasoning — it was in how the evaluation measured it. Fix: gave every action type a real, independent simulated success probability. In that early build the resolved rate rose to the 56–67% range and beat the "retry once" baseline. (Those were the original simulation's numbers. Phase 2 re-measured with a seeded simulation, §6: the agent still beats `retry_once`, but loses to a simple rule per cause.)
 
-**2. The free-tier quota is per model, per day — not per project.** Running a 70-case payment batch and a 40-case checkout batch the same day burns through 150–300+ LLM calls against a 20-requests/day/model ceiling. Result: a wall of `429 RESOURCE_EXHAUSTED` errors and a batch that was 80% errored cases. Fix: run small batches (10–15 cases) during iteration, and only pull the final numbers right after a quota reset.
+**2. The free-tier quota is per model, per day — not per project.** Running a 70-case payment batch and a 40-case checkout batch the same day burned through 150–300+ LLM calls against a 20-requests/day/model ceiling (at the time). Result: a wall of `429 RESOURCE_EXHAUSTED` errors and a batch that was 80% errored cases. Fix: run small batches (10–15 cases) during iteration. Phase 2 then added a counted call budget with every request saved before it is sent, so a resumed run never sends twice: the full run took 217 calls, and 671 of the 2,500-call limit had been used by the end.
 
-**3. A model in the fallback chain was silently deprecated mid-build- twice.** `gemini-2.5-flash` and later `gemini-2.5-flash-lite` each stopped being available to new API keys without warning; the API's own error message named the exact replacement each time. While investigating the second occurrence, discovered that two entries in the fallback chain — both `-latest` aliases — currently resolve to the *same* underlying model for quota purposes, meaning a "3-model" fallback chain was really only 2 independent quota pools. Fixed by pinning a genuinely distinct model in the middle of the chain.
+**3. A model in the fallback chain was silently deprecated mid-build- twice.** `gemini-2.5-flash` and later `gemini-2.5-flash-lite` each stopped being available to new API keys without warning; the API's own error message named the exact replacement each time. While investigating the second occurrence, discovered that two entries in the fallback chain — both `-latest` aliases — currently resolve to the *same* underlying model for quota purposes, meaning a "3-model" fallback chain was really only 2 independent quota pools. Fixed by pinning a genuinely distinct model in the middle of the chain. For the Phase 2 final runs the model was pinned to `gemini-3.5-flash-lite` with no fallback, so every result comes from one model.
 
-**4. Most "unresolved" checkout cases weren't actually failing — they were mislabeled.** After fixing #2 and #3, the checkout trigger still only resolved 25% of cases, with 60% marked unresolved and the audit log claiming `"reason": "max_iterations_reached"` on nearly all of them. Tracing one case end to end showed it had taken exactly one action i.e. turn 1 of a 5-turn budget and closed immediately. The logging was lying: the closure code labeled *every* early exit "max_iterations_reached" regardless of which turn it actually happened on. Once the logging was fixed to distinguish the two cases, the real behavior became clear: the model was treating a failed SMS reminder as "sent, let's wait and see" which is a reasonable real-world intuition, but not for a synchronous batch simulation where every outcome is already final. Fixed the prompt to state explicitly that outcomes are immediate within the simulation.
+**4. Most "unresolved" checkout cases weren't actually failing — they were mislabeled.** After fixing #2 and #3, the checkout trigger still only resolved 25% of cases, with 60% marked unresolved and the audit log claiming `"reason": "max_iterations_reached"` on nearly all of them. Tracing one case end to end showed it had taken exactly one action i.e. turn 1 of a 5-turn budget and closed immediately. The logging was lying: the closure code labeled *every* early exit "max_iterations_reached" regardless of which turn it actually happened on. Once the logging was fixed to distinguish the two cases, the real behavior became clear: the model was treating a failed SMS reminder as "sent, let's wait and see" which is a reasonable real-world intuition, but not for a synchronous batch simulation where every outcome is already final. Fixed the prompt to state explicitly that outcomes are immediate within the simulation. A related gap remains: in the Phase 2 full run, 8 of 110 cases (7.3%) still ended on a turn where the model called no tool, and the engine closes those as unresolved instead of asking again (a planned fix).
 
 **The throughline:** none of these were "the AI made a bad call." Each one was an infrastructure or visibility problem that made it hard to see what the AI was actually doing and fixing the visibility is what surfaced the real, fixable cause underneath.
 
-## 8. Future Improvements & Known Limitations
+## 8. Known Limitations & Future Improvements
 
 - **Extensibility beyond the two built triggers.** The TriggerSource / Diagnoser / PolicyEngine / ActionRegistry pattern is designed to generalize, and a new trigger only supplies its own pieces to the shared engine in `engine.py`. B2B receivables chasing and mandate-retry sequencing would extend it directly. Promise-to-pay tracking needs a genuinely different (asynchronous, scheduled) execution model, not just a new trigger, and Hinglish voice recovery would need real telephony or a clearly-labeled text simulation.
-- **Guardrail *blocks* (as opposed to approval *flags*) haven't fired in a live batch yet on either engine.** Correctness is proven by unit test instead, which is arguably stronger evidence since it doesn't depend on a particular random batch happening to trigger the limit.
-- **No approval queue yet.** An action that needs approval now stops before it runs and the case waits at `pending_approval`, but there is no screen to approve or reject it. Results reported below were produced before this change, so they will be re-run in Phase 2.
+- **Guardrail *blocks* are rare in live runs:** 1 of 207 actions in the Phase 2 full run. Correctness is proven by unit test, which doesn't depend on a particular random batch happening to trigger the limit.
+- **No approval queue yet.** An action that needs approval now stops before it runs and the case waits at `pending_approval`, but there is no screen to approve or reject it. In the Phase 2 results, cases waiting for approval count as not recovered.
 - Synthetic data could be explicitly calibrated against a cited real industry benchmark for failure-cause distribution, strengthening realism without needing a mismatched external ML dataset.
+
+## 9. Status and what comes next
+
+**Status: paused after Phase 2.**
+
+Next, in this order:
+1. Compare the agent with the per-cause rule, cause by cause, on new cases with the plan written down first (the cause-by-cause numbers in §6 are exploratory).
+2. Test a rules-first hybrid on new cases: plain rules for clear failure codes, the agent only for unclear ones.
+3. Fix no-action turns: ask the model once more, then escalate to a person.
+4. Repeat runs of the full evaluation (the old prompt, and more seeds), and a second person to label the messages.
+5. An approval queue screen, so held actions can be approved or rejected.
