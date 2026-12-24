@@ -1,0 +1,18 @@
+{
+  "date": "2026-12-24",
+  "payment_version": "v2",
+  "checkout_version": "v1",
+  "payment_sha256": "b00ba3fe88e59618bfaf1999a9316da28a0a81d4ca65bbc704449313487c9e1e",
+  "checkout_sha256": "bef5a9c0c16d25bf0c66c7fea2726d40bf59a655aad46eed88f852bb83f41997",
+  "combined_sha256": "67bfc880507023eb71777f117a0b96eb5bc4857d5450769f882b58dc2dc1b0b9",
+  "code_sha256": {
+    "tools.py": "4cf5dffa0ec1ad71841035d0145ac5bc681ae3a0ee9ad0fe8a7d600e1605f5bc",
+    "schemas.py": "c9ae10a7a8b545779d5e169c2ec3e1f7a3374cef2db4f556b613df85f08957dc",
+    "policy_engine.py": "c175494c072c97927d88796de85facbca9e15ae9dcd480735e10ca7f27bdddd2",
+    "engine.py": "a2bc5d5be7f21cdd1f9fa97cd31dfec40cde0b7f2f84162066eafc05ff6ca8fb",
+    "checkout_trigger.py": "d179de043ac1093b82dc9bf442d8e0e31a27294b8dc6432d26acaf5136d40af4",
+    "limits.py": "50a958ce1629639608a7ba08fd113b3a8b8a66735eae1494c24776fb48211a1b",
+    "messages.py": "1c8bf7631a41a675e04738ff05d85bc02974e221c09bc73ffe1686a746a2498b",
+    "agent.py": "a4fc67fc9b51b39951ee0d5f709818c260fa356a7f7fed56f1fbee4ed2ed23d5"
+  }
+}
