@@ -32,7 +32,7 @@ def check(csv_path: Path = DEFAULT_CSV, fingerprint_path: Path = FINGERPRINT) ->
     expected = json.loads(fingerprint_path.read_text(encoding="utf-8"))["rows"]
     with csv_path.open(newline="", encoding="utf-8-sig") as handle:
         reader = csv.reader(handle)
-        rows = list(reader)
+        rows = [row for row in reader if row]          # a blank line (an editor may add one) is not a row
     problems: list[str] = []
     if not rows or rows[0] != COLUMNS:
         return [f"the first line must be exactly: {','.join(COLUMNS)}"]

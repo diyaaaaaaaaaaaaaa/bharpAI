@@ -12,6 +12,8 @@ venv/
 .ruff_cache/
 .mypy_cache/
 audit_log.jsonl
+.coverage
+htmlcov/
 
 # Frontend
 node_modules/

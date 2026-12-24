@@ -15,3 +15,16 @@ check_untyped_defs = true
 warn_unused_ignores = true
 warn_redundant_casts = true
 ignore_missing_imports = false
+
+[tool.coverage.run]
+# Measure our own code. The tests themselves and the virtual environment are left out.
+source = ["."]
+branch = true
+omit = ["venv/*", "test_*.py", "conftest.py"]
+
+[tool.coverage.report]
+# Report only: there is no minimum, and CI does not check it.
+show_missing = true
+skip_empty = true
+# `python file.py` entry points are not run by the tests (main.py and checkout_trigger.py must not be run).
+exclude_also = ["if __name__ == .__main__.:"]

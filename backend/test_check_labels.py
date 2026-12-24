@@ -20,7 +20,7 @@ GUIDE = DATA / "diagnosis_labelling_guide.txt"
 
 def _read(path: Path = CSV_PATH) -> list[list[str]]:
     with path.open(newline="", encoding="utf-8-sig") as handle:
-        return list(csv.reader(handle))
+        return [row for row in csv.reader(handle) if row]       # an editor may add a blank line at the end
 
 
 def _write(path: Path, rows: list[list[str]]) -> Path:
@@ -186,3 +186,15 @@ def test_a_missing_file_gives_exit_code_two(tmp_path, capsys):
 def test_the_script_run_on_the_committed_empty_file_exits_with_one(capsys):
     assert check_labels.main([]) == 1
     assert "no label yet" in capsys.readouterr().out
+
+
+def test_blank_lines_in_the_file_are_ignored(tmp_path):
+    """An editor often leaves an empty line at the end (or in the middle). It is not a row."""
+    path = _write(tmp_path / "x.csv", _filled(tmp_path))
+    with path.open("a", newline="", encoding="utf-8") as handle:
+        handle.write("\r\n\r\n")
+    assert check_labels.check(path) == []
+    lines = path.read_text(encoding="utf-8-sig").splitlines()
+    lines.insert(5, "")
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    assert check_labels.check(path) == []
