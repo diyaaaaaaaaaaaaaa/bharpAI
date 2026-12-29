@@ -3,6 +3,8 @@ The case trail: one ordered list of everything that happened on a case, for the 
 
   reasoning entry: {"kind": "reasoning", "turn", "time", "text", "truncated"}
   action entry:    {"kind": "action", "turn", "time", "action", "input", "outcome", "reason", "result"}
+                   plus, only when the trigger says who proposes: "decided_by" ("rule", "model" or "system")
+                   and, when a cause was named, "cause" and "cause_from" ("code" or "model")
 
 Outcomes: executed, blocked, pending_approval, invalid, skipped, message_not_sent.
 `input` is the VALIDATED input, or None when the action was invalid or skipped (the raw
@@ -56,9 +58,9 @@ def add_reasoning(case: Any, turn: int, text: Any) -> None:
 
 def add_action(
     case: Any, turn: int, action: Any, validated_input: dict | None, outcome: str, reason: str = "",
-    result: Any = None,
+    result: Any = None, source: dict[str, str] | None = None,
 ) -> None:
-    """Save one action and what happened to it."""
+    """Save one action and what happened to it. `source` says who decided it (see engine.Decision)."""
     assert outcome in OUTCOMES, outcome
     case.trail.append(
         {
@@ -70,6 +72,7 @@ def add_action(
             "outcome": outcome,
             "reason": str(reason)[:MAX_REASON_LENGTH],
             "result": result if isinstance(result, str) else None,
+            **(source or {}),
         }
     )
 

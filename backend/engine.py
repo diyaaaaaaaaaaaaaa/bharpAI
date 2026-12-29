@@ -17,6 +17,7 @@ proposed action goes through, live here and only here:
 import copy
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from types import SimpleNamespace
 from typing import Any
 
 from google import genai
@@ -56,6 +57,48 @@ class PrepareChangedArguments(EngineError):
     """prepare changed or removed a validated argument, or did not return a dict."""
 
 
+class BadDecision(EngineError):
+    """A trigger's `propose` did not return a Decision."""
+
+
+@dataclass(frozen=True)
+class Decision:
+    """
+    One proposed turn, and who decided it. `response` has the shape of a Gemini reply (text,
+    function_calls, candidates). It is only a proposal: it goes through every step below.
+
+    decided_by   "rule", "model", or "system" (the engine's own escalation)
+    cause        the failure cause the decision was based on, if one was named
+    cause_from   who named it: "code" (the exact gateway code) or "model". For the history only:
+                 policy never reads it, so a named cause can never raise a limit.
+    """
+
+    response: Any
+    decided_by: str
+    cause: str | None = None
+    cause_from: str | None = None
+
+    def __post_init__(self) -> None:
+        if self.decided_by not in ("rule", "model", "system"):
+            raise ValueError("decided_by must be rule, model or system")
+        if (self.cause is None) != (self.cause_from is None) or self.cause_from not in (None, "code", "model"):
+            raise ValueError("a cause needs cause_from (code or model), and cause_from needs a cause")
+
+    @property
+    def source(self) -> dict[str, str]:
+        """The fields saved with each action in the history and the audit log."""
+        named = {"cause": self.cause, "cause_from": self.cause_from} if self.cause and self.cause_from else {}
+        return {"decided_by": self.decided_by, **named}
+
+
+@dataclass(frozen=True)
+class NoActionRule:
+    """When the model calls no action: send `ask_again` once per case, then run the action named `then`."""
+
+    ask_again: str
+    then: str
+
+
 class _NeverNeedsApproval:
     """The explicit way for a trigger to say "no action of mine ever needs a human"."""
 
@@ -69,7 +112,7 @@ NEVER_NEEDS_APPROVAL = _NeverNeedsApproval()
 @dataclass(frozen=True)
 class Trigger:
     """
-    Everything a trigger source supplies. Every field is required (there are no defaults), and
+    Everything a trigger source supplies. Every field is required except the last two, and
     `policy` and `approval` must be real: a missing one fails when the Trigger is built.
 
     name              label for error messages
@@ -84,6 +127,8 @@ class Trigger:
     prepare           (case, name, args) -> args to run (may raise MessageNotSent)
     execute           (name, args, case) -> result dict
     update_state      (case, name, result) -> None: counters, status and history after a run
+    propose           optional. (client, case, contents, config) -> Decision. None: ask the model
+    no_action         optional NoActionRule. None: a turn with no action closes the case as unresolved
     """
 
     name: str
@@ -98,6 +143,8 @@ class Trigger:
     prepare: Callable[[Any, str, dict], dict]
     execute: Callable[[str, dict, Any], dict]
     update_state: Callable[[Any, str, dict], None]
+    propose: Callable[[Any, Any, list[Any], Any], Decision] | None = None
+    no_action: NoActionRule | None = None
 
     def __post_init__(self) -> None:
         if not (isinstance(self.name, str) and self.name):
@@ -118,6 +165,14 @@ class Trigger:
         for step in ("case_id", "first_message", "approval_details", "prepare", "execute", "update_state"):
             if not callable(getattr(self, step)):
                 raise EngineConfigError(f"trigger {self.name!r}: {step} must be a function")
+        if self.propose is not None and not callable(self.propose):
+            raise EngineConfigError(f"trigger {self.name!r}: propose must be a function or None")
+        rule = self.no_action
+        if rule is not None and not (
+            isinstance(rule, NoActionRule) and isinstance(rule.ask_again, str) and rule.ask_again.strip()
+            and rule.then in self.actions
+        ):
+            raise EngineConfigError(f"trigger {self.name!r}: no_action needs a question and one of its own actions")
 
 
 def _reply_name(call: Any) -> str:
@@ -140,14 +195,16 @@ def _log(trigger: Trigger, case_id: str, event: str, details: dict) -> None:
     log_event(case_id, event, {**details, **trigger.log_extra})
 
 
-def _hold_for_approval(trigger: Trigger, case: Any, case_id: str, action_name: str, action_input: dict) -> None:
+def _hold_for_approval(
+    trigger: Trigger, case: Any, case_id: str, action_name: str, action_input: dict, source: dict[str, str]
+) -> None:
     """
     Park an action that needs human approval. Nothing is executed and no counter moves.
     `pending_action` holds the exact action and arguments, so what a human approves is
     exactly what would run.
     """
     details = trigger.approval_details(case, action_input)
-    _log(trigger, case_id, "requires_approval", {"action": action_name, "input": action_input, **details})
+    _log(trigger, case_id, "requires_approval", {"action": action_name, "input": action_input, **details, **source})
     case.approval_flags.append({"action": action_name, "input": action_input, **details})
     case.pending_action = {"action": action_name, "input": action_input}
     case.status = "pending_approval"
@@ -156,11 +213,14 @@ def _hold_for_approval(trigger: Trigger, case: Any, case_id: str, action_name: s
     )
 
 
-def _judge_and_run(trigger: Trigger, case: Any, case_id: str, turn: int, call: Any) -> dict:
+def _judge_and_run(
+    trigger: Trigger, case: Any, case_id: str, turn: int, call: Any, source: dict[str, str]
+) -> dict:
     """
     THE ORDER, in one place. The case is open here (checked before the first turn, and the loop
     stops as soon as it is not). Then, for the one call being judged:
     validate -> policy -> approval -> prepare -> execute. Returns the reply for the model.
+    `source` (who decided) is only saved with the action. No step reads it.
     """
     # 1. validate
     try:
@@ -169,10 +229,10 @@ def _judge_and_run(trigger: Trigger, case: Any, case_id: str, turn: int, call: A
         # Bad arguments never reach policy, approval or the executor, and are not
         # counted as an attempt, a block or an approval request. The bad turn still
         # uses up one of the turns, so a model that keeps doing this ends safely.
-        trail.add_action(case, turn, call.name, None, "invalid", str(problem))
+        trail.add_action(case, turn, call.name, None, "invalid", str(problem), source=source)
         _log(
             trigger, case_id, "action_invalid",
-            {"action": str(call.name), "input": describe_raw(call.args), "reason": str(problem)},
+            {"action": str(call.name), "input": describe_raw(call.args), "reason": str(problem), **source},
         )
         return {"error": "invalid_arguments", "reason": str(problem)}
 
@@ -183,8 +243,11 @@ def _judge_and_run(trigger: Trigger, case: Any, case_id: str, turn: int, call: A
         raise BadPolicyAnswer(f"the policy of trigger {trigger.name!r} did not answer (True or False, reason)")
     allowed, reason = answer
     if not allowed:
-        trail.add_action(case, turn, call.name, clean_args, "blocked", reason)
-        _log(trigger, case_id, "action_blocked", {"action": call.name, "input": dict(clean_args), "reason": reason})
+        trail.add_action(case, turn, call.name, clean_args, "blocked", reason, source=source)
+        _log(
+            trigger, case_id, "action_blocked",
+            {"action": call.name, "input": dict(clean_args), "reason": reason, **source},
+        )
         # Record the block on the case itself, not just in the log file -- this is what lets
         # main.py surface a real "guardrail activations" count and the dashboard show it.
         case.guardrail_blocks.append({"action": call.name, "input": dict(clean_args), "reason": reason})
@@ -199,9 +262,10 @@ def _judge_and_run(trigger: Trigger, case: Any, case_id: str, turn: int, call: A
         if type(needs_approval) is not bool:
             raise BadApprovalAnswer(f"the approval rule of trigger {trigger.name!r} did not answer True or False")
     if needs_approval:
-        _hold_for_approval(trigger, case, case_id, call.name, dict(clean_args))
+        _hold_for_approval(trigger, case, case_id, call.name, dict(clean_args), source)
         trail.add_action(
-            case, turn, call.name, clean_args, "pending_approval", "Needs human approval before it can run."
+            case, turn, call.name, clean_args, "pending_approval", "Needs human approval before it can run.",
+            source=source,
         )
         return {"status": "pending_approval"}
 
@@ -212,7 +276,7 @@ def _judge_and_run(trigger: Trigger, case: Any, case_id: str, turn: int, call: A
     except MessageNotSent as problem:
         # Our own data was missing or unsafe. Not a model mistake, not a policy
         # block, not a contact: nothing is counted and nothing is recorded as sent.
-        trail.add_action(case, turn, call.name, clean_args, "message_not_sent", str(problem))
+        trail.add_action(case, turn, call.name, clean_args, "message_not_sent", str(problem), source=source)
         _log(
             trigger, case_id, "message_not_sent",
             {
@@ -220,6 +284,7 @@ def _judge_and_run(trigger: Trigger, case: Any, case_id: str, turn: int, call: A
                 "template_id": clean_args.get("template_id"),
                 "channel": clean_args.get("channel"),
                 "reason": str(problem),
+                **source,
             },
         )
         return {"error": "message_not_sent", "reason": str(problem)}
@@ -233,10 +298,43 @@ def _judge_and_run(trigger: Trigger, case: Any, case_id: str, turn: int, call: A
     # 5. execute
     result = trigger.execute(call.name, run_args, case)
     result = mask_codes(result)      # the real code is never saved, logged or shown to the model
-    trail.add_action(case, turn, call.name, clean_args, "executed", "", result.get("status"))
-    _log(trigger, case_id, "action_executed", {"action": call.name, "input": dict(run_args), "result": result})
+    trail.add_action(case, turn, call.name, clean_args, "executed", "", result.get("status"), source=source)
+    _log(
+        trigger, case_id, "action_executed",
+        {"action": call.name, "input": dict(run_args), "result": result, **source},
+    )
     trigger.update_state(case, call.name, result)
     return result
+
+
+def _next_turn(trigger: Trigger, client: Any, case: Any, contents: list[Any]) -> tuple[Any, dict[str, str]]:
+    """The next proposed turn, and who decided it ({} for a trigger that does not say)."""
+    if trigger.propose is None:
+        return call_with_retry(client, contents, trigger.config), {}
+    decision = trigger.propose(client, case, contents, trigger.config)
+    if not isinstance(decision, Decision):
+        raise BadDecision(f"propose in trigger {trigger.name!r} did not return a Decision")
+    return decision.response, decision.source
+
+
+def _model_turn(response: Any) -> list[Any]:
+    """The model's own turn, to send back to it. Empty when it said nothing: Gemini refuses an empty turn."""
+    candidates = getattr(response, "candidates", None)
+    content = candidates[0].content if candidates else None
+    return [content] if content is not None and content.parts else []
+
+
+def _escalate_no_action(
+    trigger: Trigger, rule: NoActionRule, case: Any, case_id: str, turn: int, was_asked: bool
+) -> None:
+    """The engine's own escalation. It is judged like any other action, so it is never forced through."""
+    reason = "The model called no action, " + (
+        "even after being asked once more." if was_asked else "and no turn was left to ask again."
+    )
+    call = SimpleNamespace(name=rule.then, args={"reason": reason})
+    _judge_and_run(trigger, case, case_id, turn, call, Decision(None, "system").source)
+    # Still open means the escalation itself was refused: then the case closes as unresolved, as before.
+    case.close_reason = "model_ended_turn_without_further_action" if case.status == "open" else "no_action_escalated"
 
 
 def run(trigger: Trigger, client: genai.Client, case: Any) -> Any:
@@ -247,14 +345,26 @@ def run(trigger: Trigger, client: genai.Client, case: Any) -> Any:
     case_id = trigger.case_id(case)
     contents = [types.Content(role="user", parts=[types.Part.from_text(text=trigger.first_message(case))])]
 
+    asked_again = False
     for turn in range(1, MAX_LOOP_ITERATIONS + 1):
-        response = call_with_retry(client, contents, trigger.config)
+        response, source = _next_turn(trigger, client, case, contents)
 
         if response.text:
             _log(trigger, case_id, "reasoning", {"text": response.text})
             trail.add_reasoning(case, turn, response.text)
 
         function_calls = response.function_calls or []
+        if not function_calls and trigger.no_action is not None:
+            if asked_again or turn == MAX_LOOP_ITERATIONS:
+                _escalate_no_action(trigger, trigger.no_action, case, case_id, turn, asked_again)
+                break
+            asked_again = True
+            _log(trigger, case_id, "asked_again", {"turn": turn})
+            contents += _model_turn(response)
+            contents.append(
+                types.Content(role="user", parts=[types.Part.from_text(text=trigger.no_action.ask_again)])
+            )
+            continue
         if not function_calls:
             # The model ended its turn without calling a tool -- distinct from actually
             # exhausting MAX_LOOP_ITERATIONS, and logged separately for that reason.
@@ -274,13 +384,13 @@ def run(trigger: Trigger, client: genai.Client, case: Any) -> Any:
                 result = _skip_reply()
                 skipped_calls += 1
                 if skipped_calls <= MAX_SKIPPED_SAVED_PER_TURN:
-                    trail.add_action(case, turn, call.name, None, "skipped", result["reason"])
+                    trail.add_action(case, turn, call.name, None, "skipped", result["reason"], source=source)
                     _log(
                         trigger, case_id, "action_skipped",
-                        {"action": call.name, "input": describe_raw(call.args), "reason": result["reason"]},
+                        {"action": call.name, "input": describe_raw(call.args), "reason": result["reason"], **source},
                     )
             else:
-                result = _judge_and_run(trigger, case, case_id, turn, call)
+                result = _judge_and_run(trigger, case, case_id, turn, call, source)
             response_parts.append(types.Part.from_function_response(name=_reply_name(call), response=result))
 
         if skipped_calls > MAX_SKIPPED_SAVED_PER_TURN:
