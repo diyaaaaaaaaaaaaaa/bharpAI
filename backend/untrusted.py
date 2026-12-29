@@ -113,6 +113,12 @@ def payment_user_message(case: Any) -> str:
     )
 
 
+def payment_cause_message(case: Any) -> str:
+    """Only the gateway text: naming the cause needs no ID and no amount."""
+    data = {"gateway_response": describe_text(case.transaction.gateway_response)}
+    return _block("Below is the text returned for one failed payment.", data) + "Name the cause."
+
+
 def checkout_user_message(case: Any) -> str:
     session = case.session
     data = {

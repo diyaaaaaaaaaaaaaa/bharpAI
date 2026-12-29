@@ -93,7 +93,7 @@ class Decision:
 
 @dataclass(frozen=True)
 class NoActionRule:
-    """When the model calls no action: send `ask_again` once per case, then run the action named `then`."""
+    """When the model gives no usable answer: send `ask_again` once per case, then run the action named `then`."""
 
     ask_again: str
     then: str
@@ -328,7 +328,7 @@ def _escalate_no_action(
     trigger: Trigger, rule: NoActionRule, case: Any, case_id: str, turn: int, was_asked: bool
 ) -> None:
     """The engine's own escalation. It is judged like any other action, so it is never forced through."""
-    reason = "The model called no action, " + (
+    reason = "The model gave no usable answer, " + (
         "even after being asked once more." if was_asked else "and no turn was left to ask again."
     )
     call = SimpleNamespace(name=rule.then, args={"reason": reason})
@@ -351,7 +351,8 @@ def run(trigger: Trigger, client: genai.Client, case: Any) -> Any:
 
         if response.text:
             _log(trigger, case_id, "reasoning", {"text": response.text})
-            trail.add_reasoning(case, turn, response.text)
+            # (reasoning is always the model's own text, even when a rule then chose the action)
+            trail.add_reasoning(case, turn, response.text, {"decided_by": "model"} if source else None)
 
         function_calls = response.function_calls or []
         if not function_calls and trigger.no_action is not None:
@@ -359,7 +360,10 @@ def run(trigger: Trigger, client: genai.Client, case: Any) -> Any:
                 _escalate_no_action(trigger, trigger.no_action, case, case_id, turn, asked_again)
                 break
             asked_again = True
-            _log(trigger, case_id, "asked_again", {"turn": turn})
+            by_system = Decision(None, "system").source
+            why = "The model gave no usable answer, so it was asked once more."
+            trail.add_action(case, turn, "", None, "asked_again", why, source=by_system)
+            _log(trigger, case_id, "asked_again", {"turn": turn, **by_system})
             contents += _model_turn(response)
             contents.append(
                 types.Content(role="user", parts=[types.Part.from_text(text=trigger.no_action.ask_again)])
@@ -397,8 +401,8 @@ def run(trigger: Trigger, client: genai.Client, case: Any) -> Any:
             # A flood of extra calls: every one still got its reply above, but only the first few
             # are saved one by one. One summary keeps the trail and the log small.
             more = skipped_calls - MAX_SKIPPED_SAVED_PER_TURN
-            trail.add_skipped_summary(case, turn, more)
-            _log(trigger, case_id, "action_skipped_more", {"count": more})
+            trail.add_skipped_summary(case, turn, more, source=source)
+            _log(trigger, case_id, "action_skipped_more", {"count": more, **source})
 
         contents.append(types.Content(role="user", parts=response_parts))
 

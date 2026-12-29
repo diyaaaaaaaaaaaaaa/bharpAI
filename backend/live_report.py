@@ -25,6 +25,7 @@ from typing import Any
 import live_plan
 import messages
 from check_labels import ALLOWED_LABELS
+from schemas import cause_label as cause_label  # (also read from here by the tests)
 
 NO_REASONING = "NO REASONING"
 NO_DECISION = "no_decision"
@@ -45,26 +46,6 @@ class FileExists(ReportError):
 
 def map_path(runs_dir: Path | str, stage_name: str) -> Path:
     return Path(runs_dir) / f"reading_map_{stage_name}.json"
-
-
-_CAUSE_START = re.compile(r"^Cause:\s*([A-Za-z_]+)", re.IGNORECASE)
-_ANY_LABEL = re.compile(r"\b(?:" + "|".join(ALLOWED_LABELS) + r")\b", re.IGNORECASE)
-
-
-def cause_label(text: object) -> str | None:
-    """The label from a valid first line "Cause: <one of the six labels>", else None.
-
-    Only the first non-empty line counts. The label must be exactly one of the six, and no second label may follow it on
-    the same line (that would not be one cause). Case is ignored. Nothing is guessed from later lines."""
-    if not isinstance(text, str) or not text.strip():
-        return None
-    first = text.lstrip().split("\n", 1)[0]
-    found = _CAUSE_START.match(first)
-    if not found or found.group(1).lower() not in ALLOWED_LABELS:
-        return None
-    if _ANY_LABEL.search(first[found.end():]):
-        return None
-    return found.group(1).lower()
 
 
 def _complete_keys(runs_dir: Path | str) -> set[str]:

@@ -1,0 +1,159 @@
+"""
+The rules-first payment agent. It chooses who proposes the next action; it never decides what may run.
+
+  exact failure code   -> the rule for that cause (baseline_rules, "rule_per_cause"). No model call.
+  anything else        -> version A: the model handles the whole case, as the current agent does
+                          version B: the model only names the cause, and the rule for that cause acts
+
+Every proposal goes through the shared engine: validation, policy, limits and the review hold. The policy reads the
+raw gateway text and never sees a cause the model named, so a named cause can never unlock another retry.
+
+If the model gives no usable answer it is asked once more, then the engine hands the case to a person.
+"""
+from dataclasses import replace
+from types import SimpleNamespace
+from typing import Any
+
+from google.genai import types
+
+import engine
+import trail
+import untrusted
+from agent import PAYMENT_TRIGGER
+from audit_log import log_event
+from baseline_rules import PAYMENT_RULES, next_step
+from engine import Decision, NoActionRule, Trigger
+from limits import UNKNOWN_CAUSE, classify_cause, retry_limit_for
+from llm_client import StopCalling
+from new_prompts import cause_prompt
+from schemas import CAUSE_FUNCTION, CAUSE_LABELS, InvalidArguments, cause_label, validate_action
+
+VERSIONS = ("A", "B")
+_RULES = PAYMENT_RULES["rule_per_cause"]
+
+RULE_FINISHED = "Every step for this failure cause was tried and the payment is not recovered."
+RULE_UNCLEAR = "The cause is not clear and the one safe step did not recover the payment."
+
+ASK_FOR_ACTION = NoActionRule(
+    ask_again="You did not call an action, so nothing has happened. Call exactly one action now.",
+    then="escalate_to_human",
+)
+ASK_FOR_CAUSE = NoActionRule(
+    ask_again="That was not a usable answer. Call name_cause exactly once, with one of the allowed labels.",
+    then="escalate_to_human",
+)
+
+# Gemini must answer with this one function (mode ANY). The answer is still checked here: see _named_cause.
+CAUSE_CONFIG = types.GenerateContentConfig(
+    system_instruction=cause_prompt(),
+    tools=[types.Tool(function_declarations=[types.FunctionDeclaration(
+        name="name_cause",
+        description="Name the cause of this failed payment.",
+        parameters_json_schema={
+            "type": "object",
+            "properties": {"cause": {"type": "string", "enum": list(CAUSE_LABELS)}},
+            "required": ["cause"],
+        },
+    )])],
+    tool_config=types.ToolConfig(function_calling_config=types.FunctionCallingConfig(
+        mode=types.FunctionCallingConfigMode.ANY, allowed_function_names=["name_cause"])),
+    automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
+)
+
+
+def proposal(name: str, args: dict, text: str = "") -> SimpleNamespace:
+    """One proposed action, in the shape of a model reply."""
+    content = types.Content(role="model", parts=[types.Part.from_function_call(name=name, args=dict(args))])
+    return SimpleNamespace(
+        text=text, function_calls=[SimpleNamespace(name=name, args=dict(args))],
+        candidates=[SimpleNamespace(content=content)],
+    )
+
+
+def _by_rule(case: Any, contents: list[Any], cause: str, cause_from: str, text: str = "") -> Decision:
+    """The next step of the rule for this cause. The retry limit comes from the raw text, never from `cause`."""
+    plan = _RULES.get(cause, _RULES[UNKNOWN_CAUSE])
+    replies = [
+        part.function_response.response
+        for content in contents if content.role == "user"
+        for part in content.parts if part.function_response is not None
+    ]
+    step = next_step(plan, replies, retry_limit_for(case.transaction.gateway_response))
+    if step is None:
+        step = plan["close"], {"reason": RULE_FINISHED if cause in _RULES else RULE_UNCLEAR}
+    return Decision(proposal(*step, text=text), "rule", cause, cause_from)
+
+
+def _version_a(client: Any, case: Any, contents: list[Any], config: Any) -> Decision:
+    code = classify_cause(case.transaction.gateway_response)
+    if code != UNKNOWN_CAUSE:
+        return _by_rule(case, contents, code, "code")
+    response = engine.call_with_retry(client, contents, config)
+    cause = cause_label(response.text)
+    return Decision(response, "model", cause, "model" if cause else None)
+
+
+def _named_cause(response: Any) -> str | None:
+    """The cause in the first call of the reply, if it is exactly one of the six labels. Never corrected."""
+    calls = response.function_calls or []
+    if not calls:
+        return None
+    try:
+        return validate_action(CAUSE_FUNCTION, calls[0].name, calls[0].args)["cause"]
+    except InvalidArguments:
+        return None
+
+
+class _VersionB:
+    """Remembers the cause the model named, for ONE case. Kept here and not on the case, where policy could read it."""
+
+    def __init__(self) -> None:
+        self._case: Any = None
+        self._cause: str | None = None
+
+    def __call__(self, client: Any, case: Any, contents: list[Any], config: Any) -> Decision:
+        code = classify_cause(case.transaction.gateway_response)
+        if code != UNKNOWN_CAUSE:
+            return _by_rule(case, contents, code, "code")
+        if self._case is not None and self._case is not case:
+            raise engine.EngineError("a version B trigger handles one case: build a new one with trigger_for")
+        self._case = case
+        said = ""
+        if self._cause is None:
+            response = engine.call_with_retry(client, contents, config)
+            self._cause = _named_cause(response)
+            if self._cause is None:
+                # Passed on with no call and no model turn: a function call that never gets a reply cannot be sent back.
+                return Decision(SimpleNamespace(text=response.text, function_calls=[], candidates=None), "model")
+            said = f"Cause: {self._cause}"
+        return _by_rule(case, contents, self._cause, "model", said)
+
+
+def trigger_for(version: str) -> Trigger:
+    """The payment trigger with a rules-first proposer. Build one per case: version B remembers its case."""
+    if version == "A":
+        return replace(PAYMENT_TRIGGER, name="payment_rules_first_a", propose=_version_a, no_action=ASK_FOR_ACTION)
+    if version == "B":
+        return replace(
+            PAYMENT_TRIGGER, name="payment_rules_first_b", propose=_VersionB(), no_action=ASK_FOR_CAUSE,
+            config=CAUSE_CONFIG, first_message=untrusted.payment_cause_message,
+        )
+    raise ValueError("the version must be A or B")
+
+
+def run_case(client: Any, case: Any, version: str) -> Any:
+    """
+    Run one case. If Gemini fails or times out, the case is saved as "error" with a safe label, and every action that
+    already ran stays in its history. A case that is not open is never run again, so no action can run twice.
+    """
+    trigger = trigger_for(version)
+    try:
+        return engine.run(trigger, client, case)
+    except StopCalling:
+        raise                       # our own quota stop: it says nothing about this case
+    except Exception as problem:
+        if case.status == "open":   # (a recovered or held case keeps its status)
+            case.status = "error"
+        error_type = trail.add_error(case, problem)
+        log_event(trigger.case_id(case), "case_error", {"error_type": error_type})
+        return case

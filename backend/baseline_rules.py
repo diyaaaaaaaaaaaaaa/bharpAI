@@ -117,6 +117,22 @@ def _is_error(reply: Any) -> bool:
     return isinstance(reply, dict) and reply.get("error") in _ERRORS
 
 
+def next_step(plan: dict[str, Any], replies: list[dict], limit: int) -> tuple[str, dict] | None:
+    """The next step of a plan, given the replies so far. None when the steps are used up."""
+    steps = plan["steps"]
+    position, repeats = 0, 0
+    for reply in replies:
+        if position >= len(steps):
+            break
+        repeats += 1
+        if steps[position][2] == "once" or _is_error(reply) or repeats >= limit:
+            position, repeats = position + 1, 0
+    if position >= len(steps):
+        return None
+    name, args, _ = steps[position]
+    return name, dict(args)
+
+
 def next_action(kind: str, strategy: str, first_message: str, replies: list[dict]) -> tuple[str, dict]:
     """The next action for this strategy, given only the first message and the replies so far."""
     if kind == "payment":
@@ -136,18 +152,9 @@ def next_action(kind: str, strategy: str, first_message: str, replies: list[dict
     if plan is None:
         raise ValueError(f"no plan for {key!r}")
 
-    steps = plan["steps"]
-    position, repeats = 0, 0
-    for reply in replies:
-        if position >= len(steps):
-            break
-        repeats += 1
-        if steps[position][2] == "once" or _is_error(reply) or repeats >= limit:
-            position, repeats = position + 1, 0
-
-    if position < len(steps):
-        name, args, _ = steps[position]
-        args = dict(args)
+    step = next_step(plan, replies, limit)
+    if step is not None:
+        name, args = step
         if args.get("template_id") == "@by_stage":
             args["template_id"] = CHECKOUT_REMINDER_TEMPLATE.get(stage, CHECKOUT_REMINDER_TEMPLATE["*"])
         return name, args

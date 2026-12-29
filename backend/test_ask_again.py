@@ -75,7 +75,8 @@ def test_no_action_twice_goes_to_a_person():
     case = _run(ASKING, llm, make_payment_case())
     assert llm.calls_made == 2
     assert (case.status, case.close_reason) == ("escalated", "no_action_escalated")
-    last = _actions(case)[-1]
+    asked, last = _actions(case)
+    assert (asked["action"], asked["outcome"], asked["decided_by"]) == ("", "asked_again", "system")
     assert (last["action"], last["outcome"], last["decided_by"]) == ("escalate_to_human", "executed", "system")
     assert "asked once more" in last["input"]["reason"]
 

@@ -2,11 +2,13 @@
 The case trail: one ordered list of everything that happened on a case, for the dashboard.
 
   reasoning entry: {"kind": "reasoning", "turn", "time", "text", "truncated"}
+                   plus "decided_by": "model", only when the trigger says who proposes
   action entry:    {"kind": "action", "turn", "time", "action", "input", "outcome", "reason", "result"}
                    plus, only when the trigger says who proposes: "decided_by" ("rule", "model" or "system")
                    and, when a cause was named, "cause" and "cause_from" ("code" or "model")
 
-Outcomes: executed, blocked, pending_approval, invalid, skipped, message_not_sent.
+Outcomes: executed, blocked, pending_approval, invalid, skipped, message_not_sent, asked_again (the engine
+asked the model once more because it gave no usable answer; the action name is empty).
 `input` is the VALIDATED input, or None when the action was invalid or skipped (the raw
 arguments are never saved). Reasoning is the model's own text, so it is untrusted: it is cut to a
 fixed length (and marked), control characters are removed, and it is never rewritten as HTML. The
@@ -27,7 +29,7 @@ from google.genai import errors as genai_errors
 
 from limits import MAX_REASON_LENGTH, MAX_REASONING_LENGTH, MAX_TRAIL_NAME_LENGTH
 
-OUTCOMES = ("executed", "blocked", "pending_approval", "invalid", "skipped", "message_not_sent")
+OUTCOMES = ("executed", "blocked", "pending_approval", "invalid", "skipped", "message_not_sent", "asked_again")
 
 
 def _now() -> str:
@@ -38,7 +40,7 @@ def _without_control_characters(text: str) -> str:
     return "".join(c for c in text if c in "\n\t" or unicodedata.category(c) != "Cc")
 
 
-def add_reasoning(case: Any, turn: int, text: Any) -> None:
+def add_reasoning(case: Any, turn: int, text: Any, source: dict[str, str] | None = None) -> None:
     """Save the model's reasoning for this turn (once per turn). Nothing is saved if there is none."""
     if not isinstance(text, str):
         return
@@ -52,6 +54,7 @@ def add_reasoning(case: Any, turn: int, text: Any) -> None:
             "time": _now(),
             "text": clean[:MAX_REASONING_LENGTH],
             "truncated": len(clean) > MAX_REASONING_LENGTH,
+            **(source or {}),
         }
     )
 
@@ -77,11 +80,12 @@ def add_action(
     )
 
 
-def add_skipped_summary(case: Any, turn: int, more: int) -> None:
+def add_skipped_summary(case: Any, turn: int, more: int, source: dict[str, str] | None = None) -> None:
     """One entry for all the skipped calls in a reply that were not saved one by one."""
     add_action(
         case, turn, "", None, "skipped",
         f"{more} more call{'s' if more != 1 else ''} in this reply were also skipped (not saved one by one).",
+        source=source,
     )
 
 

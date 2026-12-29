@@ -18,6 +18,7 @@ the validated arguments returned here, never the raw ones from the model.
 """
 import json
 import math
+import re
 from collections.abc import Mapping
 from typing import Annotated, Any, Literal, get_args
 
@@ -43,6 +44,31 @@ AdPlatform = Literal["meta", "google", "criteo"]
 
 # The same values as plain tuples, so tools.py can list them for Gemini from one source.
 PAYMENT_METHODS: tuple[str, ...] = get_args(PaymentMethod)
+
+# The only causes a model may name. Anything else is not an answer (see NameCause and cause_label).
+CauseLabel = Literal[
+    "network_timeout", "bank_server_error", "insufficient_funds", "card_declined", "other", "unclear"
+]
+CAUSE_LABELS: tuple[str, ...] = get_args(CauseLabel)
+
+_CAUSE_START = re.compile(r"^Cause:\s*([A-Za-z_]+)", re.IGNORECASE)
+_ANY_LABEL = re.compile(r"\b(?:" + "|".join(CAUSE_LABELS) + r")\b", re.IGNORECASE)
+
+
+def cause_label(text: object) -> str | None:
+    """The label from a valid first line "Cause: <one of the six labels>", else None.
+
+    Only the first non-empty line counts. The label must be exactly one of the six, and no second label may follow it on
+    the same line (that would not be one cause). Case is ignored. Nothing is guessed from later lines."""
+    if not isinstance(text, str) or not text.strip():
+        return None
+    first = text.lstrip().split("\n", 1)[0]
+    found = _CAUSE_START.match(first)
+    if not found or found.group(1).lower() not in CAUSE_LABELS:
+        return None
+    if _ANY_LABEL.search(first[found.end():]):
+        return None
+    return found.group(1).lower()
 
 
 class InvalidArguments(ValueError):
@@ -154,6 +180,13 @@ PAYMENT_ACTIONS: dict[str, type[_Arguments]] = {
     "escalate_to_human": EscalateToHuman,
     "mark_unresolved": MarkUnresolved,
 }
+
+class NameCause(_Arguments):
+    cause: CauseLabel
+
+
+# Not an action: the one function of the rules-first agent's version B. It names a cause and does nothing else.
+CAUSE_FUNCTION: dict[str, type[_Arguments]] = {"name_cause": NameCause}
 
 CHECKOUT_ACTIONS: dict[str, type[_Arguments]] = {
     "send_cart_reminder": SendCartReminder,
