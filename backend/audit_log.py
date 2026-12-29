@@ -1,6 +1,6 @@
 """
 Simple JSON-lines audit logger. Every decision the agent makes gets
-written here so you (and later, a judge) can see exactly why the
+written here so anyone can see exactly why the
 agent did what it did, for any transaction, at any time.
 """
 import json

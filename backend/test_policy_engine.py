@@ -1,7 +1,7 @@
 """
 Proves the guardrails actually work, independent of whether the LLM
-ever happens to trigger them in a given batch run. This is arguably
-better evidence for the buildathon rubric than a live example -- it
+ever happens to trigger them in a given batch run. This is
+better evidence than a live example: it
 shows the mechanism is correct by construction, not by luck.
 
 Run with: pytest  (from the backend/ folder)

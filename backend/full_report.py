@@ -1,5 +1,5 @@
 """
-The full-run report (Phase 2): the agent's live runs next to every scripted baseline, on the same cases and seed.
+The full-run report: the agent's live runs next to every scripted baseline, on the same cases and seed.
 
 No network and no key. It reads two saved files in the runs folder (`runs.jsonl` and `replies.jsonl`) and runs the
 baselines again offline through the real engine (`baselines.run_batch`).

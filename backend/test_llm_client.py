@@ -1,5 +1,5 @@
 """
-Phase 2, B1: llm_client.py tested with a fake client (no network, no real waiting).
+llm_client.py tested with a fake client (no network, no real waiting).
 
 Covers the timeout, the retry delay, a daily-limit error, a failed call and the no-fallback setting.
 Anything new is optional, so the existing batch scripts keep their old behaviour by default.

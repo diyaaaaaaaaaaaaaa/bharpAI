@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 import api
 
 client = TestClient(api.app)
-# The results.json that was committed before Phase 1, kept unchanged as a sample of the old format.
+# A results.json saved before actions were held for approval, kept unchanged as a sample of the old format.
 REAL_RESULTS = os.path.join(os.path.dirname(api.__file__), "test_data", "old_results.json")
 
 

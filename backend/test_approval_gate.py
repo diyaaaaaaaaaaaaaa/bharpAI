@@ -1,5 +1,5 @@
 """
-Phase 1, fix 1: approval is checked BEFORE an action runs.
+Approval is checked BEFORE an action runs.
 
 If an action needs human approval, it must never reach the executor. The case stops at
 `pending_approval` and the exact action and arguments are saved on `pending_action`, so

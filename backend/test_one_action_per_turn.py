@@ -1,5 +1,5 @@
 """
-Phase 1, fix 2: one action per turn, and nothing runs once a case is closed.
+One action per turn, and nothing runs once a case is closed.
 
 If the model sends several tool calls in one reply, only the FIRST may run. The rest
 get a "skipped" reply (Gemini needs a reply to every call) and the model gets another

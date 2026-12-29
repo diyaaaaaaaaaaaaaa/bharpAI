@@ -1,5 +1,5 @@
 """
-Phase 2, step A2: the baselines.
+The baselines.
 
 A baseline is a scripted stand-in for the model. It is run through the REAL engine, so it goes
 through the same validation, policy, approval, caps, one-action-per-turn rule and 5-turn limit as the

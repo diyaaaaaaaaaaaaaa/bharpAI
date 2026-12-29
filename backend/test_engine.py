@@ -1,5 +1,5 @@
 """
-Phase 1, commit 9b: one shared engine for both agents.
+One shared engine for both agents.
 
 engine.py owns the loop and the order of the steps (case open -> validate -> policy -> approval
 -> prepare -> execute). A trigger only hands over the functions for each step. These tests check:

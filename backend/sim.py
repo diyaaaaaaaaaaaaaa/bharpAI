@@ -1,5 +1,5 @@
 """
-Seeded simulation (Phase 2): makes every simulated result repeatable.
+Seeded simulation: makes every simulated result repeatable.
 
 Without a seed, `draw` is just `random.random()`, exactly as before. Inside `with seeded(n):` the
 number depends only on (seed, kind, case id, action, how many times that exact draw was made in

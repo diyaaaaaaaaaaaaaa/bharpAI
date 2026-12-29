@@ -1,6 +1,6 @@
 """
 Generates a synthetic batch of failed-payment transactions for
-BharpAI to process (PRD section 10). Run this whenever you want a
+BharpAI to process. Run this whenever you want a
 fresh batch, or tweak COUNT / CAUSES / AMBIGUOUS_STRINGS below to
 reshape it. Re-running gives you a different random batch each time (unless you pass a seed) --
 useful for checking your agent doesn't just get lucky on one dataset.
@@ -12,7 +12,7 @@ import random
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-COUNT = 70  # PRD target: 60-100 cases -- quality over quantity
+COUNT = 70
 
 # Cosmetic-only pools (never touched by diagnosis or policy logic) so
 # the dashboard case list can show something closer to a real ops
@@ -59,9 +59,7 @@ CAUSES = [
 
 # Realistic-looking but genuinely ambiguous raw gateway strings. These
 # exist specifically so the agent has to interpret messy text instead
-# of pattern-matching a clean category -- this is the "AI judgment"
-# criterion in the buildathon rubric, and it's the hardest thing to
-# fake convincingly, so don't skip it.
+# of pattern-matching a clean category.
 AMBIGUOUS_STRINGS = [
     "ERR_502_GW_TIMEOUT_RETRY_LATER",
     "PSP_DECLINE_CODE_51",
@@ -98,8 +96,7 @@ def generate_batch(count: int, seed: int | None = None):
         })
 
     # Inject one deliberate cluster of the same root cause in a row --
-    # simulates an issuer outage (the "payment degradation" pattern
-    # from the PRD), rather than only isolated independent failures.
+    # simulates an issuer outage, rather than only isolated independent failures.
     cluster_start = rng.randint(0, max(count - 8, 0))
     for i in range(cluster_start, min(cluster_start + 6, count)):
         batch[i]["gateway_response"] = "network_timeout"

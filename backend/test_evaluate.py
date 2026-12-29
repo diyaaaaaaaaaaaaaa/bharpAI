@@ -1,5 +1,5 @@
 """
-Phase 2, step A3: the evaluation report (simulated, no live model).
+The evaluation report (simulated, no live model).
 
 What was decided BEFORE any result existed (and is pinned here, so it cannot drift):
   main measure   recovery rate; a case waiting for approval counts as NOT recovered

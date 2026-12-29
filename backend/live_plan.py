@@ -30,7 +30,7 @@ FREEZE_TAG = "phase2-results"             # the tested version: the freeze recor
 # trigger (its tools, policy and approval rule), the limits, the message templates and the payment trigger
 FROZEN_CODE_FILES = ("tools.py", "schemas.py", "policy_engine.py", "engine.py", "checkout_trigger.py", "limits.py",
                      "messages.py", "agent.py")
-FREEZE_VERSIONS = {"payment": "v2", "checkout": "v1"}      # decided 2026-12-24 by the written rule in roadmap.md
+FREEZE_VERSIONS = {"payment": "v2", "checkout": "v1"}      # decided 2026-12-24 by a rule written before the runs
 CHECKOUT_CHECK_PATH = DATA / "checkout_check_sessions.json"
 FULL_CHECK_PATH = DATA / "chk_full_cases.json"
 DRAFTS_DIR = HERE / "prompt_drafts"        # prompt drafts under test (not final: the final one goes to frozen_prompts)

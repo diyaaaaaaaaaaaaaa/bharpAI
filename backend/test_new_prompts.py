@@ -1,5 +1,5 @@
 """
-Phase 2, B2: the new prompts (version 1). Plain text checks, no model, no network.
+The new prompts (version 1). Plain text checks, no model, no network.
 They check what the prompts say, not how a model reacts: that is what the live round measures.
 """
 import csv
@@ -217,7 +217,7 @@ def test_labels_listed_in_the_prompt_are_the_six_the_owner_uses():
     assert tuple(np.LABELS) == tuple(ALLOWED_LABELS)
 
 
-# ---- round 2 review changes ------------------------------------------------------------------------------------------
+# ---- wording changed after review ----------------------------------------------------------------------------------
 
 def test_the_label_paragraph_says_what_the_guide_says_and_does_not_contradict_the_definitions():
     text = np.payment_prompt()

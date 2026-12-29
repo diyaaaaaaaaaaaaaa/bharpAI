@@ -1,5 +1,5 @@
 """
-Dashboard data fixes (commit 7b).
+What a saved case tells the dashboard.
 
   * Each saved payment case carries `retry_limit`, taken from limits.py for that case's cause, so
     the dashboard never hard-codes it. Old results without it show only the attempts.

@@ -1,5 +1,5 @@
 """
-Phase 1, fix 7: a complete, ordered trail of everything that happened on a case (`case.trail`),
+A complete, ordered trail of everything that happened on a case (`case.trail`),
 for both agents.
 
   * reasoning entry: kind, turn, time (UTC), text, truncated. One per turn that had reasoning,

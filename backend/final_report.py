@@ -1,5 +1,5 @@
 """
-The final report (Phase 2): ONE text built from saved data only. No network, no key, no live call.
+The final report: ONE text built from saved data only. No network, no key, no live call.
 
 Sections: diagnosis, reliability, safety, outcome, speed, cost, engineering, then the limits.
 Every figure carries a mark and its sample size, and a 95% interval where one makes sense:

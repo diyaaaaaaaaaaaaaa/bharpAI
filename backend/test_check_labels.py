@@ -1,5 +1,5 @@
 """
-Phase 2, step A4: the labelling file and the script that checks it.
+The labelling file and the script that checks it.
 
 The tests never decide what a label should be. Where a test needs a filled-in file it uses an arbitrary
 rotation of the allowed labels, which only has to be well-formed.

@@ -1,5 +1,5 @@
 """
-Phase 2, B1: what the live test tool would run (the plan), the injection rule, and the frozen old prompts.
+What the live test tool would run (the plan), the injection rule, and the frozen old prompts.
 Nothing here calls a model. Messages and ids come from the repo CSV; its label column is never read.
 """
 import csv

@@ -1,8 +1,8 @@
 """
 Calling Gemini: model fallback chain, per-call timeout, retry with backoff, waiting.
 
-Moved out of agent.py unchanged (commit 9a), so both trigger sources (payment and checkout) and
-the shared loop use one copy. This file knows nothing about payments, checkouts, tools or policy:
+Both trigger sources (payment and checkout) and the shared loop use this one copy.
+This file knows nothing about payments, checkouts, tools or policy:
 the caller passes the contents and the config (system prompt and tools) for each call.
 """
 import re

@@ -1,5 +1,5 @@
 """
-Phase 1, fix 4: business caps. Valid arguments that go over a cap are a POLICY BLOCK
+Business caps. Valid arguments that go over a cap are a POLICY BLOCK
 (not action_invalid): they count as a guardrail block and the model is told why.
 A value is never reduced to fit. Policy runs before approval, so an over-cap action can
 never become pending_approval.

@@ -23,12 +23,11 @@ What it deliberately reuses rather than re-derives:
     policy, approval rule, executor, prompt and first message.
   - llm_client.py (used by the engine): the model-fallback-chain +
     per-call-timeout + backoff machinery. That plumbing is fragile
-    infrastructure that took real debugging to get right (see the
-    payment engine's "what broke" story) -- a second trigger source
+    infrastructure that took real debugging to get right -- a second trigger source
     shouldn't have to re-learn those lessons from scratch just because
     it needs a different tool schema and prompt.
-  - audit_log.log_event: the same JSON-lines audit trail, so a judge
-    (or you) can see payment-recovery and checkout-recovery decisions
+  - audit_log.log_event: the same JSON-lines audit trail, so
+    payment-recovery and checkout-recovery decisions can be seen
     interleaved in one place, tagged by trigger, instead of two
     disconnected logs.
 
@@ -94,8 +93,8 @@ class CheckoutSession:
     minutes_since_dropoff: int
     # Sometimes a clean stage name, sometimes a messy raw session-log
     # string -- mirrors generate_dataset.py's ambiguous gateway
-    # strings, for the same reason: the "AI judgment" rubric criterion
-    # is about interpreting messy signals, not matching a clean enum.
+    # strings, for the same reason: the agent has to interpret messy
+    # signals, not just match a clean enum.
     session_signal: str = ""
 
 

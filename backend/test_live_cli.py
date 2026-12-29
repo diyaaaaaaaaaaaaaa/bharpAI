@@ -1,5 +1,5 @@
 """
-Phase 2, B1: the live test tool's commands, run end to end against a FAKE client (no network, no real key).
+The live test tool's commands, run end to end against a FAKE client (no network, no real key).
 
 The tool is driven through live_test.main(...) with a fake clock, fake input and a fake client factory.
 Nothing here can reach Gemini: the conftest blocks the network and the key.
@@ -328,7 +328,7 @@ def test_every_live_request_uses_the_pinned_model_and_never_a_fallback(tmp_path)
     assert {e["model"] for e in sent} == {"gemini-3.5-flash-lite"}
 
 
-# ---- B2: dev round 1, the reading file, the score and the key check ------------------------------
+# ---- dev round 1, the reading file, the score and the key check ------------------------------
 
 LABELS = ["network_timeout", "bank_server_error", "insufficient_funds", "card_declined", "other", "unclear"]
 
@@ -494,7 +494,7 @@ def test_check_key_can_also_check_extra_files_and_needs_the_key_to_exist(tmp_pat
     assert code == lt.EXIT_CONFIG and FAKE_KEY not in capsys.readouterr().out
 
 
-# ---- B2: round 2 (the same 30 dev messages, the new payment prompt v1) and the action report -----
+# ---- dev round 2 (the same 30 dev messages, the new payment prompt v1) and the action report -----
 
 def done_round_one(tmp_path, clock):
     drive(tmp_path, ["run", "--stage", "first3"], replies(3), clock=clock)

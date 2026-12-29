@@ -1,5 +1,5 @@
 """
-Reading file, score and key scan for the live test tool (Phase 2, B2). No network, no key needed (except the key scan).
+Reading file, score and key scan for the live test tool. No network, no key needed (except the key scan).
 
   export_reading   a shuffled file for the owner to read: new ids, the agent's reasoning and an empty label column.
                    It holds no message and no correct label. A map from the new ids back to the messages stays in

@@ -1,5 +1,5 @@
 """
-Test helpers for the live test tool (B1). No network: every "Gemini" here is a script.
+Test helpers for the live test tool. No network: every "Gemini" here is a script.
 
   FakeClock       time that only moves when something sleeps (or the test moves it)
   reply(...)      a real GenerateContentResponse (text and/or one function call, with token counts)
@@ -12,7 +12,7 @@ from typing import Any
 
 from google.genai import types
 
-FAKE_KEY = "AIzaSyFAKE-KEY-for-tests-0123456789abcdef"
+FAKE_KEY = "test-key-not-real"
 
 
 def utc(year: int, month: int, day: int, hour: int = 0, minute: int = 0, second: int = 0) -> datetime:

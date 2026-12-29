@@ -1,8 +1,7 @@
 """
 The PolicyEngine: deterministic guardrails.
 These rules are NEVER decided by the LLM. This is the layer that
-makes every money-adjacent action explainable, bounded and gated --
-exactly what the buildathon rubric is grading you on. Keep this file
+makes every money-adjacent action explainable, bounded and gated. Keep this file
 pure Python, no API calls, ever.
 """
 
@@ -31,8 +30,7 @@ from limits import (
 # at status "pending_approval", the exact action and arguments are
 # saved on case.pending_action, and the request is recorded on the case
 # (approval_flags), logged to the audit trail and shown on the
-# dashboard. (There is no approval queue to act on it yet -- that is
-# Phase 4.) This is a second, independent axis from allowed/blocked:
+# dashboard. (There is no approval queue to act on it yet.) This is a second, independent axis from allowed/blocked:
 # policy is checked first, and only an allowed action can then wait.
 #
 # An amount that is not a real number above zero (NaN, zero, negative,

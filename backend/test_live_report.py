@@ -1,5 +1,5 @@
 """
-Phase 2, B2: the reading file export, the score, and the key scan. FAKE data only: invented messages, invented
+The reading file export, the score, and the key scan. FAKE data only: invented messages, invented
 labels, invented replies. Nothing here touches the owner's labelled files or the network.
 """
 import csv

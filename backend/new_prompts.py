@@ -7,7 +7,7 @@ Every number in the text is read from limits.py when the prompt is built, so a c
 no number can drift or be forgotten. The prompt only INFORMS the model about the limits: the policy engine, the
 argument checks and the approval rules enforce them, and a model that ignores the prompt gets the action rejected.
 
-What changed from the old prompts, and why, is in the Phase 2 B2 note of roadmap.md. The text is also kept as files in
+The text is also kept as files in
 prompt_drafts/ (the exact text sent in round 2); a test checks that the files equal what this module builds.
 """
 import limits as L

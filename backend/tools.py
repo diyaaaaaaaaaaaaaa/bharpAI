@@ -1,7 +1,7 @@
 """
-The Action Registry (PRD section 6).
+The Action Registry.
 This is the ONLY set of actions the agent is allowed to choose from.
-`TOOLS` is the schema we hand to the Claude API so it knows what it
+`TOOLS` is the schema we hand to Gemini so it knows what it
 can call and with what arguments. `execute_tool` is the code that
 ACTUALLY performs the action -- the model never touches this
 directly. It only ever requests a call; your code decides whether to
@@ -116,9 +116,8 @@ TOOLS: list[dict[str, Any]] = [
 ]
 
 # Rough, made-up probabilities that a retry succeeds, per root cause.
-# This is a placeholder for the MVP so you can see believable behavior
-# today. On Day 2 you'll replace this with logic tied to your real
-# synthetic dataset design.
+# Invented, not measured from real payments: they only allow strategies to
+# be compared with each other.
 RETRY_SUCCESS_ODDS = {
     "insufficient_funds": 0.35,
     "network_timeout": 0.70,
@@ -136,10 +135,9 @@ MESSAGE_SUCCESS_PROBABILITY = 0.30      # sent a nudge, customer responded and p
 
 def execute_tool(name: str, tool_input: dict, case) -> dict:
     """
-    The real execution layer. In production this would call an actual
-    payment gateway, SMS/WhatsApp API, etc. For the hackathon this
-    simulates a realistic outcome so you can measure a genuine
-    recovery rate instead of hardcoding success.
+    The execution layer, simulated. In production this would call an actual
+    payment gateway, SMS/WhatsApp API, etc. Here it draws an outcome from
+    the odds above instead of hardcoding success.
     """
     if name == "retry_payment":
         gateway_response = case.transaction.gateway_response

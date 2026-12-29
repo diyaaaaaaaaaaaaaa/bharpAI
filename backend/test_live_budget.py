@@ -1,5 +1,5 @@
 """
-Phase 2, B1: every limit of the live test tool, tested with a fake clock (no waiting, no network).
+Every limit of the live test tool, tested with a fake clock (no waiting, no network).
 
 Limits (own limits sit below Google's): 450 a day, 10 a minute, 2,500 in total, 150,000 tokens a minute,
 6.5 seconds between calls, nothing sent in the last 2 minutes before Pacific midnight.

@@ -1,5 +1,5 @@
 """
-Validation of everything the model proposes (Phase 1).
+Validation of everything the model proposes.
 
 The model only ever PROPOSES an action. Before policy, approval or the executor see it,
 the name and arguments are checked here with Pydantic. Rules:

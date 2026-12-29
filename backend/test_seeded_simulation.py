@@ -1,5 +1,5 @@
 """
-Phase 2, step A1: a seed makes the whole simulation repeatable.
+A seed makes the whole simulation repeatable.
 
 The seed covers the generated dataset AND every simulated outcome (retry, message, alternate
 method, reminder, discount, ad), for both agents. Three promises are tested:

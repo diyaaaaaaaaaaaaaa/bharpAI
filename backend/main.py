@@ -109,9 +109,8 @@ def main():
     total = len(results)
 
     # Guardrail activations -- every time the PolicyEngine blocked a
-    # proposed action, across the whole batch. This is the PRD's §12
-    # "guardrail activations" headline metric and the data source for
-    # the dashboard's guardrail panel (§11).
+    # proposed action, across the whole batch. Shown in the
+    # dashboard's "Blocked by policy" panel.
     guardrail_activations = sum(len(c.guardrail_blocks) for c in results)
     cases_with_a_block = sum(1 for c in results if c.guardrail_blocks)
 
@@ -119,7 +118,8 @@ def main():
     # because the transaction amount exceeded the policy threshold (see
     # policy_engine.APPROVAL_THRESHOLD_AMOUNT). Same pattern as the
     # guardrail count above, kept as its own metric since it's a
-    # separate axis (allowed-but-flagged, not blocked).
+    # separate axis: policy allowed the action, but it was held for a
+    # person and did not run.
     approval_activations = sum(len(c.approval_flags) for c in results)
     cases_requiring_approval = sum(1 for c in results if c.approval_flags)
 
@@ -148,8 +148,8 @@ def main():
     print(f"\nNaive retry-only baseline on same batch: {baseline_avg:.1f}/{total} ({baseline_avg/total:.0%})")
     print(f"BharpAI resolved rate:                   {resolved}/{total} ({resolved/total:.0%})")
 
-    # Money-at-risk / recovered totals -- useful headline numbers for
-    # the pitch deck and dashboard command center.
+    # Money-at-risk / recovered totals -- headline numbers for
+    # the dashboard.
     at_risk_amount = sum(r.transaction.amount for r in results)
     recovered_amount = sum(r.transaction.amount for r in results if r.status == "resolved")
 
@@ -158,7 +158,7 @@ def main():
 
     # Revenue leakage category breakdown -- same data you already have
     # per case, just grouped by root cause instead of left flat. Lets
-    # the dashboard/pitch show *where* the money at risk actually
+    # the dashboard show *where* the money at risk actually
     # concentrates, not just the aggregate total.
     breakdown: defaultdict[str, dict[str, float]] = defaultdict(
         lambda: {"total": 0, "resolved": 0, "amount_at_risk": 0.0, "amount_recovered": 0.0}
@@ -193,7 +193,7 @@ def main():
         )
 
     # Write structured results for the dashboard/API to read -- this
-    # is what api.py serves, so the demo never needs to re-call the LLM.
+    # is what api.py serves, so the dashboard never needs to re-call the LLM.
     output = {
         "summary": {
             "total": total,

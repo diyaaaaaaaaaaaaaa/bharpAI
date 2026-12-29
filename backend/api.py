@@ -3,9 +3,9 @@ Minimal API serving BharpAI's results to a dashboard. Deliberately
 does NOT call the LLM live -- it reads results.json (payments) and
 checkout_results.json (checkouts). The committed files are the saved
 evaluation run, written by build_dashboard.py; main.py and
-checkout_trigger.py overwrite them after a live batch run. This keeps your dashboard demo fast,
-free, and reproducible instead of depending on live API latency (and
-quota) while a judge is watching.
+checkout_trigger.py overwrite them after a live batch run. This keeps the dashboard fast,
+free, and reproducible instead of depending on live API latency and
+quota.
 
 Run with:  uvicorn api:app --reload
 Then open: http://localhost:8000/docs  (auto-generated API explorer)
@@ -22,8 +22,8 @@ app = FastAPI(title="BharpAI API")
 # development, e.g. localhost:5173) to call this API from the browser.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # fine for a hackathon demo; tighten if this
-                          # ever goes further than that
+    allow_origins=["*"],  # fine for synthetic, read-only data on a local machine;
+                          # tighten before serving anything real
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -102,10 +102,9 @@ def get_case_detail(transaction_id: str):
 def get_guardrail_activations():
     """
     Every blocked action across the whole batch, flattened and tagged
-    with the transaction_id it happened on. This is the "trust" proof
-    the PRD's guardrail panel (§11) calls for -- a judge should be
-    able to open this and see the PolicyEngine actually intervening,
-    without digging through 70 nested case objects to find it.
+    with the transaction_id it happened on. It shows where the
+    PolicyEngine actually intervened, without digging through 70 nested
+    case objects to find it.
     """
     cases = _load_results()["cases"]
     activations = []

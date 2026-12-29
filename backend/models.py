@@ -1,8 +1,7 @@
 """
 Data models for BharpAI.
-Plain dataclasses on purpose -- no ORM, no database yet. You want to
-be able to print(case) and read it while you're learning how the
-agent behaves, before you add any real persistence.
+Plain dataclasses on purpose -- no ORM, no database yet, so a case can be
+printed and read as it is.
 """
 from dataclasses import dataclass, field
 
@@ -34,8 +33,7 @@ class RecoveryCase:
     history: list = field(default_factory=list)
     # Every action the PolicyEngine blocked for this case -- each entry
     # is {"action": ..., "input": ..., "reason": ...}. This is the data
-    # behind the PRD's "guardrail activations" metric (§12) and the
-    # dashboard's guardrail panel (§11). Without this field there's no
+    # behind the dashboard's "Blocked by policy" panel. Without this field there's no
     # way to prove the gating in policy_engine.py is doing anything --
     # it just silently disappears into the audit log text file.
     guardrail_blocks: list = field(default_factory=list)
@@ -43,8 +41,8 @@ class RecoveryCase:
     # because the transaction amount exceeded the policy threshold
     # (see policy_engine.APPROVAL_THRESHOLD_AMOUNT). Each entry is
     # {"action": ..., "input": ..., "amount": ...}. This is separate
-    # from guardrail_blocks: an approval flag never blocks the action,
-    # it documents that a human would have signed off in production.
+    # from guardrail_blocks: policy allowed the action, but it is held for
+    # a human and has not run (see pending_action).
     approval_flags: list = field(default_factory=list)
     # Set when an action needs human approval: {"action": ..., "input": ...}.
     # The action has NOT run. Status is "pending_approval" until a human decides.

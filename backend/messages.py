@@ -14,8 +14,8 @@ Amounts are written "Rs. 1,23,456.00": the rupee sign is not in the GSM-7 charac
 would cut an SMS from 160 characters to 70. SMS text is checked for GSM-7 and length (some
 characters count as two) after the fields are filled in.
 
-Phase 5 (see roadmap): check India's SMS template registration rules, and check the real payment
-status right before sending. Discount delivery is also Phase 5: today the server only creates the code.
+Before any real message is sent: check India's SMS template registration rules, and check the real
+payment status right before sending. Discount codes are not delivered yet: the server only creates them.
 """
 import re
 import secrets

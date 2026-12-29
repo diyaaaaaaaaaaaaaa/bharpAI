@@ -1,6 +1,6 @@
 """
-The "dumb" baseline the PRD promises to compare against: no diagnosis, just retry every failed
-payment once. It now runs through the real engine (policy, approval, caps), with the seeded
+The simplest baseline: no diagnosis, just retry every failed
+payment once. It runs through the real engine (policy, approval, caps), with the seeded
 simulation, as the "retry_once" baseline in baselines.py. There is no second "retry once"
 implementation. The rules of every baseline are in baseline_rules.py.
 

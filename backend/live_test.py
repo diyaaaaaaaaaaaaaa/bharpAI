@@ -1,5 +1,5 @@
 """
-The live test tool (Phase 2, B1): the only place that sends real calls to Gemini, and only when the OWNER runs it.
+The live test tool: the only place that sends real calls to Gemini, and only when the OWNER runs it.
 
     python live_test.py plan [--stage NAME] [--all]     the dry run: every stage, every call, the totals (no key)
     python live_test.py status                          calls used and left (today and in total)

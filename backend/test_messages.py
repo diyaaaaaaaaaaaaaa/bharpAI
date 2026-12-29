@@ -1,5 +1,5 @@
 """
-Phase 1, fix 5: the model never writes customer text and never invents discount codes.
+The model never writes customer text and never invents discount codes.
 
   * The model picks a template ID and a channel. The server fills in the wording from an
     approved list of fields (business name, link, amount). Anything else is action_invalid.
@@ -423,7 +423,7 @@ def test_a_discount_that_runs_gets_a_server_made_code(code_spy, sim_outcome):
     case, spy = _run(run_checkout, make_checkout_case, [call], checkout_spy, cart_value=1000.0)
     _, args, _ = spy.calls[0]
     assert args["code"] == code_spy[0] and re.match(r"^BH-[A-HJ-NP-Z2-9]{10}$", args["code"])
-    # the history keeps the masked code only (changed in commit 7: the API has no login yet)
+    # the history keeps the masked code only (the API has no login yet)
     assert case.history[0]["result"]["code"] == messages.mask_code(args["code"])
     assert len(code_spy) == 1
 

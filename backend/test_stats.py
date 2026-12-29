@@ -1,5 +1,5 @@
 """
-Phase 2, step A3: the interval code, checked against values worked out by hand
+The interval code, checked against values worked out by hand
 (and, for the 95% coverage, against a simulation whose true answer is known).
 """
 import math

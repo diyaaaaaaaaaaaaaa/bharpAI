@@ -1,5 +1,5 @@
 """
-Phase 1, fix 3: every model-proposed action is validated BEFORE policy, approval or
+Every model-proposed action is validated BEFORE policy, approval or
 execution. Order: case still open -> validate -> policy -> approval -> execute.
 
 Invalid arguments never run, never end the case, and are logged as `action_invalid`

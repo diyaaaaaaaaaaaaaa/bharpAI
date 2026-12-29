@@ -1,5 +1,5 @@
 """
-Phase 2, B1: saved replies, replay, and the API key (it must never appear anywhere).
+Saved replies, replay, and the API key (it must never appear anywhere).
 """
 import json
 
@@ -8,16 +8,16 @@ import pytest
 import live_store as ls
 from live_fakes import FAKE_KEY, reply
 
-REAL_LOOKING_KEY = "AIzaSyDifferentKey_abcdefghijklmnopqrstuvwxyz1"
+KEY_SHAPED = "AIza" + "-not-a-real-key" * 3      # the scrubber looks for this shape: AIza and 20 or more characters
 
 
 # ---- keeping the key out --------------------------------------------------------------------------------------
 
 def test_the_scrubber_removes_the_exact_key_and_anything_shaped_like_a_google_key():
     scrub = ls.Scrubber(FAKE_KEY)
-    text = f"url?key={REAL_LOOKING_KEY}&x=1 header {FAKE_KEY} and {REAL_LOOKING_KEY}"
+    text = f"url?key={KEY_SHAPED}&x=1 header {FAKE_KEY} and {KEY_SHAPED}"
     clean = scrub.text(text)
-    assert FAKE_KEY not in clean and REAL_LOOKING_KEY not in clean and "key=" in clean
+    assert FAKE_KEY not in clean and KEY_SHAPED not in clean and "key=" in clean
 
 
 def test_the_scrubber_cleans_nested_data_and_leaves_other_values_alone():
@@ -27,7 +27,7 @@ def test_the_scrubber_cleans_nested_data_and_leaves_other_values_alone():
 
 
 def test_the_scrubber_without_a_key_still_catches_key_shaped_text():
-    assert REAL_LOOKING_KEY not in ls.Scrubber(None).text(f"oops {REAL_LOOKING_KEY}")
+    assert KEY_SHAPED not in ls.Scrubber(None).text(f"oops {KEY_SHAPED}")
 
 
 def test_the_key_is_read_from_the_env_file(tmp_path):

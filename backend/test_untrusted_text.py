@@ -1,6 +1,6 @@
 # ruff: noqa: E501
 """
-Phase 1, fix 8: text from outside is untrusted.
+Text from outside is untrusted.
 
 gateway_response, session_signal, drop_off_stage, device_type and all IDs reach the model only
 inside ONE clearly marked data block in the user message:

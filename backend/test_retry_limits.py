@@ -1,5 +1,5 @@
 """
-Phase 1, fix 6: how many retries a case may have depends on WHY the payment failed, taken from
+How many retries a case may have depends on WHY the payment failed, taken from
 the raw gateway_response, never from the model's own diagnosis.
 
   network_timeout 3, bank_server_error 3, insufficient_funds 1, card_declined 1,
