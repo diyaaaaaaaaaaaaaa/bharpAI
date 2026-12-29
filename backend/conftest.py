@@ -4,6 +4,7 @@ or touch the network. This file enforces all three, so a mistake fails loudly.
 """
 import os
 import socket
+from collections.abc import Mapping
 
 import pytest
 
@@ -47,6 +48,23 @@ def _audit_log_in_tmp(monkeypatch, tmp_path):
     import audit_log
 
     monkeypatch.setattr(audit_log, "LOG_PATH", str(tmp_path / "audit_log.jsonl"))
+
+
+def require_tag(problem: str | None, environ: Mapping[str, str]) -> None:
+    """No problem: carry on. Otherwise skip with the reason, except in CI, where a skip would hide a lost check."""
+    if problem is None:
+        return
+    if environ.get("CI", "").lower() not in ("", "0", "false"):          # GitHub Actions sets CI=true
+        pytest.fail(f"must not be skipped in CI: {problem}", pytrace=False)
+    pytest.skip(problem)
+
+
+@pytest.fixture
+def tested_version_tag() -> None:
+    """For a test that reads the tested version (the tag phase2-results) from git."""
+    import live_plan
+
+    require_tag(live_plan.tag_problem(), os.environ)
 
 
 @pytest.fixture

@@ -183,9 +183,29 @@ def code_hashes() -> dict[str, str | None]:
     return found
 
 
+def _git(*args: str) -> "subprocess.CompletedProcess[bytes]":
+    try:
+        return subprocess.run(["git", *args], cwd=HERE, capture_output=True)
+    except FileNotFoundError:
+        raise RuntimeError(f"git is not installed, so the tag {FREEZE_TAG} cannot be read: install git, then run "
+                           "`git fetch --tags` in a git clone") from None
+
+
+def tag_problem() -> str | None:
+    """Why FREEZE_TAG cannot be read here, or None when it can. Checks the tag only, not the files in it."""
+    try:
+        found = _git("rev-parse", "--verify", "--quiet", f"refs/tags/{FREEZE_TAG}^{{commit}}")
+    except RuntimeError as error:
+        return str(error)
+    if found.returncode == 0:
+        return None
+    return (f"the git tag {FREEZE_TAG} is not here (a zip download has no git history, and a clone can lack tags): "
+            "run `git fetch --tags` in a git clone")
+
+
 def tagged_file(name: str) -> bytes:
     """A backend file as it was at FREEZE_TAG (read from git, nothing is checked out)."""
-    result = subprocess.run(["git", "show", f"{FREEZE_TAG}:backend/{name}"], cwd=HERE, capture_output=True)
+    result = _git("show", f"{FREEZE_TAG}:backend/{name}")
     if result.returncode != 0:
         raise RuntimeError(f"cannot read {name} at tag {FREEZE_TAG}: run `git fetch --tags` in a git checkout")
     return result.stdout

@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+import conftest
 import limits
 import live_plan
 import messages
@@ -202,7 +203,7 @@ def test_the_agents_use_the_tested_prompts_payment_v2_and_checkout_v1():
     assert SYSTEM_PROMPT == PAYMENT_TRIGGER.config.system_instruction
 
 
-def test_the_old_prompts_stay_as_text_files_for_the_comparison_runs():
+def test_the_old_prompts_stay_as_text_files_for_the_comparison_runs(tested_version_tag):
     old_code = live_plan.tagged_file("prompts.py").decode("utf-8").replace("\r\n", "\n")
     assert old_prompt("payment") in old_code
     assert old_prompt("checkout") in live_plan.tagged_file("checkout_trigger.py").decode("utf-8").replace("\r\n", "\n")
@@ -287,7 +288,7 @@ def test_the_next_step_is_always_in_the_next_reply_and_never_two_actions_in_one_
 
 # ---- after the freeze the prompts cannot change ---------------------------------------------------------------------
 
-def test_the_freeze_record_agrees_with_the_frozen_files_and_with_the_code_at_the_tag():
+def test_the_freeze_record_agrees_with_the_frozen_files_and_with_the_code_at_the_tag(tested_version_tag):
     """The freeze is over: today's code may change. The record is checked against the tagged, tested version."""
     record = live_plan.read_freeze()
     assert record is not None
@@ -305,6 +306,44 @@ def test_a_tag_that_is_not_there_is_an_error_that_says_how_to_get_it(monkeypatch
     monkeypatch.setattr(live_plan, "FREEZE_TAG", "no-such-tag")
     with pytest.raises(RuntimeError, match="git fetch --tags"):
         live_plan.tagged_code_hashes()
+
+
+# ---- without git or the tag: skip on a normal machine, fail in CI ----------------------------------------------------
+
+def no_git_program(*args, **kwargs):
+    raise FileNotFoundError("git")
+
+
+def test_the_tag_check_says_what_is_missing_and_how_to_get_it(monkeypatch):
+    monkeypatch.setattr(live_plan, "FREEZE_TAG", "no-such-tag")
+    problem = live_plan.tag_problem()
+    assert problem is not None and "no-such-tag" in problem and "git fetch --tags" in problem
+    monkeypatch.setattr(live_plan.subprocess, "run", no_git_program)
+    problem = live_plan.tag_problem()
+    assert problem is not None and "git is not installed" in problem
+
+
+def test_reading_the_tag_without_the_git_program_is_the_same_clear_error(monkeypatch):
+    monkeypatch.setattr(live_plan.subprocess, "run", no_git_program)
+    with pytest.raises(RuntimeError, match="git is not installed"):
+        live_plan.tagged_file("prompts.py")
+
+
+@pytest.mark.parametrize("environ", [{}, {"CI": ""}, {"CI": "false"}])
+def test_a_missing_tag_skips_the_test_outside_ci_and_gives_the_reason(environ):
+    with pytest.raises(pytest.skip.Exception, match="the tag is missing"):
+        conftest.require_tag("the tag is missing", environ)
+
+
+@pytest.mark.parametrize("environ", [{"CI": "true"}, {"CI": "1"}])
+def test_a_missing_tag_fails_the_test_in_ci_and_never_skips_it(environ):
+    with pytest.raises(pytest.fail.Exception, match="the tag is missing"):
+        conftest.require_tag("the tag is missing", environ)
+
+
+@pytest.mark.parametrize("environ", [{}, {"CI": "true"}])
+def test_the_test_runs_when_the_tag_is_there(environ):
+    conftest.require_tag(None, environ)
 
 
 # ---- payment prompt v2: the one change before the freeze (retry rule and "After a tool reply" only) ------------------
