@@ -1,5 +1,5 @@
 """
-Builds the dashboard data from the saved full run (`full-new-1`), with no key, no network and no model call.
+Builds the dashboard data from the full run in saved_runs/ (`full-new-1`), with no key, no network and no model call.
 
   results.json            the 70 payment cases
   checkout_results.json   the 40 checkout cases
@@ -29,6 +29,7 @@ import limits  # noqa: E402
 import live_plan  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
+DEFAULT_RUNS_DIR = HERE / "saved_runs"      # the cleaned copy in the repo (see clean_runs.py)
 
 
 class CannotBuild(Exception):
@@ -181,7 +182,7 @@ def build(runs_dir: Path | str, payment_rows: list[dict[str, Any]],
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Build the dashboard data from the saved full run. No model call.")
-    parser.add_argument("--runs-dir", type=Path, default=HERE / "live_runs")
+    parser.add_argument("--runs-dir", type=Path, default=DEFAULT_RUNS_DIR)
     parser.add_argument("--out-dir", type=Path, default=HERE)
     args = parser.parse_args(argv)
     rows = live_plan.full_rows()
