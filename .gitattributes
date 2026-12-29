@@ -1,0 +1,3 @@
+# The tests compare these prompts byte for byte, so they keep LF line endings on every system.
+backend/frozen_prompts/*.txt text eol=lf
+backend/prompt_drafts/*.txt text eol=lf
