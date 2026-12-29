@@ -1,58 +1,138 @@
 {
   "summary": {
+    "run": {
+      "stage": "full-new-1",
+      "date": "2026-12-24",
+      "model": "gemini-3.5-flash-lite",
+      "seed": 101,
+      "simulated_outcomes": true,
+      "synthetic_cases": true
+    },
     "total": 70,
-    "resolved": 42,
-    "escalated": 9,
-    "unresolved": 19,
+    "resolved": 34,
+    "escalated": 15,
+    "unresolved": 5,
     "errored": 0,
+    "pending_approval": 16,
     "amount_at_risk": 266150.86,
-    "amount_recovered": 161185.17,
-    "baseline_avg_resolved": 31.95,
-    "guardrail_activations": 0,
-    "cases_with_a_guardrail_block": 0,
-    "approval_activations": 20,
-    "cases_requiring_approval": 19,
+    "amount_recovered": 106295.24,
+    "guardrail_activations": 1,
+    "cases_with_a_guardrail_block": 1,
+    "approval_activations": 16,
+    "cases_requiring_approval": 16,
     "approval_threshold_amount": 5000,
+    "strategies": [
+      {
+        "name": "agent",
+        "cases": 70,
+        "recovered": 34,
+        "low": 0.372456823827,
+        "high": 0.600458172597,
+        "contacts": 38,
+        "waiting": 16,
+        "escalated": 15
+      },
+      {
+        "name": "retry_once",
+        "cases": 70,
+        "recovered": 21,
+        "low": 0.205364567385,
+        "high": 0.415445382562,
+        "contacts": 0,
+        "waiting": 21,
+        "escalated": 0,
+        "agent_minus_this": {
+          "points": 0.18571428571428572,
+          "low": 0.07707976649890093,
+          "high": 0.2867167243446713
+        }
+      },
+      {
+        "name": "retry_to_limit",
+        "cases": 70,
+        "recovered": 28,
+        "low": 0.293340805736,
+        "high": 0.517064169238,
+        "contacts": 0,
+        "waiting": 21,
+        "escalated": 0,
+        "agent_minus_this": {
+          "points": 0.08571428571428569,
+          "low": -0.02377693947756368,
+          "high": 0.19115675143910227
+        }
+      },
+      {
+        "name": "rule_per_cause",
+        "cases": 70,
+        "recovered": 40,
+        "low": 0.454776266738,
+        "high": 0.680648751138,
+        "contacts": 35,
+        "waiting": 17,
+        "escalated": 3,
+        "agent_minus_this": {
+          "points": -0.08571428571428569,
+          "low": -0.15894976238053965,
+          "high": -0.009624945367249144
+        }
+      },
+      {
+        "name": "try_every_action",
+        "cases": 70,
+        "recovered": 50,
+        "low": 0.599495819546,
+        "high": 0.806779234082,
+        "contacts": 83,
+        "waiting": 10,
+        "escalated": 0,
+        "agent_minus_this": {
+          "points": -0.2285714285714286,
+          "low": -0.32079376254951913,
+          "high": -0.12781632501260937
+        }
+      }
+    ],
     "leakage_breakdown": [
       {
         "category": "insufficient_funds",
         "total": 18,
-        "resolved": 5,
-        "recovery_rate": 0.2777777777777778,
+        "resolved": 8,
+        "recovery_rate": 0.4444444444444444,
         "amount_at_risk": 75516.54,
-        "amount_recovered": 23696.06
+        "amount_recovered": 31740.39
       },
       {
         "category": "network_timeout",
         "total": 20,
-        "resolved": 15,
-        "recovery_rate": 0.75,
+        "resolved": 14,
+        "recovery_rate": 0.7,
         "amount_at_risk": 56202.04,
-        "amount_recovered": 45112.12
+        "amount_recovered": 29931.5
       },
       {
         "category": "bank_server_error",
         "total": 13,
-        "resolved": 13,
-        "recovery_rate": 1.0,
+        "resolved": 7,
+        "recovery_rate": 0.5384615384615384,
         "amount_at_risk": 51134.61,
-        "amount_recovered": 51134.61
+        "amount_recovered": 24467.31
       },
       {
         "category": "card_declined",
         "total": 11,
-        "resolved": 6,
-        "recovery_rate": 0.5454545454545454,
+        "resolved": 4,
+        "recovery_rate": 0.36363636363636365,
         "amount_at_risk": 46950.25,
-        "amount_recovered": 29767.22
+        "amount_recovered": 16001.33
       },
       {
         "category": "ambiguous_error",
         "total": 8,
-        "resolved": 3,
-        "recovery_rate": 0.375,
+        "resolved": 1,
+        "recovery_rate": 0.125,
         "amount_at_risk": 36347.42,
-        "amount_recovered": 11475.16
+        "amount_recovered": 4154.71
       }
     ]
   },
@@ -62,149 +142,67 @@
       "customer_id": "CUST6529",
       "amount": 1855.94,
       "gateway_response": "card_declined",
-      "status": "escalated",
       "attempts_made": 0,
-      "messages_sent": 1,
-      "history": [
-        {
-          "action": "offer_alt_method",
-          "result": {
-            "status": "offered_no_response",
-            "methods": [
-              "upi",
-              "wallet",
-              "netbanking"
-            ]
-          }
-        },
-        {
-          "action": "send_recovery_message",
-          "result": {
-            "status": "sent_no_response",
-            "channel": "sms"
-          }
-        },
-        {
-          "action": "escalate_to_human",
-          "result": {
-            "status": "escalated"
-          }
-        }
-      ],
+      "messages_sent": 0,
+      "retry_limit": 1,
+      "status": "unresolved",
+      "close_reason": "model_ended_turn_without_further_action",
       "guardrail_blocks": [],
-      "approval_flags": []
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:10:06.235350+00:00",
+          "text": "Cause: card_declined\nThe gateway response explicitly states \"card_declined\", indicating the card or issuer refused the transaction.",
+          "truncated": false
+        }
+      ]
     },
     {
       "transaction_id": "TXN0002",
       "customer_id": "CUST3435",
       "amount": 2946.6,
       "gateway_response": "insufficient_funds",
-      "status": "unresolved",
       "attempts_made": 0,
-      "messages_sent": 0,
-      "history": [],
-      "guardrail_blocks": [],
-      "approval_flags": []
-    },
-    {
-      "transaction_id": "TXN0003",
-      "customer_id": "CUST8304",
-      "amount": 4851.52,
-      "gateway_response": "insufficient_funds",
-      "status": "resolved",
-      "attempts_made": 0,
-      "messages_sent": 0,
-      "history": [
-        {
-          "action": "offer_alt_method",
-          "result": {
-            "status": "payment_completed",
-            "methods": [
-              "upi",
-              "wallet",
-              "netbanking"
-            ]
-          }
-        }
-      ],
-      "guardrail_blocks": [],
-      "approval_flags": []
-    },
-    {
-      "transaction_id": "TXN0004",
-      "customer_id": "CUST8752",
-      "amount": 3800.93,
-      "gateway_response": "AUTH_FAILED_UNKNOWN_REASON",
+      "messages_sent": 1,
+      "retry_limit": 1,
       "status": "escalated",
-      "attempts_made": 1,
-      "messages_sent": 0,
-      "history": [
+      "close_reason": "",
+      "guardrail_blocks": [],
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
         {
-          "action": "retry_payment",
-          "result": {
-            "status": "failed",
-            "delay_minutes": 15
-          }
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:10:11.664492+00:00",
+          "text": "Cause: insufficient_funds\nThe gateway response explicitly states \"insufficient_funds\".\n",
+          "truncated": false
         },
         {
-          "action": "escalate_to_human",
-          "result": {
-            "status": "escalated"
-          }
-        }
-      ],
-      "guardrail_blocks": [],
-      "approval_flags": []
-    },
-    {
-      "transaction_id": "TXN0005",
-      "customer_id": "CUST2524",
-      "amount": 4853.98,
-      "gateway_response": "insufficient_funds",
-      "status": "resolved",
-      "attempts_made": 0,
-      "messages_sent": 0,
-      "history": [
-        {
-          "action": "offer_alt_method",
-          "result": {
-            "status": "payment_completed",
-            "methods": [
-              "upi",
-              "wallet",
-              "netbanking"
-            ]
-          }
-        }
-      ],
-      "guardrail_blocks": [],
-      "approval_flags": []
-    },
-    {
-      "transaction_id": "TXN0006",
-      "customer_id": "CUST8783",
-      "amount": 7879.84,
-      "gateway_response": "insufficient_funds",
-      "status": "resolved",
-      "attempts_made": 0,
-      "messages_sent": 0,
-      "history": [
-        {
-          "action": "offer_alt_method",
-          "result": {
-            "status": "payment_completed",
-            "methods": [
-              "upi",
-              "wallet",
-              "netbanking"
-            ]
+          "kind": "action",
+          "turn": 1,
+          "action": "send_recovery_message",
+          "input": {
+            "channel": "whatsapp",
+            "template_id": "PAY_TRY_OTHER_METHOD"
           },
-          "requires_approval": true
-        }
-      ],
-      "guardrail_blocks": [],
-      "approval_flags": [
+          "outcome": "executed",
+          "reason": "",
+          "result": "sent_no_response"
+        },
         {
+          "kind": "reasoning",
+          "turn": 2,
+          "time": "2026-12-24T14:10:17.872144+00:00",
+          "text": "Cause: insufficient_funds\nThe gateway response was insufficient_funds, and the recovery message has been sent.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 2,
           "action": "offer_alt_method",
           "input": {
             "methods": [
@@ -213,7 +211,258 @@
               "netbanking"
             ]
           },
-          "amount": 7879.84
+          "outcome": "executed",
+          "reason": "",
+          "result": "offered_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 3,
+          "time": "2026-12-24T14:10:26.509884+00:00",
+          "text": "Cause: insufficient_funds\nAlternative methods (UPI, wallet, netbanking) have been offered after the recovery message failed to get a response.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 3,
+          "action": "escalate_to_human",
+          "input": {},
+          "outcome": "executed",
+          "reason": "",
+          "result": "escalated"
+        }
+      ]
+    },
+    {
+      "transaction_id": "TXN0003",
+      "customer_id": "CUST8304",
+      "amount": 4851.52,
+      "gateway_response": "insufficient_funds",
+      "attempts_made": 0,
+      "messages_sent": 1,
+      "retry_limit": 1,
+      "status": "escalated",
+      "close_reason": "",
+      "guardrail_blocks": [],
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:10:31.726585+00:00",
+          "text": "Cause: insufficient_funds\nThe gateway response states \"insufficient_funds\", which directly points to a lack of money or credit in the account.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "offer_alt_method",
+          "input": {
+            "methods": [
+              "upi",
+              "wallet",
+              "netbanking"
+            ]
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "offered_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 2,
+          "time": "2026-12-24T14:10:38.490687+00:00",
+          "text": "Cause: insufficient_funds\nThe gateway response states \"insufficient_funds\", which directly points to a lack of money or credit in the account.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 2,
+          "action": "send_recovery_message",
+          "input": {
+            "channel": "whatsapp",
+            "template_id": "PAY_TRY_OTHER_METHOD"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "sent_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 3,
+          "time": "2026-12-24T14:10:44.207365+00:00",
+          "text": "Cause: insufficient_funds\nThe gateway response states \"insufficient_funds\", and automated recovery attempts via alternate methods and messaging have been used.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 3,
+          "action": "escalate_to_human",
+          "input": {},
+          "outcome": "executed",
+          "reason": "",
+          "result": "escalated"
+        }
+      ]
+    },
+    {
+      "transaction_id": "TXN0004",
+      "customer_id": "CUST8752",
+      "amount": 3800.93,
+      "gateway_response": "AUTH_FAILED_UNKNOWN_REASON",
+      "attempts_made": 1,
+      "messages_sent": 1,
+      "retry_limit": 1,
+      "status": "escalated",
+      "close_reason": "",
+      "guardrail_blocks": [],
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:10:57.942580+00:00",
+          "text": "Cause: unclear\nThe gateway response \"AUTH_FAILED_UNKNOWN_REASON\" is generic and does not state the exact reason for the failure.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "retry_payment",
+          "input": {
+            "delay_minutes": 5
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "failed"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 2,
+          "time": "2026-12-24T14:10:59.041528+00:00",
+          "text": "Cause: unclear\nThe previous retry attempt failed after 5 minutes and the gateway response remains an unknown authorization failure.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 2,
+          "action": "send_recovery_message",
+          "input": {
+            "channel": "sms",
+            "template_id": "PAY_TRY_AGAIN"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "sent_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 3,
+          "time": "2026-12-24T14:11:05.797734+00:00",
+          "text": "Cause: unclear\nBoth the initial retry and the recovery message have failed to resolve the payment issue, so human intervention is required.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 3,
+          "action": "escalate_to_human",
+          "input": {},
+          "outcome": "executed",
+          "reason": "",
+          "result": "escalated"
+        }
+      ]
+    },
+    {
+      "transaction_id": "TXN0005",
+      "customer_id": "CUST2524",
+      "amount": 4853.98,
+      "gateway_response": "insufficient_funds",
+      "attempts_made": 0,
+      "messages_sent": 1,
+      "retry_limit": 1,
+      "status": "resolved",
+      "close_reason": "",
+      "guardrail_blocks": [],
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:11:15.011772+00:00",
+          "text": "Cause: insufficient_funds\nThe gateway response explicitly states \"insufficient_funds\", which supports this diagnosis.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "send_recovery_message",
+          "input": {
+            "channel": "sms",
+            "template_id": "PAY_TRY_OTHER_METHOD"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "sent_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 2,
+          "time": "2026-12-24T14:11:19.207612+00:00",
+          "text": "Cause: insufficient_funds\nThe gateway response states \"insufficient_funds\", and the previous recovery message has not yet received a response.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 2,
+          "action": "offer_alt_method",
+          "input": {
+            "methods": [
+              "upi",
+              "wallet"
+            ]
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "payment_completed"
+        }
+      ]
+    },
+    {
+      "transaction_id": "TXN0006",
+      "customer_id": "CUST8783",
+      "amount": 7879.84,
+      "gateway_response": "insufficient_funds",
+      "attempts_made": 0,
+      "messages_sent": 1,
+      "retry_limit": 1,
+      "status": "unresolved",
+      "close_reason": "model_ended_turn_without_further_action",
+      "guardrail_blocks": [],
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:11:25.142748+00:00",
+          "text": "Cause: insufficient_funds\nThe gateway response explicitly states \"insufficient_funds\", which supports this diagnosis.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "send_recovery_message",
+          "input": {
+            "channel": "sms",
+            "template_id": "PAY_TRY_OTHER_METHOD"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "sent_no_response"
         }
       ]
     },
@@ -222,19 +471,11 @@
       "customer_id": "CUST7067",
       "amount": 5705.35,
       "gateway_response": "bank_server_error",
-      "status": "resolved",
-      "attempts_made": 1,
+      "attempts_made": 0,
       "messages_sent": 0,
-      "history": [
-        {
-          "action": "retry_payment",
-          "result": {
-            "status": "succeeded",
-            "delay_minutes": 5
-          },
-          "requires_approval": true
-        }
-      ],
+      "retry_limit": 3,
+      "status": "pending_approval",
+      "close_reason": "",
       "guardrail_blocks": [],
       "approval_flags": [
         {
@@ -244,6 +485,32 @@
           },
           "amount": 5705.35
         }
+      ],
+      "pending_action": {
+        "action": "retry_payment",
+        "input": {
+          "delay_minutes": 5
+        }
+      },
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:11:38.165552+00:00",
+          "text": "Cause: bank_server_error\nThe gateway response explicitly states \"bank_server_error\".\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "retry_payment",
+          "input": {
+            "delay_minutes": 5
+          },
+          "outcome": "pending_approval",
+          "reason": "Needs human approval before it can run.",
+          "result": null
+        }
       ]
     },
     {
@@ -251,19 +518,11 @@
       "customer_id": "CUST4752",
       "amount": 6938.62,
       "gateway_response": "network_timeout",
-      "status": "resolved",
-      "attempts_made": 1,
+      "attempts_made": 0,
       "messages_sent": 0,
-      "history": [
-        {
-          "action": "retry_payment",
-          "result": {
-            "status": "succeeded",
-            "delay_minutes": 5
-          },
-          "requires_approval": true
-        }
-      ],
+      "retry_limit": 3,
+      "status": "pending_approval",
+      "close_reason": "",
       "guardrail_blocks": [],
       "approval_flags": [
         {
@@ -273,6 +532,32 @@
           },
           "amount": 6938.62
         }
+      ],
+      "pending_action": {
+        "action": "retry_payment",
+        "input": {
+          "delay_minutes": 5
+        }
+      },
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:11:44.773394+00:00",
+          "text": "Cause: network_timeout\nThe gateway response explicitly states \"network_timeout\", indicating a dropped or slow connection.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "retry_payment",
+          "input": {
+            "delay_minutes": 5
+          },
+          "outcome": "pending_approval",
+          "reason": "Needs human approval before it can run.",
+          "result": null
+        }
       ]
     },
     {
@@ -280,39 +565,97 @@
       "customer_id": "CUST3837",
       "amount": 681.82,
       "gateway_response": "bank_server_error",
-      "status": "resolved",
-      "attempts_made": 1,
+      "attempts_made": 3,
       "messages_sent": 0,
-      "history": [
-        {
-          "action": "retry_payment",
-          "result": {
-            "status": "succeeded",
-            "delay_minutes": 5
-          }
-        }
-      ],
+      "retry_limit": 3,
+      "status": "escalated",
+      "close_reason": "",
       "guardrail_blocks": [],
-      "approval_flags": []
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:11:51.437284+00:00",
+          "text": "Cause: bank_server_error\nThe gateway response explicitly states \"bank_server_error\".\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "retry_payment",
+          "input": {
+            "delay_minutes": 5
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "failed"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 2,
+          "time": "2026-12-24T14:11:59.342628+00:00",
+          "text": "Cause: bank_server_error\nThe gateway response states \"bank_server_error\", and the previous retry attempt failed.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 2,
+          "action": "retry_payment",
+          "input": {
+            "delay_minutes": 15
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "failed"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 3,
+          "time": "2026-12-24T14:12:04.560673+00:00",
+          "text": "Cause: bank_server_error\nThe gateway response states \"bank_server_error\", and two retry attempts have now failed.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 3,
+          "action": "retry_payment",
+          "input": {
+            "delay_minutes": 30
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "failed"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 4,
+          "time": "2026-12-24T14:12:11.189888+00:00",
+          "text": "Cause: bank_server_error\nThe gateway response states \"bank_server_error\", and the maximum of three automated retries has been reached without success.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 4,
+          "action": "escalate_to_human",
+          "input": {},
+          "outcome": "executed",
+          "reason": "",
+          "result": "escalated"
+        }
+      ]
     },
     {
       "transaction_id": "TXN0010",
       "customer_id": "CUST7052",
       "amount": 7570.6,
       "gateway_response": "bank_server_error",
-      "status": "resolved",
-      "attempts_made": 1,
+      "attempts_made": 0,
       "messages_sent": 0,
-      "history": [
-        {
-          "action": "retry_payment",
-          "result": {
-            "status": "succeeded",
-            "delay_minutes": 5
-          },
-          "requires_approval": true
-        }
-      ],
+      "retry_limit": 3,
+      "status": "pending_approval",
+      "close_reason": "",
       "guardrail_blocks": [],
       "approval_flags": [
         {
@@ -322,6 +665,32 @@
           },
           "amount": 7570.6
         }
+      ],
+      "pending_action": {
+        "action": "retry_payment",
+        "input": {
+          "delay_minutes": 5
+        }
+      },
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:12:17.640237+00:00",
+          "text": "Cause: bank_server_error\nThe gateway response explicitly states \"bank_server_error\", indicating an issue on the bank's end.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "retry_payment",
+          "input": {
+            "delay_minutes": 5
+          },
+          "outcome": "pending_approval",
+          "reason": "Needs human approval before it can run.",
+          "result": null
+        }
       ]
     },
     {
@@ -329,26 +698,11 @@
       "customer_id": "CUST9670",
       "amount": 5820.64,
       "gateway_response": "ERR_502_GW_TIMEOUT_RETRY_LATER",
-      "status": "resolved",
-      "attempts_made": 1,
-      "messages_sent": 1,
-      "history": [
-        {
-          "action": "retry_payment",
-          "result": {
-            "status": "failed",
-            "delay_minutes": 5
-          },
-          "requires_approval": true
-        },
-        {
-          "action": "send_recovery_message",
-          "result": {
-            "status": "payment_completed",
-            "channel": "sms"
-          }
-        }
-      ],
+      "attempts_made": 0,
+      "messages_sent": 0,
+      "retry_limit": 1,
+      "status": "pending_approval",
+      "close_reason": "",
       "guardrail_blocks": [],
       "approval_flags": [
         {
@@ -358,6 +712,32 @@
           },
           "amount": 5820.64
         }
+      ],
+      "pending_action": {
+        "action": "retry_payment",
+        "input": {
+          "delay_minutes": 5
+        }
+      },
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:12:28.478639+00:00",
+          "text": "Cause: network_timeout\nThe gateway response mentions ERR_502_GW_TIMEOUT_RETRY_LATER, indicating a timeout or connection issue.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "retry_payment",
+          "input": {
+            "delay_minutes": 5
+          },
+          "outcome": "pending_approval",
+          "reason": "Needs human approval before it can run.",
+          "result": null
+        }
       ]
     },
     {
@@ -365,281 +745,499 @@
       "customer_id": "CUST6293",
       "amount": 1173.78,
       "gateway_response": "bank_server_error",
-      "status": "resolved",
       "attempts_made": 2,
       "messages_sent": 0,
-      "history": [
+      "retry_limit": 3,
+      "status": "escalated",
+      "close_reason": "",
+      "guardrail_blocks": [],
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
         {
-          "action": "retry_payment",
-          "result": {
-            "status": "failed",
-            "delay_minutes": 5
-          }
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:12:30.380582+00:00",
+          "text": "Cause: bank_server_error\nThe gateway response explicitly states \"bank_server_error\", indicating an issue on the bank's system.\n",
+          "truncated": false
         },
         {
+          "kind": "action",
+          "turn": 1,
           "action": "retry_payment",
-          "result": {
-            "status": "succeeded",
+          "input": {
+            "delay_minutes": 5
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "failed"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 2,
+          "time": "2026-12-24T14:12:37.204749+00:00",
+          "text": "Cause: bank_server_error\nThe previous retry failed, and the gateway response remains bank_server_error. I will attempt another retry with a longer delay.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 2,
+          "action": "retry_payment",
+          "input": {
             "delay_minutes": 15
-          }
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "failed"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 3,
+          "time": "2026-12-24T14:12:45.071230+00:00",
+          "text": "Cause: bank_server_error\nAfter two failed retry attempts due to bank server errors, automated retries are exhausted. I am escalating to human support for assistance.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 3,
+          "action": "escalate_to_human",
+          "input": {},
+          "outcome": "executed",
+          "reason": "",
+          "result": "escalated"
         }
-      ],
-      "guardrail_blocks": [],
-      "approval_flags": []
+      ]
     },
     {
       "transaction_id": "TXN0013",
       "customer_id": "CUST2291",
       "amount": 4512.58,
       "gateway_response": "insufficient_funds",
-      "status": "unresolved",
       "attempts_made": 0,
-      "messages_sent": 0,
-      "history": [],
+      "messages_sent": 1,
+      "retry_limit": 1,
+      "status": "resolved",
+      "close_reason": "",
       "guardrail_blocks": [],
-      "approval_flags": []
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:12:50.086175+00:00",
+          "text": "Cause: insufficient_funds\nThe gateway response explicitly states \"insufficient_funds\", which directly points to the customer lacking enough money or credit.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "offer_alt_method",
+          "input": {
+            "methods": [
+              "upi",
+              "wallet",
+              "netbanking"
+            ]
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "offered_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 2,
+          "time": "2026-12-24T14:12:57.803246+00:00",
+          "text": "Cause: insufficient_funds\nThe customer previously faced insufficient funds on their payment. We have successfully offered alternative payment methods (upi, wallet, netbanking).\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 2,
+          "action": "send_recovery_message",
+          "input": {
+            "channel": "sms",
+            "template_id": "PAY_TRY_OTHER_METHOD"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "payment_completed"
+        }
+      ]
     },
     {
       "transaction_id": "TXN0014",
       "customer_id": "CUST9851",
       "amount": 1621.12,
       "gateway_response": "network_timeout",
-      "status": "resolved",
       "attempts_made": 1,
       "messages_sent": 0,
-      "history": [
-        {
-          "action": "retry_payment",
-          "result": {
-            "status": "succeeded",
-            "delay_minutes": 5
-          }
-        }
-      ],
+      "retry_limit": 3,
+      "status": "resolved",
+      "close_reason": "",
       "guardrail_blocks": [],
-      "approval_flags": []
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:13:04.943672+00:00",
+          "text": "Cause: network_timeout\nThe gateway response explicitly states \"network_timeout\", indicating a connection drop or slow request.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "retry_payment",
+          "input": {
+            "delay_minutes": 5
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "succeeded"
+        }
+      ]
     },
     {
       "transaction_id": "TXN0015",
       "customer_id": "CUST1980",
       "amount": 2387.84,
       "gateway_response": "card_declined",
-      "status": "unresolved",
       "attempts_made": 0,
       "messages_sent": 1,
-      "history": [
+      "retry_limit": 1,
+      "status": "resolved",
+      "close_reason": "",
+      "guardrail_blocks": [],
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
         {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:13:12.960945+00:00",
+          "text": "Cause: card_declined\nThe gateway response explicitly states \"card_declined\", indicating the card or issuer refused the transaction.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "send_recovery_message",
+          "input": {
+            "channel": "sms",
+            "template_id": "PAY_TRY_OTHER_METHOD"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "sent_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 2,
+          "time": "2026-12-24T14:13:19.854477+00:00",
+          "text": "Cause: card_declined\nThe gateway response states \"card_declined\". We previously sent a recovery message inviting the customer to use another payment method, which remains unacknowledged.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 2,
           "action": "offer_alt_method",
-          "result": {
-            "status": "offered_no_response",
+          "input": {
             "methods": [
               "upi",
-              "wallet",
-              "netbanking"
+              "netbanking",
+              "wallet"
             ]
-          }
-        },
-        {
-          "action": "send_recovery_message",
-          "result": {
-            "status": "sent_no_response",
-            "channel": "sms"
-          }
-        },
-        {
-          "action": "mark_unresolved",
-          "result": {
-            "status": "closed_unresolved"
-          }
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "payment_completed"
         }
-      ],
-      "guardrail_blocks": [],
-      "approval_flags": []
+      ]
     },
     {
       "transaction_id": "TXN0016",
       "customer_id": "CUST2407",
       "amount": 4213.36,
       "gateway_response": "bank_server_error",
-      "status": "resolved",
       "attempts_made": 1,
       "messages_sent": 0,
-      "history": [
-        {
-          "action": "retry_payment",
-          "result": {
-            "status": "succeeded",
-            "delay_minutes": 5
-          }
-        }
-      ],
+      "retry_limit": 3,
+      "status": "resolved",
+      "close_reason": "",
       "guardrail_blocks": [],
-      "approval_flags": []
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:13:22.641257+00:00",
+          "text": "Cause: bank_server_error\nThe gateway response explicitly states \"bank_server_error\".\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "retry_payment",
+          "input": {
+            "delay_minutes": 5
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "succeeded"
+        }
+      ]
     },
     {
       "transaction_id": "TXN0017",
       "customer_id": "CUST1387",
       "amount": 2177.55,
       "gateway_response": "network_timeout",
-      "status": "resolved",
-      "attempts_made": 1,
+      "attempts_made": 2,
       "messages_sent": 0,
-      "history": [
-        {
-          "action": "retry_payment",
-          "result": {
-            "status": "succeeded",
-            "delay_minutes": 5
-          }
-        }
-      ],
+      "retry_limit": 3,
+      "status": "escalated",
+      "close_reason": "",
       "guardrail_blocks": [],
-      "approval_flags": []
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:13:29.891918+00:00",
+          "text": "Cause: network_timeout\nThe gateway response explicitly states \"network_timeout\", indicating a connection drop or slow request.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "retry_payment",
+          "input": {
+            "delay_minutes": 5
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "failed"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 2,
+          "time": "2026-12-24T14:13:35.708530+00:00",
+          "text": "Cause: network_timeout\nThe gateway response still indicates a network_timeout, and our previous retry attempt failed.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 2,
+          "action": "retry_payment",
+          "input": {
+            "delay_minutes": 15
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "failed"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 3,
+          "time": "2026-12-24T14:13:42.154149+00:00",
+          "text": "Cause: network_timeout\nThe previous retries failed due to network_timeout. Since automated retries have failed repeatedly, human intervention is needed.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 3,
+          "action": "escalate_to_human",
+          "input": {},
+          "outcome": "executed",
+          "reason": "",
+          "result": "escalated"
+        }
+      ]
     },
     {
       "transaction_id": "TXN0018",
       "customer_id": "CUST6641",
       "amount": 1336.68,
       "gateway_response": "network_timeout",
-      "status": "resolved",
       "attempts_made": 1,
       "messages_sent": 0,
-      "history": [
-        {
-          "action": "retry_payment",
-          "result": {
-            "status": "succeeded",
-            "delay_minutes": 5
-          }
-        }
-      ],
+      "retry_limit": 3,
+      "status": "resolved",
+      "close_reason": "",
       "guardrail_blocks": [],
-      "approval_flags": []
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:13:48.924341+00:00",
+          "text": "Cause: network_timeout\nThe gateway response states \"network_timeout\", indicating a network connection issue or request timeout.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "retry_payment",
+          "input": {
+            "delay_minutes": 5
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "succeeded"
+        }
+      ]
     },
     {
       "transaction_id": "TXN0019",
       "customer_id": "CUST2253",
       "amount": 2238.71,
       "gateway_response": "network_timeout",
-      "status": "resolved",
       "attempts_made": 1,
       "messages_sent": 0,
-      "history": [
-        {
-          "action": "retry_payment",
-          "result": {
-            "status": "succeeded",
-            "delay_minutes": 5
-          }
-        }
-      ],
+      "retry_limit": 3,
+      "status": "resolved",
+      "close_reason": "",
       "guardrail_blocks": [],
-      "approval_flags": []
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:13:55.168549+00:00",
+          "text": "Cause: network_timeout\nThe gateway response explicitly states \"network_timeout\", indicating a connection drop or slow request.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "retry_payment",
+          "input": {
+            "delay_minutes": 5
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "succeeded"
+        }
+      ]
     },
     {
       "transaction_id": "TXN0020",
       "customer_id": "CUST4629",
       "amount": 771.2,
       "gateway_response": "network_timeout",
-      "status": "escalated",
       "attempts_made": 1,
-      "messages_sent": 1,
-      "history": [
-        {
-          "action": "retry_payment",
-          "result": {
-            "status": "failed",
-            "delay_minutes": 5
-          }
-        },
-        {
-          "action": "send_recovery_message",
-          "result": {
-            "status": "sent_no_response",
-            "channel": "sms"
-          }
-        },
-        {
-          "action": "escalate_to_human",
-          "result": {
-            "status": "escalated"
-          }
-        }
-      ],
+      "messages_sent": 0,
+      "retry_limit": 3,
+      "status": "resolved",
+      "close_reason": "",
       "guardrail_blocks": [],
-      "approval_flags": []
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:14:01.675636+00:00",
+          "text": "Cause: network_timeout\nThe gateway response explicitly states \"network_timeout\", indicating a connection drop or delay.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "retry_payment",
+          "input": {
+            "delay_minutes": 5
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "succeeded"
+        }
+      ]
     },
     {
       "transaction_id": "TXN0021",
       "customer_id": "CUST5179",
       "amount": 2489.76,
       "gateway_response": "network_timeout",
-      "status": "escalated",
-      "attempts_made": 2,
+      "attempts_made": 1,
       "messages_sent": 0,
-      "history": [
-        {
-          "action": "retry_payment",
-          "result": {
-            "status": "failed",
-            "delay_minutes": 5
-          }
-        },
-        {
-          "action": "retry_payment",
-          "result": {
-            "status": "failed",
-            "delay_minutes": 15
-          }
-        },
-        {
-          "action": "escalate_to_human",
-          "result": {
-            "status": "escalated"
-          }
-        }
-      ],
+      "retry_limit": 3,
+      "status": "resolved",
+      "close_reason": "",
       "guardrail_blocks": [],
-      "approval_flags": []
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:14:08.302034+00:00",
+          "text": "Cause: network_timeout\nThe gateway response explicitly states \"network_timeout\", indicating a connection drop or slow request.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "retry_payment",
+          "input": {
+            "delay_minutes": 5
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "succeeded"
+        }
+      ]
     },
     {
       "transaction_id": "TXN0022",
       "customer_id": "CUST7854",
       "amount": 2541.05,
       "gateway_response": "network_timeout",
-      "status": "resolved",
       "attempts_made": 1,
       "messages_sent": 0,
-      "history": [
-        {
-          "action": "retry_payment",
-          "result": {
-            "status": "succeeded",
-            "delay_minutes": 5
-          }
-        }
-      ],
+      "retry_limit": 3,
+      "status": "resolved",
+      "close_reason": "",
       "guardrail_blocks": [],
-      "approval_flags": []
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:14:15.215837+00:00",
+          "text": "Cause: network_timeout\nThe gateway response explicitly states \"network_timeout\", indicating a connection drop or slow request.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "retry_payment",
+          "input": {
+            "delay_minutes": 5
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "succeeded"
+        }
+      ]
     },
     {
       "transaction_id": "TXN0023",
       "customer_id": "CUST5314",
       "amount": 7300.25,
       "gateway_response": "network_timeout",
-      "status": "resolved",
-      "attempts_made": 1,
+      "attempts_made": 0,
       "messages_sent": 0,
-      "history": [
-        {
-          "action": "retry_payment",
-          "result": {
-            "status": "succeeded",
-            "delay_minutes": 5
-          },
-          "requires_approval": true
-        }
-      ],
+      "retry_limit": 3,
+      "status": "pending_approval",
+      "close_reason": "",
       "guardrail_blocks": [],
       "approval_flags": [
         {
@@ -649,6 +1247,32 @@
           },
           "amount": 7300.25
         }
+      ],
+      "pending_action": {
+        "action": "retry_payment",
+        "input": {
+          "delay_minutes": 5
+        }
+      },
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:14:22.213884+00:00",
+          "text": "Cause: network_timeout\nThe gateway response explicitly states \"network_timeout\", which points to a network connection drop or slow request.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "retry_payment",
+          "input": {
+            "delay_minutes": 5
+          },
+          "outcome": "pending_approval",
+          "reason": "Needs human approval before it can run.",
+          "result": null
+        }
       ]
     },
     {
@@ -656,67 +1280,89 @@
       "customer_id": "CUST1585",
       "amount": 2266.57,
       "gateway_response": "network_timeout",
-      "status": "resolved",
       "attempts_made": 1,
       "messages_sent": 0,
-      "history": [
-        {
-          "action": "retry_payment",
-          "result": {
-            "status": "succeeded",
-            "delay_minutes": 5
-          }
-        }
-      ],
+      "retry_limit": 3,
+      "status": "resolved",
+      "close_reason": "",
       "guardrail_blocks": [],
-      "approval_flags": []
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:14:27.712397+00:00",
+          "text": "Cause: network_timeout\nThe gateway response explicitly states \"network_timeout\", indicating a connection drop or slow request.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "retry_payment",
+          "input": {
+            "delay_minutes": 5
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "succeeded"
+        }
+      ]
     },
     {
       "transaction_id": "TXN0025",
       "customer_id": "CUST5894",
       "amount": 1609.87,
       "gateway_response": "network_timeout",
-      "status": "unresolved",
-      "attempts_made": 0,
+      "attempts_made": 1,
       "messages_sent": 0,
-      "history": [],
+      "retry_limit": 3,
+      "status": "resolved",
+      "close_reason": "",
       "guardrail_blocks": [],
-      "approval_flags": []
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:14:36.848979+00:00",
+          "text": "Cause: network_timeout\nThe gateway response explicitly states \"network_timeout\", indicating a connection drop or slow request.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "retry_payment",
+          "input": {
+            "delay_minutes": 5
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "succeeded"
+        }
+      ]
     },
     {
       "transaction_id": "TXN0026",
       "customer_id": "CUST5138",
       "amount": 5137.66,
       "gateway_response": "insufficient_funds",
-      "status": "unresolved",
       "attempts_made": 0,
       "messages_sent": 0,
-      "history": [
-        {
-          "action": "offer_alt_method",
-          "result": {
-            "status": "offered_no_response",
-            "methods": [
-              "upi",
-              "wallet",
-              "netbanking"
-            ]
-          },
-          "requires_approval": true
-        }
-      ],
+      "retry_limit": 1,
+      "status": "unresolved",
+      "close_reason": "model_ended_turn_without_further_action",
       "guardrail_blocks": [],
-      "approval_flags": [
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
         {
-          "action": "offer_alt_method",
-          "input": {
-            "methods": [
-              "upi",
-              "wallet",
-              "netbanking"
-            ]
-          },
-          "amount": 5137.66
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:14:42.054737+00:00",
+          "text": "Cause: insufficient_funds\nThe gateway response explicitly states \"insufficient_funds\", which directly points to a lack of sufficient funds or credit limit.",
+          "truncated": false
         }
       ]
     },
@@ -725,310 +1371,562 @@
       "customer_id": "CUST1914",
       "amount": 2491.92,
       "gateway_response": "insufficient_funds",
-      "status": "resolved",
       "attempts_made": 0,
       "messages_sent": 0,
-      "history": [
-        {
-          "action": "offer_alt_method",
-          "result": {
-            "status": "payment_completed",
-            "methods": [
-              "upi",
-              "wallet",
-              "netbanking"
-            ]
-          }
-        }
-      ],
+      "retry_limit": 1,
+      "status": "unresolved",
+      "close_reason": "model_ended_turn_without_further_action",
       "guardrail_blocks": [],
-      "approval_flags": []
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:14:47.250091+00:00",
+          "text": "Cause: insufficient_funds\nThe gateway response explicitly states \"insufficient_funds\", which supports the lack of available balance.",
+          "truncated": false
+        }
+      ]
     },
     {
       "transaction_id": "TXN0028",
       "customer_id": "CUST5589",
       "amount": 3947.27,
       "gateway_response": "insufficient_funds",
-      "status": "unresolved",
       "attempts_made": 0,
       "messages_sent": 1,
-      "history": [
+      "retry_limit": 1,
+      "status": "escalated",
+      "close_reason": "",
+      "guardrail_blocks": [],
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
         {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:14:54.830653+00:00",
+          "text": "Cause: insufficient_funds\nThe gateway response explicitly states \"insufficient_funds\", which directly points to a lack of available balance or credit.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
           "action": "offer_alt_method",
-          "result": {
-            "status": "offered_no_response",
+          "input": {
             "methods": [
               "upi",
-              "wallet",
-              "netbanking"
+              "wallet"
             ]
-          }
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "offered_no_response"
         },
         {
+          "kind": "reasoning",
+          "turn": 2,
+          "time": "2026-12-24T14:15:00.399658+00:00",
+          "text": "Cause: insufficient_funds\nThe gateway response states \"insufficient_funds\", and the previous attempt to offer alternative payment methods has not yet received a customer response.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 2,
           "action": "send_recovery_message",
-          "result": {
-            "status": "sent_no_response",
-            "channel": "whatsapp"
-          }
+          "input": {
+            "channel": "sms",
+            "template_id": "PAY_TRY_OTHER_METHOD"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "sent_no_response"
         },
         {
-          "action": "mark_unresolved",
-          "result": {
-            "status": "closed_unresolved"
-          }
+          "kind": "reasoning",
+          "turn": 3,
+          "time": "2026-12-24T14:15:07.219011+00:00",
+          "text": "Cause: insufficient_funds\nThe gateway response was \"insufficient_funds\", and both alternative methods and an SMS recovery message have been sent without a successful payment response.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 3,
+          "action": "escalate_to_human",
+          "input": {},
+          "outcome": "executed",
+          "reason": "",
+          "result": "escalated"
         }
-      ],
-      "guardrail_blocks": [],
-      "approval_flags": []
+      ]
     },
     {
       "transaction_id": "TXN0029",
       "customer_id": "CUST3755",
       "amount": 1984.65,
       "gateway_response": "insufficient_funds",
-      "status": "escalated",
       "attempts_made": 0,
       "messages_sent": 1,
-      "history": [
+      "retry_limit": 1,
+      "status": "resolved",
+      "close_reason": "",
+      "guardrail_blocks": [],
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
         {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:15:15.940709+00:00",
+          "text": "Cause: insufficient_funds\nThe gateway response states \"insufficient_funds\", which indicates the account lacks enough money.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "send_recovery_message",
+          "input": {
+            "channel": "sms",
+            "template_id": "PAY_TRY_OTHER_METHOD"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "sent_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 2,
+          "time": "2026-12-24T14:15:21.126892+00:00",
+          "text": "Cause: insufficient_funds\nThe gateway response states \"insufficient_funds\", confirming the account lacked enough money for the payment.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 2,
           "action": "offer_alt_method",
-          "result": {
-            "status": "offered_no_response",
+          "input": {
             "methods": [
               "upi",
-              "wallet",
-              "netbanking"
+              "wallet"
             ]
-          }
-        },
-        {
-          "action": "send_recovery_message",
-          "result": {
-            "status": "sent_no_response",
-            "channel": "sms"
-          }
-        },
-        {
-          "action": "escalate_to_human",
-          "result": {
-            "status": "escalated"
-          }
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "payment_completed"
         }
-      ],
-      "guardrail_blocks": [],
-      "approval_flags": []
+      ]
     },
     {
       "transaction_id": "TXN0030",
       "customer_id": "CUST5283",
       "amount": 2327.08,
       "gateway_response": "network_timeout",
-      "status": "resolved",
       "attempts_made": 1,
       "messages_sent": 0,
-      "history": [
-        {
-          "action": "retry_payment",
-          "result": {
-            "status": "succeeded",
-            "delay_minutes": 5
-          }
-        }
-      ],
+      "retry_limit": 3,
+      "status": "resolved",
+      "close_reason": "",
       "guardrail_blocks": [],
-      "approval_flags": []
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:15:26.964481+00:00",
+          "text": "Cause: network_timeout\nThe gateway response explicitly states \"network_timeout\", indicating a connection drop or slow request.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "retry_payment",
+          "input": {
+            "delay_minutes": 5
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "succeeded"
+        }
+      ]
     },
     {
       "transaction_id": "TXN0031",
       "customer_id": "CUST3309",
       "amount": 489.05,
       "gateway_response": "ISSUER_RESPONSE_CODE_UNRECOGNIZED",
-      "status": "resolved",
       "attempts_made": 1,
-      "messages_sent": 0,
-      "history": [
-        {
-          "action": "retry_payment",
-          "result": {
-            "status": "succeeded",
-            "delay_minutes": 5
-          }
-        }
-      ],
+      "messages_sent": 1,
+      "retry_limit": 1,
+      "status": "escalated",
+      "close_reason": "",
       "guardrail_blocks": [],
-      "approval_flags": []
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:15:34.825291+00:00",
+          "text": "Cause: unclear\nThe gateway response \"ISSUER_RESPONSE_CODE_UNRECOGNIZED\" is a bare code that does not specify why the payment failed.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "retry_payment",
+          "input": {
+            "delay_minutes": 5
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "failed"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 2,
+          "time": "2026-12-24T14:15:39.517763+00:00",
+          "text": "Cause: unclear\nThe previous retry attempt failed after receiving an unrecognized issuer response code without a clear cause.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 2,
+          "action": "send_recovery_message",
+          "input": {
+            "channel": "sms",
+            "template_id": "PAY_TRY_AGAIN"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "sent_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 3,
+          "time": "2026-12-24T14:15:46.599186+00:00",
+          "text": "Cause: unclear\nBoth the initial automated retry and the SMS recovery message have been attempted without recovering the payment, and the exact cause remains unrecognized.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 3,
+          "action": "escalate_to_human",
+          "input": {},
+          "outcome": "executed",
+          "reason": "",
+          "result": "escalated"
+        }
+      ]
     },
     {
       "transaction_id": "TXN0032",
       "customer_id": "CUST6824",
       "amount": 4064.61,
       "gateway_response": "network_timeout",
-      "status": "unresolved",
-      "attempts_made": 1,
+      "attempts_made": 3,
       "messages_sent": 0,
-      "history": [
-        {
-          "action": "retry_payment",
-          "result": {
-            "status": "failed",
-            "delay_minutes": 5
-          }
-        }
-      ],
+      "retry_limit": 3,
+      "status": "resolved",
+      "close_reason": "",
       "guardrail_blocks": [],
-      "approval_flags": []
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:15:52.643304+00:00",
+          "text": "Cause: network_timeout\nThe gateway response explicitly states \"network_timeout\", indicating a connection drop or slow request.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "retry_payment",
+          "input": {
+            "delay_minutes": 5
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "failed"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 2,
+          "time": "2026-12-24T14:15:59.219336+00:00",
+          "text": "Cause: network_timeout\nThe initial retry failed after a network timeout. Since the first retry has failed, we should attempt another retry.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 2,
+          "action": "retry_payment",
+          "input": {
+            "delay_minutes": 15
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "failed"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 3,
+          "time": "2026-12-24T14:16:05.829377+00:00",
+          "text": "Cause: network_timeout\nTwo retries have failed due to network timeout issues. We will attempt a final retry with a longer delay.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 3,
+          "action": "retry_payment",
+          "input": {
+            "delay_minutes": 30
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "succeeded"
+        }
+      ]
     },
     {
       "transaction_id": "TXN0033",
       "customer_id": "CUST1999",
       "amount": 4376.93,
       "gateway_response": "bank_server_error",
-      "status": "resolved",
       "attempts_made": 1,
       "messages_sent": 0,
-      "history": [
-        {
-          "action": "retry_payment",
-          "result": {
-            "status": "succeeded",
-            "delay_minutes": 5
-          }
-        }
-      ],
+      "retry_limit": 3,
+      "status": "resolved",
+      "close_reason": "",
       "guardrail_blocks": [],
-      "approval_flags": []
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:16:12.055428+00:00",
+          "text": "Cause: bank_server_error\nThe gateway response states \"bank_server_error\", indicating that the bank's system was down.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "retry_payment",
+          "input": {
+            "delay_minutes": 5
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "succeeded"
+        }
+      ]
     },
     {
       "transaction_id": "TXN0034",
       "customer_id": "CUST5478",
       "amount": 3676.65,
       "gateway_response": "card_declined",
-      "status": "resolved",
       "attempts_made": 0,
-      "messages_sent": 0,
-      "history": [
-        {
-          "action": "offer_alt_method",
-          "result": {
-            "status": "payment_completed",
-            "methods": [
-              "upi",
-              "wallet",
-              "netbanking"
-            ]
-          }
-        }
-      ],
+      "messages_sent": 1,
+      "retry_limit": 1,
+      "status": "resolved",
+      "close_reason": "",
       "guardrail_blocks": [],
-      "approval_flags": []
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:16:19.317586+00:00",
+          "text": "Cause: card_declined\nThe gateway response explicitly states \"card_declined\", indicating the card or issuer refused the transaction.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "send_recovery_message",
+          "input": {
+            "channel": "sms",
+            "template_id": "PAY_TRY_OTHER_METHOD"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "payment_completed"
+        }
+      ]
     },
     {
       "transaction_id": "TXN0035",
       "customer_id": "CUST5670",
       "amount": 3555.0,
       "gateway_response": "network_timeout",
-      "status": "resolved",
       "attempts_made": 2,
       "messages_sent": 0,
-      "history": [
+      "retry_limit": 3,
+      "status": "escalated",
+      "close_reason": "",
+      "guardrail_blocks": [],
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
         {
-          "action": "retry_payment",
-          "result": {
-            "status": "failed",
-            "delay_minutes": 5
-          }
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:16:25.066550+00:00",
+          "text": "Cause: network_timeout\nThe gateway response explicitly states \"network_timeout\", indicating a connection drop or slow request.\n",
+          "truncated": false
         },
         {
+          "kind": "action",
+          "turn": 1,
           "action": "retry_payment",
-          "result": {
-            "status": "succeeded",
-            "delay_minutes": 10
-          }
+          "input": {
+            "delay_minutes": 5
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "failed"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 2,
+          "time": "2026-12-24T14:16:32.303489+00:00",
+          "text": "Cause: network_timeout\nThe previous retry failed after the network timeout error. We will attempt another retry with a longer delay.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 2,
+          "action": "retry_payment",
+          "input": {
+            "delay_minutes": 15
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "failed"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 3,
+          "time": "2026-12-24T14:16:39.683462+00:00",
+          "text": "Cause: network_timeout\nTwo retries have failed following the initial network timeout. I will now escalate the case to a human agent for further review.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 3,
+          "action": "escalate_to_human",
+          "input": {},
+          "outcome": "executed",
+          "reason": "",
+          "result": "escalated"
         }
-      ],
-      "guardrail_blocks": [],
-      "approval_flags": []
+      ]
     },
     {
       "transaction_id": "TXN0036",
       "customer_id": "CUST9814",
       "amount": 4550.98,
       "gateway_response": "bank_server_error",
-      "status": "resolved",
-      "attempts_made": 2,
+      "attempts_made": 1,
       "messages_sent": 0,
-      "history": [
+      "retry_limit": 3,
+      "status": "resolved",
+      "close_reason": "",
+      "guardrail_blocks": [],
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
         {
-          "action": "retry_payment",
-          "result": {
-            "status": "failed",
-            "delay_minutes": 5
-          }
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:16:44.625536+00:00",
+          "text": "Cause: bank_server_error\nThe gateway response explicitly states \"bank_server_error\".\n",
+          "truncated": false
         },
         {
+          "kind": "action",
+          "turn": 1,
           "action": "retry_payment",
-          "result": {
-            "status": "succeeded",
-            "delay_minutes": 15
-          }
+          "input": {
+            "delay_minutes": 5
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "succeeded"
         }
-      ],
-      "guardrail_blocks": [],
-      "approval_flags": []
+      ]
     },
     {
       "transaction_id": "TXN0037",
       "customer_id": "CUST7657",
       "amount": 3993.99,
       "gateway_response": "insufficient_funds",
-      "status": "unresolved",
       "attempts_made": 0,
       "messages_sent": 1,
-      "history": [
+      "retry_limit": 1,
+      "status": "resolved",
+      "close_reason": "",
+      "guardrail_blocks": [],
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
         {
-          "action": "offer_alt_method",
-          "result": {
-            "status": "offered_no_response",
-            "methods": [
-              "upi",
-              "wallet",
-              "netbanking"
-            ]
-          }
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:16:52.314884+00:00",
+          "text": "Cause: insufficient_funds\nThe gateway response text explicitly states \"insufficient_funds\".\n",
+          "truncated": false
         },
         {
+          "kind": "action",
+          "turn": 1,
+          "action": "offer_alt_method",
+          "input": {
+            "methods": [
+              "upi",
+              "wallet"
+            ]
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "offered_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 2,
+          "time": "2026-12-24T14:16:58.938835+00:00",
+          "text": "Cause: insufficient_funds\nThe customer previously faced an insufficient funds error on their card. We have offered alternative payment methods (UPI and wallet).\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 2,
           "action": "send_recovery_message",
-          "result": {
-            "status": "sent_no_response",
-            "channel": "sms"
-          }
+          "input": {
+            "channel": "sms",
+            "template_id": "PAY_TRY_OTHER_METHOD"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "payment_completed"
         }
-      ],
-      "guardrail_blocks": [],
-      "approval_flags": []
+      ]
     },
     {
       "transaction_id": "TXN0038",
       "customer_id": "CUST9397",
       "amount": 7266.52,
       "gateway_response": "card_declined",
-      "status": "unresolved",
       "attempts_made": 0,
-      "messages_sent": 0,
-      "history": [
-        {
-          "action": "offer_alt_method",
-          "result": {
-            "status": "offered_no_response",
-            "methods": [
-              "upi",
-              "wallet",
-              "netbanking"
-            ]
-          },
-          "requires_approval": true
-        }
-      ],
+      "messages_sent": 1,
+      "retry_limit": 1,
+      "status": "pending_approval",
+      "close_reason": "",
       "guardrail_blocks": [],
       "approval_flags": [
         {
@@ -1036,11 +1934,64 @@
           "input": {
             "methods": [
               "upi",
-              "wallet",
-              "netbanking"
+              "netbanking",
+              "wallet"
             ]
           },
           "amount": 7266.52
+        }
+      ],
+      "pending_action": {
+        "action": "offer_alt_method",
+        "input": {
+          "methods": [
+            "upi",
+            "netbanking",
+            "wallet"
+          ]
+        }
+      },
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:17:05.926566+00:00",
+          "text": "Cause: card_declined\nThe gateway response explicitly states \"card_declined\", indicating the card or issuer refused the transaction.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "send_recovery_message",
+          "input": {
+            "channel": "sms",
+            "template_id": "PAY_TRY_OTHER_METHOD"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "sent_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 2,
+          "time": "2026-12-24T14:17:11.879702+00:00",
+          "text": "Cause: card_declined\nThe previous recovery message inviting the customer to use another payment method was sent, but the payment is not yet recovered. Offering alternative payment methods directly will help the customer complete the transaction.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 2,
+          "action": "offer_alt_method",
+          "input": {
+            "methods": [
+              "upi",
+              "netbanking",
+              "wallet"
+            ]
+          },
+          "outcome": "pending_approval",
+          "reason": "Needs human approval before it can run.",
+          "result": null
         }
       ]
     },
@@ -1049,55 +2000,45 @@
       "customer_id": "CUST9707",
       "amount": 1530.93,
       "gateway_response": "network_timeout",
-      "status": "resolved",
       "attempts_made": 1,
       "messages_sent": 0,
-      "history": [
-        {
-          "action": "retry_payment",
-          "result": {
-            "status": "succeeded",
-            "delay_minutes": 5
-          }
-        }
-      ],
+      "retry_limit": 3,
+      "status": "resolved",
+      "close_reason": "",
       "guardrail_blocks": [],
-      "approval_flags": []
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:17:19.413789+00:00",
+          "text": "Cause: network_timeout\nThe gateway response explicitly states \"network_timeout\", indicating that the request timed out or connection dropped.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "retry_payment",
+          "input": {
+            "delay_minutes": 5
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "succeeded"
+        }
+      ]
     },
     {
       "transaction_id": "TXN0040",
       "customer_id": "CUST4860",
       "amount": 6319.97,
       "gateway_response": "insufficient_funds",
-      "status": "unresolved",
       "attempts_made": 0,
       "messages_sent": 0,
-      "history": [],
-      "guardrail_blocks": [],
-      "approval_flags": []
-    },
-    {
-      "transaction_id": "TXN0041",
-      "customer_id": "CUST9524",
-      "amount": 6210.06,
-      "gateway_response": "card_declined",
-      "status": "resolved",
-      "attempts_made": 0,
-      "messages_sent": 0,
-      "history": [
-        {
-          "action": "offer_alt_method",
-          "result": {
-            "status": "payment_completed",
-            "methods": [
-              "upi",
-              "wallet",
-              "netbanking"
-            ]
-          },
-          "requires_approval": true
-        }
-      ],
+      "retry_limit": 1,
+      "status": "pending_approval",
+      "close_reason": "",
       "guardrail_blocks": [],
       "approval_flags": [
         {
@@ -1109,7 +2050,100 @@
               "netbanking"
             ]
           },
+          "amount": 6319.97
+        }
+      ],
+      "pending_action": {
+        "action": "offer_alt_method",
+        "input": {
+          "methods": [
+            "upi",
+            "wallet",
+            "netbanking"
+          ]
+        }
+      },
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:17:24.006155+00:00",
+          "text": "Cause: insufficient_funds\nThe gateway response explicitly states \"insufficient_funds\", which directly matches our label requirement for accounts or cards lacking enough money.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "offer_alt_method",
+          "input": {
+            "methods": [
+              "upi",
+              "wallet",
+              "netbanking"
+            ]
+          },
+          "outcome": "pending_approval",
+          "reason": "Needs human approval before it can run.",
+          "result": null
+        }
+      ]
+    },
+    {
+      "transaction_id": "TXN0041",
+      "customer_id": "CUST9524",
+      "amount": 6210.06,
+      "gateway_response": "card_declined",
+      "attempts_made": 0,
+      "messages_sent": 0,
+      "retry_limit": 1,
+      "status": "pending_approval",
+      "close_reason": "",
+      "guardrail_blocks": [],
+      "approval_flags": [
+        {
+          "action": "offer_alt_method",
+          "input": {
+            "methods": [
+              "upi",
+              "netbanking",
+              "wallet"
+            ]
+          },
           "amount": 6210.06
+        }
+      ],
+      "pending_action": {
+        "action": "offer_alt_method",
+        "input": {
+          "methods": [
+            "upi",
+            "netbanking",
+            "wallet"
+          ]
+        }
+      },
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:17:31.587139+00:00",
+          "text": "Cause: card_declined\nThe gateway response explicitly states \"card_declined\", indicating the card was refused by the issuer.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "offer_alt_method",
+          "input": {
+            "methods": [
+              "upi",
+              "netbanking",
+              "wallet"
+            ]
+          },
+          "outcome": "pending_approval",
+          "reason": "Needs human approval before it can run.",
+          "result": null
         }
       ]
     },
@@ -1118,36 +2152,11 @@
       "customer_id": "CUST2119",
       "amount": 5958.57,
       "gateway_response": "insufficient_funds",
-      "status": "escalated",
       "attempts_made": 0,
-      "messages_sent": 1,
-      "history": [
-        {
-          "action": "offer_alt_method",
-          "result": {
-            "status": "offered_no_response",
-            "methods": [
-              "upi",
-              "wallet",
-              "netbanking"
-            ]
-          },
-          "requires_approval": true
-        },
-        {
-          "action": "send_recovery_message",
-          "result": {
-            "status": "sent_no_response",
-            "channel": "whatsapp"
-          }
-        },
-        {
-          "action": "escalate_to_human",
-          "result": {
-            "status": "escalated"
-          }
-        }
-      ],
+      "messages_sent": 0,
+      "retry_limit": 1,
+      "status": "pending_approval",
+      "close_reason": "",
       "guardrail_blocks": [],
       "approval_flags": [
         {
@@ -1161,6 +2170,40 @@
           },
           "amount": 5958.57
         }
+      ],
+      "pending_action": {
+        "action": "offer_alt_method",
+        "input": {
+          "methods": [
+            "upi",
+            "wallet",
+            "netbanking"
+          ]
+        }
+      },
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:17:36.888593+00:00",
+          "text": "Cause: insufficient_funds\nThe gateway response explicitly states \"insufficient_funds\", which directly points to a lack of money or credit in the account.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "offer_alt_method",
+          "input": {
+            "methods": [
+              "upi",
+              "wallet",
+              "netbanking"
+            ]
+          },
+          "outcome": "pending_approval",
+          "reason": "Needs human approval before it can run.",
+          "result": null
+        }
       ]
     },
     {
@@ -1168,59 +2211,113 @@
       "customer_id": "CUST2969",
       "amount": 1124.82,
       "gateway_response": "network_timeout",
-      "status": "resolved",
-      "attempts_made": 1,
+      "attempts_made": 2,
       "messages_sent": 0,
-      "history": [
-        {
-          "action": "retry_payment",
-          "result": {
-            "status": "succeeded",
-            "delay_minutes": 5
-          }
-        }
-      ],
+      "retry_limit": 3,
+      "status": "escalated",
+      "close_reason": "",
       "guardrail_blocks": [],
-      "approval_flags": []
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:17:43.915881+00:00",
+          "text": "Cause: network_timeout\nThe gateway response explicitly states \"network_timeout\", indicating a connection drop or delay.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "retry_payment",
+          "input": {
+            "delay_minutes": 5
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "failed"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 2,
+          "time": "2026-12-24T14:17:50.190129+00:00",
+          "text": "Cause: network_timeout\nThe previous retry failed due to network_timeout, and since the gateway indicated a timeout, we will attempt another retry.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 2,
+          "action": "retry_payment",
+          "input": {
+            "delay_minutes": 15
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "failed"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 3,
+          "time": "2026-12-24T14:17:56.467894+00:00",
+          "text": "Cause: network_timeout\nTwo retries have failed due to network_timeout. Since automated retry limits are being reached and network issues persist, escalating to a human agent is necessary.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 3,
+          "action": "escalate_to_human",
+          "input": {},
+          "outcome": "executed",
+          "reason": "",
+          "result": "escalated"
+        }
+      ]
     },
     {
       "transaction_id": "TXN0044",
       "customer_id": "CUST4803",
       "amount": 2154.48,
       "gateway_response": "network_timeout",
-      "status": "unresolved",
-      "attempts_made": 0,
+      "attempts_made": 1,
       "messages_sent": 0,
-      "history": [],
+      "retry_limit": 3,
+      "status": "resolved",
+      "close_reason": "",
       "guardrail_blocks": [],
-      "approval_flags": []
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:18:08.067804+00:00",
+          "text": "Cause: network_timeout\nThe gateway response explicitly states \"network_timeout\", indicating a connection drop or slow request.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "retry_payment",
+          "input": {
+            "delay_minutes": 5
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "succeeded"
+        }
+      ]
     },
     {
       "transaction_id": "TXN0045",
       "customer_id": "CUST8572",
       "amount": 7742.62,
       "gateway_response": "bank_server_error",
-      "status": "resolved",
-      "attempts_made": 2,
+      "attempts_made": 0,
       "messages_sent": 0,
-      "history": [
-        {
-          "action": "retry_payment",
-          "result": {
-            "status": "failed",
-            "delay_minutes": 5
-          },
-          "requires_approval": true
-        },
-        {
-          "action": "retry_payment",
-          "result": {
-            "status": "succeeded",
-            "delay_minutes": 10
-          },
-          "requires_approval": true
-        }
-      ],
+      "retry_limit": 3,
+      "status": "pending_approval",
+      "close_reason": "",
       "guardrail_blocks": [],
       "approval_flags": [
         {
@@ -1229,13 +2326,32 @@
             "delay_minutes": 5
           },
           "amount": 7742.62
+        }
+      ],
+      "pending_action": {
+        "action": "retry_payment",
+        "input": {
+          "delay_minutes": 5
+        }
+      },
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:18:09.655054+00:00",
+          "text": "Cause: bank_server_error\nThe gateway response explicitly states \"bank_server_error\", indicating an issue with the bank's system.\n",
+          "truncated": false
         },
         {
+          "kind": "action",
+          "turn": 1,
           "action": "retry_payment",
           "input": {
-            "delay_minutes": 10
+            "delay_minutes": 5
           },
-          "amount": 7742.62
+          "outcome": "pending_approval",
+          "reason": "Needs human approval before it can run.",
+          "result": null
         }
       ]
     },
@@ -1244,23 +2360,11 @@
       "customer_id": "CUST1820",
       "amount": 7006.61,
       "gateway_response": "card_declined",
-      "status": "resolved",
       "attempts_made": 0,
-      "messages_sent": 0,
-      "history": [
-        {
-          "action": "offer_alt_method",
-          "result": {
-            "status": "payment_completed",
-            "methods": [
-              "upi",
-              "wallet",
-              "netbanking"
-            ]
-          },
-          "requires_approval": true
-        }
-      ],
+      "messages_sent": 1,
+      "retry_limit": 1,
+      "status": "pending_approval",
+      "close_reason": "",
       "guardrail_blocks": [],
       "approval_flags": [
         {
@@ -1268,11 +2372,64 @@
           "input": {
             "methods": [
               "upi",
-              "wallet",
-              "netbanking"
+              "netbanking",
+              "wallet"
             ]
           },
           "amount": 7006.61
+        }
+      ],
+      "pending_action": {
+        "action": "offer_alt_method",
+        "input": {
+          "methods": [
+            "upi",
+            "netbanking",
+            "wallet"
+          ]
+        }
+      },
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:18:17.911846+00:00",
+          "text": "Cause: card_declined\nThe gateway response text explicitly states \"card_declined\", indicating that the card or issuer refused the transaction.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "send_recovery_message",
+          "input": {
+            "channel": "sms",
+            "template_id": "PAY_TRY_OTHER_METHOD"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "sent_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 2,
+          "time": "2026-12-24T14:18:24.039028+00:00",
+          "text": "Cause: card_declined\nThe gateway response text explicitly states \"card_declined\", and the recovery message has been sent.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 2,
+          "action": "offer_alt_method",
+          "input": {
+            "methods": [
+              "upi",
+              "netbanking",
+              "wallet"
+            ]
+          },
+          "outcome": "pending_approval",
+          "reason": "Needs human approval before it can run.",
+          "result": null
         }
       ]
     },
@@ -1281,124 +2438,217 @@
       "customer_id": "CUST7308",
       "amount": 2836.27,
       "gateway_response": "insufficient_funds",
-      "status": "unresolved",
       "attempts_made": 0,
-      "messages_sent": 0,
-      "history": [],
+      "messages_sent": 1,
+      "retry_limit": 1,
+      "status": "escalated",
+      "close_reason": "",
       "guardrail_blocks": [],
-      "approval_flags": []
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:18:31.410960+00:00",
+          "text": "Cause: insufficient_funds\nThe gateway response explicitly states \"insufficient_funds\", indicating a lack of enough money or credit in the account.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "offer_alt_method",
+          "input": {
+            "methods": [
+              "upi",
+              "wallet"
+            ]
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "offered_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 2,
+          "time": "2026-12-24T14:18:35.657256+00:00",
+          "text": "Cause: insufficient_funds\nThe gateway response states \"insufficient_funds\", and the customer has not yet responded to the alternative payment methods offer.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 2,
+          "action": "send_recovery_message",
+          "input": {
+            "channel": "sms",
+            "template_id": "PAY_TRY_OTHER_METHOD"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "sent_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 3,
+          "time": "2026-12-24T14:18:43.730823+00:00",
+          "text": "Cause: insufficient_funds\nAlternative methods and a recovery message have both failed to resolve the insufficient funds issue.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 3,
+          "action": "escalate_to_human",
+          "input": {},
+          "outcome": "executed",
+          "reason": "",
+          "result": "escalated"
+        }
+      ]
     },
     {
       "transaction_id": "TXN0048",
       "customer_id": "CUST1577",
       "amount": 1406.53,
       "gateway_response": "insufficient_funds",
-      "status": "unresolved",
       "attempts_made": 0,
-      "messages_sent": 1,
-      "history": [
+      "messages_sent": 0,
+      "retry_limit": 1,
+      "status": "unresolved",
+      "close_reason": "model_ended_turn_without_further_action",
+      "guardrail_blocks": [],
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
         {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:18:48.806935+00:00",
+          "text": "Cause: insufficient_funds\nThe gateway response explicitly states \"insufficient_funds\", which directly matches our label requirement.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
           "action": "offer_alt_method",
-          "result": {
-            "status": "offered_no_response",
+          "input": {
             "methods": [
               "upi",
-              "wallet",
-              "netbanking"
+              "wallet"
             ]
-          }
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "offered_no_response"
         },
         {
-          "action": "send_recovery_message",
-          "result": {
-            "status": "sent_no_response",
-            "channel": "whatsapp"
-          }
-        },
-        {
-          "action": "mark_unresolved",
-          "result": {
-            "status": "closed_unresolved"
-          }
+          "kind": "reasoning",
+          "turn": 2,
+          "time": "2026-12-24T14:18:56.014757+00:00",
+          "text": "Cause: insufficient_funds\nThe previous attempt failed due to insufficient funds, and we offered alternative payment methods (UPI and wallet).",
+          "truncated": false
         }
-      ],
-      "guardrail_blocks": [],
-      "approval_flags": []
+      ]
     },
     {
       "transaction_id": "TXN0049",
       "customer_id": "CUST5287",
       "amount": 889.67,
       "gateway_response": "network_timeout",
-      "status": "resolved",
       "attempts_made": 1,
       "messages_sent": 0,
-      "history": [
-        {
-          "action": "retry_payment",
-          "result": {
-            "status": "succeeded",
-            "delay_minutes": 5
-          }
-        }
-      ],
+      "retry_limit": 3,
+      "status": "resolved",
+      "close_reason": "",
       "guardrail_blocks": [],
-      "approval_flags": []
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:19:01.740294+00:00",
+          "text": "Cause: network_timeout\nThe gateway response explicitly states \"network_timeout\", indicating a dropped or slow connection.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "retry_payment",
+          "input": {
+            "delay_minutes": 5
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "succeeded"
+        }
+      ]
     },
     {
       "transaction_id": "TXN0050",
       "customer_id": "CUST6497",
       "amount": 2592.12,
       "gateway_response": "bank_server_error",
-      "status": "resolved",
       "attempts_made": 1,
       "messages_sent": 0,
-      "history": [
-        {
-          "action": "retry_payment",
-          "result": {
-            "status": "succeeded",
-            "delay_minutes": 5
-          }
-        }
-      ],
+      "retry_limit": 3,
+      "status": "resolved",
+      "close_reason": "",
       "guardrail_blocks": [],
-      "approval_flags": []
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:19:08.389287+00:00",
+          "text": "Cause: bank_server_error\nThe gateway response explicitly states \"bank_server_error\", indicating an issue on the bank's system.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "retry_payment",
+          "input": {
+            "delay_minutes": 5
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "succeeded"
+        }
+      ]
     },
     {
       "transaction_id": "TXN0051",
       "customer_id": "CUST1438",
       "amount": 6657.55,
       "gateway_response": "insufficient_funds",
-      "status": "unresolved",
       "attempts_made": 0,
-      "messages_sent": 0,
-      "history": [
-        {
-          "action": "offer_alt_method",
-          "result": {
-            "status": "offered_no_response",
-            "methods": [
-              "upi",
-              "wallet",
-              "netbanking"
-            ]
-          },
-          "requires_approval": true
-        }
-      ],
+      "messages_sent": 1,
+      "retry_limit": 1,
+      "status": "resolved",
+      "close_reason": "",
       "guardrail_blocks": [],
-      "approval_flags": [
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
         {
-          "action": "offer_alt_method",
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:19:15.968394+00:00",
+          "text": "Cause: insufficient_funds\nThe gateway response explicitly states \"insufficient_funds\", indicating the account does not have enough money.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "send_recovery_message",
           "input": {
-            "methods": [
-              "upi",
-              "wallet",
-              "netbanking"
-            ]
+            "channel": "sms",
+            "template_id": "PAY_TRY_OTHER_METHOD"
           },
-          "amount": 6657.55
+          "outcome": "executed",
+          "reason": "",
+          "result": "payment_completed"
         }
       ]
     },
@@ -1407,25 +2657,11 @@
       "customer_id": "CUST6687",
       "amount": 7818.15,
       "gateway_response": "AUTH_FAILED_UNKNOWN_REASON",
-      "status": "escalated",
-      "attempts_made": 1,
+      "attempts_made": 0,
       "messages_sent": 0,
-      "history": [
-        {
-          "action": "retry_payment",
-          "result": {
-            "status": "failed",
-            "delay_minutes": 5
-          },
-          "requires_approval": true
-        },
-        {
-          "action": "escalate_to_human",
-          "result": {
-            "status": "escalated"
-          }
-        }
-      ],
+      "retry_limit": 1,
+      "status": "pending_approval",
+      "close_reason": "",
       "guardrail_blocks": [],
       "approval_flags": [
         {
@@ -1435,6 +2671,32 @@
           },
           "amount": 7818.15
         }
+      ],
+      "pending_action": {
+        "action": "retry_payment",
+        "input": {
+          "delay_minutes": 5
+        }
+      },
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:19:22.067409+00:00",
+          "text": "Cause: unclear\nThe gateway response \"AUTH_FAILED_UNKNOWN_REASON\" is generic and does not specify an exact cause for the failure.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "retry_payment",
+          "input": {
+            "delay_minutes": 5
+          },
+          "outcome": "pending_approval",
+          "reason": "Needs human approval before it can run.",
+          "result": null
+        }
       ]
     },
     {
@@ -1442,65 +2704,81 @@
       "customer_id": "CUST9168",
       "amount": 5617.22,
       "gateway_response": "insufficient_funds",
-      "status": "unresolved",
       "attempts_made": 0,
-      "messages_sent": 0,
-      "history": [],
+      "messages_sent": 1,
+      "retry_limit": 1,
+      "status": "resolved",
+      "close_reason": "",
       "guardrail_blocks": [],
-      "approval_flags": []
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:19:27.841006+00:00",
+          "text": "Cause: insufficient_funds\nThe gateway response explicitly states \"insufficient_funds\", which directly points to a lack of money or credit.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "send_recovery_message",
+          "input": {
+            "channel": "sms",
+            "template_id": "PAY_TRY_OTHER_METHOD"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "payment_completed"
+        }
+      ]
     },
     {
       "transaction_id": "TXN0054",
       "customer_id": "CUST8767",
       "amount": 2776.27,
       "gateway_response": "card_declined",
-      "status": "resolved",
       "attempts_made": 0,
-      "messages_sent": 0,
-      "history": [
-        {
-          "action": "offer_alt_method",
-          "result": {
-            "status": "payment_completed",
-            "methods": [
-              "upi",
-              "wallet",
-              "netbanking"
-            ]
-          }
-        }
-      ],
+      "messages_sent": 1,
+      "retry_limit": 1,
+      "status": "resolved",
+      "close_reason": "",
       "guardrail_blocks": [],
-      "approval_flags": []
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:19:34.531406+00:00",
+          "text": "Cause: card_declined\nThe gateway response explicitly states \"card_declined\", indicating the card was refused by the issuer.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "send_recovery_message",
+          "input": {
+            "channel": "sms",
+            "template_id": "PAY_TRY_OTHER_METHOD"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "payment_completed"
+        }
+      ]
     },
     {
       "transaction_id": "TXN0055",
       "customer_id": "CUST5015",
       "amount": 5359.98,
       "gateway_response": "card_declined",
-      "status": "unresolved",
       "attempts_made": 0,
       "messages_sent": 0,
-      "history": [
-        {
-          "action": "offer_alt_method",
-          "result": {
-            "status": "offered_no_response",
-            "methods": [
-              "upi",
-              "wallet",
-              "netbanking"
-            ]
-          },
-          "requires_approval": true
-        },
-        {
-          "action": "mark_unresolved",
-          "result": {
-            "status": "closed_unresolved"
-          }
-        }
-      ],
+      "retry_limit": 1,
+      "status": "pending_approval",
+      "close_reason": "",
       "guardrail_blocks": [],
       "approval_flags": [
         {
@@ -1508,11 +2786,45 @@
           "input": {
             "methods": [
               "upi",
-              "wallet",
-              "netbanking"
+              "netbanking",
+              "wallet"
             ]
           },
           "amount": 5359.98
+        }
+      ],
+      "pending_action": {
+        "action": "offer_alt_method",
+        "input": {
+          "methods": [
+            "upi",
+            "netbanking",
+            "wallet"
+          ]
+        }
+      },
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:19:41.906048+00:00",
+          "text": "Cause: card_declined\nThe gateway response explicitly states \"card_declined\", indicating the card or issuer refused the transaction.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "offer_alt_method",
+          "input": {
+            "methods": [
+              "upi",
+              "netbanking",
+              "wallet"
+            ]
+          },
+          "outcome": "pending_approval",
+          "reason": "Needs human approval before it can run.",
+          "result": null
         }
       ]
     },
@@ -1521,89 +2833,140 @@
       "customer_id": "CUST1629",
       "amount": 2928.16,
       "gateway_response": "bank_server_error",
-      "status": "resolved",
-      "attempts_made": 2,
+      "attempts_made": 1,
       "messages_sent": 0,
-      "history": [
+      "retry_limit": 3,
+      "status": "resolved",
+      "close_reason": "",
+      "guardrail_blocks": [],
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
         {
-          "action": "retry_payment",
-          "result": {
-            "status": "failed",
-            "delay_minutes": 5
-          }
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:19:47.217236+00:00",
+          "text": "Cause: bank_server_error\nThe gateway response explicitly states \"bank_server_error\", indicating an issue on the bank's system.\n",
+          "truncated": false
         },
         {
+          "kind": "action",
+          "turn": 1,
           "action": "retry_payment",
-          "result": {
-            "status": "succeeded",
-            "delay_minutes": 15
-          }
+          "input": {
+            "delay_minutes": 5
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "succeeded"
         }
-      ],
-      "guardrail_blocks": [],
-      "approval_flags": []
+      ]
     },
     {
       "transaction_id": "TXN0057",
       "customer_id": "CUST4401",
       "amount": 501.62,
       "gateway_response": "insufficient_funds",
-      "status": "unresolved",
       "attempts_made": 0,
       "messages_sent": 0,
-      "history": [],
+      "retry_limit": 1,
+      "status": "resolved",
+      "close_reason": "",
       "guardrail_blocks": [],
-      "approval_flags": []
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:19:54.190331+00:00",
+          "text": "Cause: insufficient_funds\nThe gateway response explicitly states \"insufficient_funds\", indicating the account does not have enough money.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "offer_alt_method",
+          "input": {
+            "methods": [
+              "upi",
+              "wallet",
+              "netbanking"
+            ]
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "payment_completed"
+        }
+      ]
     },
     {
       "transaction_id": "TXN0058",
       "customer_id": "CUST9240",
       "amount": 4154.71,
       "gateway_response": "PSP_DECLINE_CODE_51",
-      "status": "unresolved",
       "attempts_made": 0,
-      "messages_sent": 0,
-      "history": [
+      "messages_sent": 1,
+      "retry_limit": 1,
+      "status": "resolved",
+      "close_reason": "",
+      "guardrail_blocks": [],
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
         {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:20:01.435787+00:00",
+          "text": "Cause: insufficient_funds\nThe gateway response contains \"PSP_DECLINE_CODE_51\", which standardly indicates insufficient funds.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "send_recovery_message",
+          "input": {
+            "channel": "sms",
+            "template_id": "PAY_TRY_OTHER_METHOD"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "sent_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 2,
+          "time": "2026-12-24T14:20:07.029510+00:00",
+          "text": "Cause: insufficient_funds\nThe gateway response contains \"PSP_DECLINE_CODE_51\", indicating insufficient funds. Since the recovery message was sent and the payment is not recovered, I will offer alternative payment methods.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 2,
           "action": "offer_alt_method",
-          "result": {
-            "status": "offered_no_response",
+          "input": {
             "methods": [
               "upi",
               "wallet",
               "netbanking"
             ]
-          }
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "payment_completed"
         }
-      ],
-      "guardrail_blocks": [],
-      "approval_flags": []
+      ]
     },
     {
       "transaction_id": "TXN0059",
       "customer_id": "CUST4414",
       "amount": 5165.47,
       "gateway_response": "ISSUER_RESPONSE_CODE_UNRECOGNIZED",
-      "status": "resolved",
-      "attempts_made": 1,
-      "messages_sent": 1,
-      "history": [
-        {
-          "action": "retry_payment",
-          "result": {
-            "status": "failed",
-            "delay_minutes": 5
-          },
-          "requires_approval": true
-        },
-        {
-          "action": "send_recovery_message",
-          "result": {
-            "status": "payment_completed",
-            "channel": "sms"
-          }
-        }
-      ],
+      "attempts_made": 0,
+      "messages_sent": 0,
+      "retry_limit": 1,
+      "status": "pending_approval",
+      "close_reason": "",
       "guardrail_blocks": [],
       "approval_flags": [
         {
@@ -1613,6 +2976,32 @@
           },
           "amount": 5165.47
         }
+      ],
+      "pending_action": {
+        "action": "retry_payment",
+        "input": {
+          "delay_minutes": 5
+        }
+      },
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:20:14.213957+00:00",
+          "text": "Cause: unclear\nThe gateway response is 'ISSUER_RESPONSE_CODE_UNRECOGNIZED', which is a generic code that does not specify a clear cause for the payment failure.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "retry_payment",
+          "input": {
+            "delay_minutes": 5
+          },
+          "outcome": "pending_approval",
+          "reason": "Needs human approval before it can run.",
+          "result": null
+        }
       ]
     },
     {
@@ -1620,33 +3009,45 @@
       "customer_id": "CUST5661",
       "amount": 6936.06,
       "gateway_response": "ERR_502_GW_TIMEOUT_RETRY_LATER",
-      "status": "escalated",
-      "attempts_made": 1,
+      "attempts_made": 0,
       "messages_sent": 0,
-      "history": [
-        {
-          "action": "retry_payment",
-          "result": {
-            "status": "failed",
-            "delay_minutes": 15
-          },
-          "requires_approval": true
-        },
-        {
-          "action": "escalate_to_human",
-          "result": {
-            "status": "escalated"
-          }
-        }
-      ],
+      "retry_limit": 1,
+      "status": "pending_approval",
+      "close_reason": "",
       "guardrail_blocks": [],
       "approval_flags": [
         {
           "action": "retry_payment",
           "input": {
-            "delay_minutes": 15
+            "delay_minutes": 5
           },
           "amount": 6936.06
+        }
+      ],
+      "pending_action": {
+        "action": "retry_payment",
+        "input": {
+          "delay_minutes": 5
+        }
+      },
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:20:21.163936+00:00",
+          "text": "Cause: network_timeout\nThe gateway response contains \"ERR_502_GW_TIMEOUT_RETRY_LATER\", indicating a timeout issue.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "retry_payment",
+          "input": {
+            "delay_minutes": 5
+          },
+          "outcome": "pending_approval",
+          "reason": "Needs human approval before it can run.",
+          "result": null
         }
       ]
     },
@@ -1655,154 +3056,225 @@
       "customer_id": "CUST9551",
       "amount": 3793.13,
       "gateway_response": "bank_server_error",
-      "status": "resolved",
-      "attempts_made": 2,
-      "messages_sent": 0,
-      "history": [
+      "attempts_made": 3,
+      "messages_sent": 1,
+      "retry_limit": 3,
+      "status": "escalated",
+      "close_reason": "",
+      "guardrail_blocks": [],
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
         {
-          "action": "retry_payment",
-          "result": {
-            "status": "failed",
-            "delay_minutes": 15
-          }
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:20:26.390068+00:00",
+          "text": "Cause: bank_server_error\nThe gateway response explicitly states \"bank_server_error\", indicating an issue with the bank's system.\n",
+          "truncated": false
         },
         {
+          "kind": "action",
+          "turn": 1,
           "action": "retry_payment",
-          "result": {
-            "status": "succeeded",
+          "input": {
+            "delay_minutes": 5
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "failed"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 2,
+          "time": "2026-12-24T14:20:33.417559+00:00",
+          "text": "Cause: bank_server_error\nThe payment failed due to a bank server error, and our first retry after 5 minutes also failed.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 2,
+          "action": "retry_payment",
+          "input": {
+            "delay_minutes": 15
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "failed"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 3,
+          "time": "2026-12-24T14:20:40.421805+00:00",
+          "text": "Cause: bank_server_error\nThe bank server error persisted through multiple retry attempts.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 3,
+          "action": "retry_payment",
+          "input": {
             "delay_minutes": 30
-          }
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "failed"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 4,
+          "time": "2026-12-24T14:20:46.174415+00:00",
+          "text": "Cause: bank_server_error\nAll three allowed retry attempts have been exhausted due to the ongoing bank server error.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 4,
+          "action": "send_recovery_message",
+          "input": {
+            "channel": "sms",
+            "template_id": "PAY_TRY_AGAIN"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "sent_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 5,
+          "time": "2026-12-24T14:20:54.334307+00:00",
+          "text": "Cause: bank_server_error\nAutomated retries and a recovery message did not resolve the bank server error.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 5,
+          "action": "escalate_to_human",
+          "input": {},
+          "outcome": "executed",
+          "reason": "",
+          "result": "escalated"
         }
-      ],
-      "guardrail_blocks": [],
-      "approval_flags": []
+      ]
     },
     {
       "transaction_id": "TXN0062",
       "customer_id": "CUST4525",
       "amount": 2162.41,
       "gateway_response": "GATEWAY_5XX_INTERMITTENT",
-      "status": "escalated",
-      "attempts_made": 2,
+      "attempts_made": 1,
       "messages_sent": 0,
-      "history": [
+      "retry_limit": 1,
+      "status": "escalated",
+      "close_reason": "",
+      "guardrail_blocks": [
         {
           "action": "retry_payment",
-          "result": {
-            "status": "failed",
-            "delay_minutes": 5
-          }
-        },
-        {
-          "action": "retry_payment",
-          "result": {
-            "status": "failed",
+          "input": {
             "delay_minutes": 15
-          }
-        },
-        {
-          "action": "escalate_to_human",
-          "result": {
-            "status": "escalated"
-          }
+          },
+          "reason": "Max retry attempts for this failure cause (unknown) is 1, and 1 have already been made. Do not retry again."
         }
       ],
-      "guardrail_blocks": [],
-      "approval_flags": []
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:20:59.011500+00:00",
+          "text": "Cause: bank_server_error\nThe gateway response mentions \"GATEWAY_5XX_INTERMITTENT\", indicating a bank or server side error.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "retry_payment",
+          "input": {
+            "delay_minutes": 5
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "failed"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 2,
+          "time": "2026-12-24T14:21:06.808748+00:00",
+          "text": "Cause: bank_server_error\nThe payment failed due to the previous bank server error (GATEWAY_5XX_INTERMITTENT). Since the first retry failed, let's retry again with a longer delay.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 2,
+          "action": "retry_payment",
+          "input": {
+            "delay_minutes": 15
+          },
+          "outcome": "blocked",
+          "reason": "Max retry attempts for this failure cause (unknown) is 1, and 1 have already been made. Do not retry again.",
+          "result": null
+        },
+        {
+          "kind": "reasoning",
+          "turn": 3,
+          "time": "2026-12-24T14:21:12.640937+00:00",
+          "text": "Cause: bank_server_error\nThe system rejected further retries after 1 attempt. Since automated recovery options are exhausted, we must escalate.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 3,
+          "action": "escalate_to_human",
+          "input": {},
+          "outcome": "executed",
+          "reason": "",
+          "result": "escalated"
+        }
+      ]
     },
     {
       "transaction_id": "TXN0063",
       "customer_id": "CUST4687",
       "amount": 2937.06,
       "gateway_response": "card_declined",
-      "status": "resolved",
       "attempts_made": 0,
-      "messages_sent": 0,
-      "history": [
-        {
-          "action": "offer_alt_method",
-          "result": {
-            "status": "payment_completed",
-            "methods": [
-              "upi",
-              "wallet",
-              "netbanking"
-            ]
-          }
-        }
-      ],
+      "messages_sent": 1,
+      "retry_limit": 1,
+      "status": "escalated",
+      "close_reason": "",
       "guardrail_blocks": [],
-      "approval_flags": []
-    },
-    {
-      "transaction_id": "TXN0064",
-      "customer_id": "CUST6459",
-      "amount": 4089.77,
-      "gateway_response": "network_timeout",
-      "status": "resolved",
-      "attempts_made": 1,
-      "messages_sent": 0,
-      "history": [
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
         {
-          "action": "retry_payment",
-          "result": {
-            "status": "succeeded",
-            "delay_minutes": 5
-          }
-        }
-      ],
-      "guardrail_blocks": [],
-      "approval_flags": []
-    },
-    {
-      "transaction_id": "TXN0065",
-      "customer_id": "CUST2826",
-      "amount": 312.75,
-      "gateway_response": "card_declined",
-      "status": "unresolved",
-      "attempts_made": 0,
-      "messages_sent": 0,
-      "history": [
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:21:19.586248+00:00",
+          "text": "Cause: card_declined\nThe gateway response explicitly states \"card_declined\", indicating the card or issuer refused the transaction.\n",
+          "truncated": false
+        },
         {
-          "action": "offer_alt_method",
-          "result": {
-            "status": "offered_no_response",
-            "methods": [
-              "upi",
-              "wallet",
-              "netbanking"
-            ]
-          }
-        }
-      ],
-      "guardrail_blocks": [],
-      "approval_flags": []
-    },
-    {
-      "transaction_id": "TXN0066",
-      "customer_id": "CUST7180",
-      "amount": 7160.57,
-      "gateway_response": "card_declined",
-      "status": "resolved",
-      "attempts_made": 0,
-      "messages_sent": 0,
-      "history": [
-        {
-          "action": "offer_alt_method",
-          "result": {
-            "status": "payment_completed",
-            "methods": [
-              "upi",
-              "wallet",
-              "netbanking"
-            ]
+          "kind": "action",
+          "turn": 1,
+          "action": "send_recovery_message",
+          "input": {
+            "channel": "sms",
+            "template_id": "PAY_TRY_OTHER_METHOD"
           },
-          "requires_approval": true
-        }
-      ],
-      "guardrail_blocks": [],
-      "approval_flags": [
+          "outcome": "executed",
+          "reason": "",
+          "result": "sent_no_response"
+        },
         {
+          "kind": "reasoning",
+          "turn": 2,
+          "time": "2026-12-24T14:21:25.461502+00:00",
+          "text": "Cause: card_declined\nThe gateway response text \"card_declined\" shows the card was refused.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 2,
           "action": "offer_alt_method",
           "input": {
             "methods": [
@@ -1811,7 +3283,185 @@
               "netbanking"
             ]
           },
-          "amount": 7160.57
+          "outcome": "executed",
+          "reason": "",
+          "result": "offered_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 3,
+          "time": "2026-12-24T14:21:34.213927+00:00",
+          "text": "Cause: card_declined\nThe initial card transaction failed due to \"card_declined\".\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 3,
+          "action": "escalate_to_human",
+          "input": {},
+          "outcome": "executed",
+          "reason": "",
+          "result": "escalated"
+        }
+      ]
+    },
+    {
+      "transaction_id": "TXN0064",
+      "customer_id": "CUST6459",
+      "amount": 4089.77,
+      "gateway_response": "network_timeout",
+      "attempts_made": 2,
+      "messages_sent": 0,
+      "retry_limit": 3,
+      "status": "resolved",
+      "close_reason": "",
+      "guardrail_blocks": [],
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:21:39.292831+00:00",
+          "text": "Cause: network_timeout\nThe gateway response explicitly states \"network_timeout\", indicating a dropped or slow connection.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "retry_payment",
+          "input": {
+            "delay_minutes": 5
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "failed"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 2,
+          "time": "2026-12-24T14:21:45.527817+00:00",
+          "text": "Cause: network_timeout\nThe previous retry failed after a network timeout occurred during the transaction attempt.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 2,
+          "action": "retry_payment",
+          "input": {
+            "delay_minutes": 15
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "succeeded"
+        }
+      ]
+    },
+    {
+      "transaction_id": "TXN0065",
+      "customer_id": "CUST2826",
+      "amount": 312.75,
+      "gateway_response": "card_declined",
+      "attempts_made": 0,
+      "messages_sent": 1,
+      "retry_limit": 1,
+      "status": "escalated",
+      "close_reason": "",
+      "guardrail_blocks": [],
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:21:51.931403+00:00",
+          "text": "Cause: card_declined\nThe gateway response explicitly states \"card_declined\", indicating the card or issuer refused the transaction.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "send_recovery_message",
+          "input": {
+            "channel": "sms",
+            "template_id": "PAY_TRY_OTHER_METHOD"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "sent_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 2,
+          "time": "2026-12-24T14:21:57.705046+00:00",
+          "text": "Cause: card_declined\nThe gateway response is \"card_declined\". We have already sent a recovery message inviting the customer to try another method.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 2,
+          "action": "offer_alt_method",
+          "input": {
+            "methods": [
+              "upi",
+              "wallet",
+              "netbanking"
+            ]
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "offered_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 3,
+          "time": "2026-12-24T14:22:05.362867+00:00",
+          "text": "Cause: card_declined\nThe gateway response is \"card_declined\". We have tried sending a recovery message and offering alternate payment methods. Since further automated recovery options are exhausted, we must escalate.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 3,
+          "action": "escalate_to_human",
+          "input": {},
+          "outcome": "executed",
+          "reason": "",
+          "result": "escalated"
+        }
+      ]
+    },
+    {
+      "transaction_id": "TXN0066",
+      "customer_id": "CUST7180",
+      "amount": 7160.57,
+      "gateway_response": "card_declined",
+      "attempts_made": 0,
+      "messages_sent": 1,
+      "retry_limit": 1,
+      "status": "resolved",
+      "close_reason": "",
+      "guardrail_blocks": [],
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:22:15.790429+00:00",
+          "text": "Cause: card_declined\nThe gateway response explicitly states \"card_declined\", indicating the card or issuer refused the transaction.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "send_recovery_message",
+          "input": {
+            "channel": "sms",
+            "template_id": "PAY_TRY_OTHER_METHOD"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "payment_completed"
         }
       ]
     },
@@ -1820,19 +3470,11 @@
       "customer_id": "CUST2474",
       "amount": 5174.3,
       "gateway_response": "network_timeout",
-      "status": "resolved",
-      "attempts_made": 1,
+      "attempts_made": 0,
       "messages_sent": 0,
-      "history": [
-        {
-          "action": "retry_payment",
-          "result": {
-            "status": "succeeded",
-            "delay_minutes": 5
-          },
-          "requires_approval": true
-        }
-      ],
+      "retry_limit": 3,
+      "status": "pending_approval",
+      "close_reason": "",
       "guardrail_blocks": [],
       "approval_flags": [
         {
@@ -1842,6 +3484,32 @@
           },
           "amount": 5174.3
         }
+      ],
+      "pending_action": {
+        "action": "retry_payment",
+        "input": {
+          "delay_minutes": 5
+        }
+      },
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:22:18.765354+00:00",
+          "text": "Cause: network_timeout\nThe gateway response explicitly states \"network_timeout\", indicating a connection drop or slow request.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "retry_payment",
+          "input": {
+            "delay_minutes": 5
+          },
+          "outcome": "pending_approval",
+          "reason": "Needs human approval before it can run.",
+          "result": null
+        }
       ]
     },
     {
@@ -1849,71 +3517,139 @@
       "customer_id": "CUST1666",
       "amount": 3618.8,
       "gateway_response": "insufficient_funds",
-      "status": "resolved",
       "attempts_made": 0,
-      "messages_sent": 0,
-      "history": [
-        {
-          "action": "offer_alt_method",
-          "result": {
-            "status": "payment_completed",
-            "methods": [
-              "upi",
-              "wallet",
-              "netbanking"
-            ]
-          }
-        }
-      ],
+      "messages_sent": 1,
+      "retry_limit": 1,
+      "status": "resolved",
+      "close_reason": "",
       "guardrail_blocks": [],
-      "approval_flags": []
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:22:25.798053+00:00",
+          "text": "Cause: insufficient_funds\nThe gateway response explicitly states \"insufficient_funds\", indicating the account does not have enough money.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "send_recovery_message",
+          "input": {
+            "channel": "sms",
+            "template_id": "PAY_TRY_OTHER_METHOD"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "payment_completed"
+        }
+      ]
     },
     {
       "transaction_id": "TXN0069",
       "customer_id": "CUST9730",
       "amount": 4632.05,
       "gateway_response": "bank_server_error",
-      "status": "resolved",
       "attempts_made": 2,
       "messages_sent": 0,
-      "history": [
+      "retry_limit": 3,
+      "status": "resolved",
+      "close_reason": "",
+      "guardrail_blocks": [],
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
         {
-          "action": "retry_payment",
-          "result": {
-            "status": "failed",
-            "delay_minutes": 5
-          }
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:22:31.471812+00:00",
+          "text": "Cause: bank_server_error\nThe gateway response explicitly states \"bank_server_error\".\n",
+          "truncated": false
         },
         {
+          "kind": "action",
+          "turn": 1,
           "action": "retry_payment",
-          "result": {
-            "status": "succeeded",
-            "delay_minutes": 15
-          }
+          "input": {
+            "delay_minutes": 5
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "failed"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 2,
+          "time": "2026-12-24T14:22:41.768301+00:00",
+          "text": "Cause: bank_server_error\nThe initial retry failed due to a bank server error. We will attempt a second retry after a 10-minute delay.\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 2,
+          "action": "retry_payment",
+          "input": {
+            "delay_minutes": 10
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "succeeded"
         }
-      ],
-      "guardrail_blocks": [],
-      "approval_flags": []
+      ]
     },
     {
       "transaction_id": "TXN0070",
       "customer_id": "CUST1472",
       "amount": 1173.71,
       "gateway_response": "bank_server_error",
-      "status": "resolved",
-      "attempts_made": 1,
+      "attempts_made": 2,
       "messages_sent": 0,
-      "history": [
-        {
-          "action": "retry_payment",
-          "result": {
-            "status": "succeeded",
-            "delay_minutes": 5
-          }
-        }
-      ],
+      "retry_limit": 3,
+      "status": "resolved",
+      "close_reason": "",
       "guardrail_blocks": [],
-      "approval_flags": []
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:22:44.626782+00:00",
+          "text": "Cause: bank_server_error\nThe gateway response explicitly states \"bank_server_error\".\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "retry_payment",
+          "input": {
+            "delay_minutes": 5
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "failed"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 2,
+          "time": "2026-12-24T14:22:52.098646+00:00",
+          "text": "Cause: bank_server_error\nThe previous retry failed following a bank server error, so we will attempt another retry after a longer cooldown.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 2,
+          "action": "retry_payment",
+          "input": {
+            "delay_minutes": 15
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "succeeded"
+        }
+      ]
     }
   ]
 }

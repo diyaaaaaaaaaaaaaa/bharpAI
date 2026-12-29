@@ -86,11 +86,83 @@ body {
   cursor: default;
 }
 
+/* ---- Payments / checkouts, and how the data was made ------------- */
+
+.view-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+
+.view-tab {
+  background: transparent;
+  border: 1px solid var(--border-strong);
+  color: var(--text-muted);
+  font-family: var(--font-body);
+  font-size: 14px;
+  padding: 10px 16px;
+  cursor: pointer;
+}
+
+.view-tab.active {
+  color: var(--text);
+  border-color: var(--text);
+  background: var(--surface);
+}
+
+.run-banner {
+  border: 1px solid var(--accent-escalated);
+  background: rgba(217, 165, 68, 0.08);
+  padding: 12px 16px;
+  margin-bottom: 20px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* ---- Strategy table --------------------------------------------- */
+
+.strategies {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.strategies th,
+.strategies td {
+  text-align: left;
+  font-weight: 400;
+  padding: 10px 14px 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.strategies thead th {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.strategies tr.agent th,
+.strategies tr.agent td {
+  font-weight: 600;
+  color: var(--accent-recovered);
+}
+
+.verdict {
+  color: var(--text-muted);
+  margin-left: 6px;
+}
+
+.table-note {
+  color: var(--text-muted);
+  font-size: 12px;
+  margin-top: 10px;
+}
+
 /* ---- Stat row ------------------------------------------------- */
 
 .stats {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 1px;
   background: var(--border);
   border: 1px solid var(--border);
@@ -116,7 +188,7 @@ body {
 }
 
 .stat .value.recovered { color: var(--accent-recovered); }
-.stat .value.escalated { color: var(--accent-escalated); }
+.stat .value.pending { color: var(--accent-approval); }
 
 .stat .sub {
   font-size: 12px;
@@ -167,24 +239,6 @@ body {
 .bar-segment.unresolved { background: var(--accent-unresolved); }
 .bar-segment.pending { background: var(--accent-approval); }
 .bar-segment.error { background: var(--text-faint); }
-
-.baseline-marker {
-  position: absolute;
-  top: -4px;
-  bottom: -4px;
-  width: 2px;
-  background: var(--text);
-}
-
-.baseline-marker::after {
-  content: "baseline";
-  position: absolute;
-  top: -18px;
-  left: 6px;
-  font-size: 11px;
-  color: var(--text-muted);
-  white-space: nowrap;
-}
 
 .legend {
   display: flex;
@@ -259,10 +313,16 @@ body {
 
 /* ---- Case list ------------------------------------------------- */
 
+.case-list {
+  max-height: 720px;
+  overflow-y: auto;
+}
+
 .case-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
   padding: 12px 4px;
   border-bottom: 1px solid var(--border);
   cursor: pointer;
@@ -318,6 +378,7 @@ body {
 .case-row .cause {
   color: var(--text-muted);
   font-size: 12px;
+  overflow-wrap: anywhere; /* a long failure code wraps instead of running under the amount */
 }
 
 .case-row .right {
@@ -594,11 +655,47 @@ body {
     min-width: 0;
     text-align: left;
   }
+  .stat {
+    padding: 16px 14px;
+  }
+  .stat .value {
+    font-size: 21px;
+  }
+  /* Each strategy becomes a small block, with the column name in front of each number. */
+  .strategies thead {
+    display: none;
+  }
+  .strategies tr,
+  .strategies th,
+  .strategies td {
+    display: block;
+    border-bottom: none;
+    padding: 2px 0;
+  }
+  .strategies tr {
+    border-bottom: 1px solid var(--border);
+    padding: 10px 0;
+  }
+  .strategies tbody th {
+    font-weight: 600;
+  }
+  .strategies td::before {
+    content: attr(data-label) ": ";
+    color: var(--text-muted);
+    font-weight: 400;
+  }
+  .verdict {
+    display: block;
+    margin-left: 0;
+  }
 }
 
 @media (max-width: 860px) {
+  .case-list {
+    max-height: 420px;
+  }
   .stats {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .main {
     grid-template-columns: 1fr;
@@ -661,6 +758,13 @@ body {
   font-size: 11px;
   border: 1px solid var(--border-strong);
   color: var(--text-muted);
+}
+
+.close-note {
+  border-left: 2px solid var(--accent-unresolved);
+  margin-left: 4px;
+  padding: 4px 0 4px 16px;
+  font-size: 13px;
 }
 
 .outcome-executed {

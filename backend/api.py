@@ -1,7 +1,9 @@
 """
 Minimal API serving BharpAI's results to a dashboard. Deliberately
-does NOT call the LLM live -- it reads results.json, which main.py
-writes after a full batch run. This keeps your dashboard demo fast,
+does NOT call the LLM live -- it reads results.json (payments) and
+checkout_results.json (checkouts). The committed files are the saved
+evaluation run, written by build_dashboard.py; main.py and
+checkout_trigger.py overwrite them after a live batch run. This keeps your dashboard demo fast,
 free, and reproducible instead of depending on live API latency (and
 quota) while a judge is watching.
 
@@ -27,22 +29,24 @@ app.add_middleware(
 )
 
 RESULTS_PATH = os.path.join(os.path.dirname(__file__), "results.json")
+CHECKOUT_RESULTS_PATH = os.path.join(os.path.dirname(__file__), "checkout_results.json")
 
 
-def _load_results():
-    if not os.path.exists(RESULTS_PATH):
+def _load(path: str):
+    if not os.path.exists(path):
         raise HTTPException(
             status_code=404,
-            detail="results.json not found -- run `python main.py` first to generate it.",
+            detail=f"{os.path.basename(path)} not found -- run `python build_dashboard.py` to generate it.",
         )
-    with open(RESULTS_PATH) as f:
+    with open(path, encoding="utf-8") as f:
         return json.load(f)
 
 
-@app.get("/summary")
-def get_summary():
-    """Headline numbers for the dashboard's command center."""
-    data = _load_results()
+def _load_results():
+    return _load(RESULTS_PATH)
+
+
+def _summary(data: dict):
     summary = dict(data["summary"])
     # Results saved before approval-first behaviour have no pending count.
     # Derive it from the cases (0 for those files); nothing on disk is changed.
@@ -53,16 +57,35 @@ def get_summary():
     return summary
 
 
+def _cases(data: dict, status: str | None):
+    return [c for c in data["cases"] if not status or c["status"] == status]
+
+
+@app.get("/summary")
+def get_summary():
+    """Headline numbers for the payments view."""
+    return _summary(_load_results())
+
+
+@app.get("/checkout/summary")
+def get_checkout_summary():
+    """The same for abandoned checkouts. The two are never added together."""
+    return _summary(_load(CHECKOUT_RESULTS_PATH))
+
+
+@app.get("/checkout/cases")
+def get_checkout_cases(status: str | None = None):
+    """All checkout cases, optionally filtered by status."""
+    return _cases(_load(CHECKOUT_RESULTS_PATH), status)
+
+
 @app.get("/cases")
 def get_cases(status: str | None = None):
     """
-    All cases, optionally filtered by status
+    All payment cases, optionally filtered by status
     (resolved / escalated / unresolved / pending_approval / error).
     """
-    cases = _load_results()["cases"]
-    if status:
-        cases = [c for c in cases if c["status"] == status]
-    return cases
+    return _cases(_load_results(), status)
 
 
 @app.get("/cases/{transaction_id}")

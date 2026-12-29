@@ -1,49 +1,130 @@
 {
-  "trigger": "checkout_dropoff",
   "summary": {
+    "run": {
+      "stage": "full-new-1",
+      "date": "2026-12-24",
+      "model": "gemini-3.5-flash-lite",
+      "seed": 101,
+      "simulated_outcomes": true,
+      "synthetic_cases": true
+    },
     "total": 40,
-    "resolved": 10,
-    "escalated": 6,
-    "unresolved": 24,
+    "resolved": 14,
+    "escalated": 0,
+    "unresolved": 25,
     "errored": 0,
+    "pending_approval": 1,
     "cart_value_at_risk": 125288.73,
-    "cart_value_recovered": 28444.29,
-    "baseline_avg_resolved": 8.75,
+    "cart_value_recovered": 38412.88,
     "guardrail_activations": 0,
-    "approval_activations": 9,
+    "cases_with_a_guardrail_block": 0,
+    "approval_activations": 1,
+    "cases_requiring_approval": 1,
     "approval_threshold_amount": 300.0,
+    "strategies": [
+      {
+        "name": "agent",
+        "cases": 40,
+        "recovered": 14,
+        "low": 0.22134333171,
+        "high": 0.504944030065,
+        "contacts": 71,
+        "waiting": 1,
+        "escalated": 0
+      },
+      {
+        "name": "reminder_once",
+        "cases": 40,
+        "recovered": 7,
+        "low": 0.087453029969,
+        "high": 0.319502920544,
+        "contacts": 40,
+        "waiting": 0,
+        "escalated": 0,
+        "agent_minus_this": {
+          "points": 0.175,
+          "low": 0.05627270677377219,
+          "high": 0.29601339158321893
+        }
+      },
+      {
+        "name": "ladder",
+        "cases": 40,
+        "recovered": 13,
+        "low": 0.200843169627,
+        "high": 0.479825419111,
+        "contacts": 58,
+        "waiting": 21,
+        "escalated": 0,
+        "agent_minus_this": {
+          "points": 0.024999999999999967,
+          "low": -0.0834804533066567,
+          "high": 0.13294262131762508
+        }
+      },
+      {
+        "name": "rule_per_stage",
+        "cases": 40,
+        "recovered": 12,
+        "low": 0.180746709157,
+        "high": 0.454303106543,
+        "contacts": 67,
+        "waiting": 6,
+        "escalated": 0,
+        "agent_minus_this": {
+          "points": 0.04999999999999999,
+          "low": -0.04737248340308062,
+          "high": 0.14739891947924866
+        }
+      },
+      {
+        "name": "try_every_action",
+        "cases": 40,
+        "recovered": 14,
+        "low": 0.22134333171,
+        "high": 0.504944030065,
+        "contacts": 85,
+        "waiting": 20,
+        "escalated": 0,
+        "agent_minus_this": {
+          "points": 0.0,
+          "low": -0.0972290044903452,
+          "high": 0.0972290044903452
+        }
+      }
+    ],
     "leakage_breakdown": [
       {
         "category": "browsing_cart",
         "total": 17,
-        "resolved": 0,
-        "recovery_rate": 0.0,
+        "resolved": 2,
+        "recovery_rate": 0.11764705882352941,
         "amount_at_risk": 51288.45,
-        "amount_recovered": 0.0
+        "amount_recovered": 6134.2
       },
       {
         "category": "shipping_details",
         "total": 8,
-        "resolved": 3,
-        "recovery_rate": 0.375,
+        "resolved": 1,
+        "recovery_rate": 0.125,
         "amount_at_risk": 29804.07,
-        "amount_recovered": 9710.38
+        "amount_recovered": 1432.95
       },
       {
         "category": "payment_details",
         "total": 8,
-        "resolved": 4,
-        "recovery_rate": 0.5,
+        "resolved": 7,
+        "recovery_rate": 0.875,
         "amount_at_risk": 26063.77,
-        "amount_recovered": 14630.3
+        "amount_recovered": 21024.45
       },
       {
         "category": "otp_verification",
         "total": 7,
-        "resolved": 3,
-        "recovery_rate": 0.42857142857142855,
+        "resolved": 4,
+        "recovery_rate": 0.5714285714285714,
         "amount_at_risk": 18132.44,
-        "amount_recovered": 4103.61
+        "amount_recovered": 9821.28
       }
     ]
   },
@@ -54,20 +135,50 @@
       "cart_value": 375.69,
       "drop_off_stage": "otp_verification",
       "session_signal": "otp_verification",
-      "status": "resolved",
       "reminders_sent": 1,
       "discounts_offered": 0,
-      "history": [
-        {
-          "action": "send_cart_reminder",
-          "result": {
-            "status": "checkout_completed",
-            "channel": "sms"
-          }
-        }
-      ],
+      "status": "unresolved",
+      "close_reason": "",
       "guardrail_blocks": [],
-      "approval_flags": []
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:23:04.841052+00:00",
+          "text": "The customer left at the `otp_verification` stage on a mobile device 67 minutes ago, as shown by the drop-off stage and session signal words `\"otp_verification\"`. This is a late drop-off, likely due to an OTP delivery failure.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "send_cart_reminder",
+          "input": {
+            "channel": "whatsapp",
+            "template_id": "CART_REMINDER_PAYMENT_STAGE"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "sent_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 2,
+          "time": "2026-12-24T14:23:12.319411+00:00",
+          "text": "The payment-stage reminder sent via WhatsApp resulted in no response. Since the cart value is modest (Rs 375.69) and the customer faced an OTP drop-off without responding to the reminder, further contact is unwarranted.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 2,
+          "action": "mark_unresolved",
+          "input": {},
+          "outcome": "executed",
+          "reason": "",
+          "result": "closed_unresolved"
+        }
+      ]
     },
     {
       "session_id": "CART0002",
@@ -75,20 +186,68 @@
       "cart_value": 2039.8,
       "drop_off_stage": "browsing_cart",
       "session_signal": "browsing_cart",
-      "status": "unresolved",
       "reminders_sent": 1,
       "discounts_offered": 0,
-      "history": [
-        {
-          "action": "send_cart_reminder",
-          "result": {
-            "status": "sent_no_response",
-            "channel": "sms"
-          }
-        }
-      ],
+      "status": "unresolved",
+      "close_reason": "",
       "guardrail_blocks": [],
-      "approval_flags": []
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:23:16.622665+00:00",
+          "text": "The customer left at the \"browsing_cart\" stage on a mobile device 46 minutes ago, with the session signal also indicating \"browsing_cart\". The data clearly shows an early-stage abandonment while reviewing cart items.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "send_cart_reminder",
+          "input": {
+            "channel": "whatsapp",
+            "template_id": "CART_REMINDER"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "sent_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 2,
+          "time": "2026-12-24T14:23:20.561805+00:00",
+          "text": "The customer left early at the \"browsing_cart\" stage on a mobile device and did not respond to the WhatsApp cart reminder sent 46 minutes after drop-off. \n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 2,
+          "action": "send_retarget_ad",
+          "input": {
+            "platform": "meta"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "queued_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 3,
+          "time": "2026-12-24T14:23:30.017831+00:00",
+          "text": "The customer left early at the \"browsing_cart\" stage on mobile. After an unresponsive cart reminder, a Meta retargeting ad was queued without recovering the sale. With early drop-off, no discount or further contact is warranted.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 3,
+          "action": "mark_unresolved",
+          "input": {},
+          "outcome": "executed",
+          "reason": "",
+          "result": "closed_unresolved"
+        }
+      ]
     },
     {
       "session_id": "CART0003",
@@ -96,34 +255,34 @@
       "cart_value": 1923.73,
       "drop_off_stage": "payment_details",
       "session_signal": "payment_details",
-      "status": "escalated",
       "reminders_sent": 1,
-      "discounts_offered": 1,
-      "history": [
-        {
-          "action": "send_cart_reminder",
-          "result": {
-            "status": "sent_no_response",
-            "channel": "sms"
-          }
-        },
-        {
-          "action": "offer_discount_code",
-          "result": {
-            "status": "offered_no_response",
-            "percent_off": 10,
-            "code": "COMEBACK10"
-          }
-        },
-        {
-          "action": "escalate_to_human",
-          "result": {
-            "status": "escalated"
-          }
-        }
-      ],
+      "discounts_offered": 0,
+      "status": "resolved",
+      "close_reason": "",
       "guardrail_blocks": [],
-      "approval_flags": []
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:23:36.372112+00:00",
+          "text": "The customer dropped off at the payment_details stage on a desktop device 87 minutes ago, with a session signal of payment_details. This is a late-stage drop-off at the payment step.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "send_cart_reminder",
+          "input": {
+            "channel": "email",
+            "template_id": "CART_REMINDER_PAYMENT_STAGE"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "checkout_completed"
+        }
+      ]
     },
     {
       "session_id": "CART0004",
@@ -131,20 +290,68 @@
       "cart_value": 4213.38,
       "drop_off_stage": "browsing_cart",
       "session_signal": "browsing_cart",
-      "status": "unresolved",
       "reminders_sent": 1,
       "discounts_offered": 0,
-      "history": [
-        {
-          "action": "send_cart_reminder",
-          "result": {
-            "status": "sent_no_response",
-            "channel": "sms"
-          }
-        }
-      ],
+      "status": "unresolved",
+      "close_reason": "",
       "guardrail_blocks": [],
-      "approval_flags": []
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:23:43.010847+00:00",
+          "text": "The customer left at the `browsing_cart` stage on a mobile device 16 minutes ago, with the session signal indicating they were still `browsing_cart`. Since this is an early drop-off and no reminders have been sent yet, the standard first step is a cart reminder.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "send_cart_reminder",
+          "input": {
+            "channel": "whatsapp",
+            "template_id": "CART_REMINDER"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "sent_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 2,
+          "time": "2026-12-24T14:23:47.990875+00:00",
+          "text": "The cart reminder was sent via WhatsApp 16 minutes after drop-off from the `browsing_cart` stage, but yielded no response. Since this is an early drop-off and the first reminder did not recover the sale, a retargeting ad on Meta is the appropriate next step.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 2,
+          "action": "send_retarget_ad",
+          "input": {
+            "platform": "meta"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "queued_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 3,
+          "time": "2026-12-24T14:23:56.157033+00:00",
+          "text": "The customer left early at the `browsing_cart` stage on a mobile device and did not respond to the cart reminder or the queued Meta retargeting ad. As further automated contact for an early-stage drop-off would be excessive, the session is marked unresolved.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 3,
+          "action": "mark_unresolved",
+          "input": {},
+          "outcome": "executed",
+          "reason": "",
+          "result": "closed_unresolved"
+        }
+      ]
     },
     {
       "session_id": "CART0005",
@@ -152,20 +359,68 @@
       "cart_value": 3212.19,
       "drop_off_stage": "shipping_details",
       "session_signal": "shipping_details",
-      "status": "resolved",
       "reminders_sent": 1,
       "discounts_offered": 0,
-      "history": [
-        {
-          "action": "send_cart_reminder",
-          "result": {
-            "status": "checkout_completed",
-            "channel": "sms"
-          }
-        }
-      ],
+      "status": "unresolved",
+      "close_reason": "",
       "guardrail_blocks": [],
-      "approval_flags": []
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:23:59.904806+00:00",
+          "text": "The customer dropped off at the `shipping_details` stage on a mobile device 81 minutes ago, supported by the session signal `shipping_details`. Since this is an early drop-off and no reminders have been sent, we should send a cart reminder.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "send_cart_reminder",
+          "input": {
+            "channel": "whatsapp",
+            "template_id": "CART_REMINDER"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "sent_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 2,
+          "time": "2026-12-24T14:24:13.516820+00:00",
+          "text": "The previous cart reminder via WhatsApp was sent successfully but resulted in no response (`sent_no_response`). The customer dropped off early at the `shipping_details` stage. Since a reminder has already been tried, we can queue a retargeting ad as the next step.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 2,
+          "action": "send_retarget_ad",
+          "input": {
+            "platform": "meta"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "queued_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 3,
+          "time": "2026-12-24T14:24:14.765720+00:00",
+          "text": "The retargeting ad on Meta was queued but yielded no response (`queued_no_response`). The customer left early at the `shipping_details` stage with a cart value of 3212.19. We have already tried a reminder and a retargeting ad; no further automated touchpoints are suitable.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 3,
+          "action": "mark_unresolved",
+          "input": {},
+          "outcome": "executed",
+          "reason": "",
+          "result": "closed_unresolved"
+        }
+      ]
     },
     {
       "session_id": "CART0006",
@@ -173,20 +428,68 @@
       "cart_value": 5011.64,
       "drop_off_stage": "shipping_details",
       "session_signal": "APP_BACKGROUNDED_MIDFLOW",
-      "status": "unresolved",
       "reminders_sent": 1,
       "discounts_offered": 0,
-      "history": [
-        {
-          "action": "send_cart_reminder",
-          "result": {
-            "status": "sent_no_response",
-            "channel": "sms"
-          }
-        }
-      ],
+      "status": "unresolved",
+      "close_reason": "",
       "guardrail_blocks": [],
-      "approval_flags": []
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:24:21.525739+00:00",
+          "text": "The customer dropped off at the `shipping_details` stage on a mobile device 46 minutes ago, with the session signal `APP_BACKGROUNDED_MIDFLOW`, indicating they got distracted or interrupted while entering shipping information.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "send_cart_reminder",
+          "input": {
+            "channel": "whatsapp",
+            "template_id": "CART_REMINDER"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "sent_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 2,
+          "time": "2026-12-24T14:24:30.636087+00:00",
+          "text": "The initial WhatsApp cart reminder was sent successfully but received no response. Since this is an early drop-off (`shipping_details`) and we have not yet used external retargeting, queueing a retargeting ad on Meta is the appropriate next step.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 2,
+          "action": "send_retarget_ad",
+          "input": {
+            "platform": "meta"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "queued_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 3,
+          "time": "2026-12-24T14:24:34.643657+00:00",
+          "text": "The retargeting ad on Meta was queued but did not recover the sale. With both the cart reminder and retargeting ad exhausted for this early-stage drop-off, no further automated actions are appropriate, so we mark the session as unresolved.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 3,
+          "action": "mark_unresolved",
+          "input": {},
+          "outcome": "executed",
+          "reason": "",
+          "result": "closed_unresolved"
+        }
+      ]
     },
     {
       "session_id": "CART0007",
@@ -194,28 +497,52 @@
       "cart_value": 1890.84,
       "drop_off_stage": "otp_verification",
       "session_signal": "COUPON_FIELD_ABANDONED",
-      "status": "unresolved",
       "reminders_sent": 1,
       "discounts_offered": 1,
-      "history": [
+      "status": "resolved",
+      "close_reason": "",
+      "guardrail_blocks": [],
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
         {
-          "action": "offer_discount_code",
-          "result": {
-            "status": "offered_no_response",
-            "percent_off": 10,
-            "code": "SAVE10"
-          }
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:24:43.171086+00:00",
+          "text": "The customer dropped off at the `otp_verification` stage on a desktop device 145 minutes ago, with the `COUPON_FIELD_ABANDONED` signal, indicating they left right at the final authentication step while looking for a discount.\n\n",
+          "truncated": false
         },
         {
+          "kind": "action",
+          "turn": 1,
           "action": "send_cart_reminder",
-          "result": {
-            "status": "sent_no_response",
-            "channel": "email"
-          }
+          "input": {
+            "channel": "sms",
+            "template_id": "CART_REMINDER_PAYMENT_STAGE"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "sent_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 2,
+          "time": "2026-12-24T14:24:50.023339+00:00",
+          "text": "The customer dropped off at the `otp_verification` stage on a desktop device 145 minutes ago with `COUPON_FIELD_ABANDONED`. The payment-stage reminder was sent but received no response. Since they left at OTP and looked for a coupon, a small discount can help close the sale.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 2,
+          "action": "offer_discount_code",
+          "input": {
+            "percent_off": 10
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "checkout_completed"
         }
-      ],
-      "guardrail_blocks": [],
-      "approval_flags": []
+      ]
     },
     {
       "session_id": "CART0008",
@@ -223,20 +550,34 @@
       "cart_value": 1432.95,
       "drop_off_stage": "shipping_details",
       "session_signal": "SESSION_TIMEOUT_STAGE_3",
-      "status": "unresolved",
       "reminders_sent": 1,
       "discounts_offered": 0,
-      "history": [
-        {
-          "action": "send_cart_reminder",
-          "result": {
-            "status": "sent_no_response",
-            "channel": "sms"
-          }
-        }
-      ],
+      "status": "resolved",
+      "close_reason": "",
       "guardrail_blocks": [],
-      "approval_flags": []
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:24:56.351203+00:00",
+          "text": "The customer dropped off at the shipping_details stage on a mobile device 110 minutes ago, supported by the signal SESSION_TIMEOUT_STAGE_3. This is an early drop-off with 0 reminders sent so far.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "send_cart_reminder",
+          "input": {
+            "channel": "sms",
+            "template_id": "CART_REMINDER"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "checkout_completed"
+        }
+      ]
     },
     {
       "session_id": "CART0009",
@@ -244,26 +585,68 @@
       "cart_value": 5803.19,
       "drop_off_stage": "browsing_cart",
       "session_signal": "browsing_cart",
-      "status": "escalated",
       "reminders_sent": 1,
       "discounts_offered": 0,
-      "history": [
+      "status": "unresolved",
+      "close_reason": "",
+      "guardrail_blocks": [],
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
         {
-          "action": "send_cart_reminder",
-          "result": {
-            "status": "sent_no_response",
-            "channel": "sms"
-          }
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:25:00.577535+00:00",
+          "text": "The customer dropped off early at the browsing_cart stage on mobile 72 minutes ago, supported by the words \"browsing_cart\" and \"browsing_cart\". Since this is an early drop-off with 0 reminders sent, we send a standard cart reminder.",
+          "truncated": false
         },
         {
-          "action": "escalate_to_human",
-          "result": {
-            "status": "escalated"
-          }
+          "kind": "action",
+          "turn": 1,
+          "action": "send_cart_reminder",
+          "input": {
+            "channel": "whatsapp",
+            "template_id": "CART_REMINDER"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "sent_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 2,
+          "time": "2026-12-24T14:25:10.793452+00:00",
+          "text": "The customer dropped off early at the browsing_cart stage and did not respond to the cart reminder sent via WhatsApp. Since a reminder was already sent and the customer left early, we queue a retargeting ad on Meta.",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 2,
+          "action": "send_retarget_ad",
+          "input": {
+            "platform": "meta"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "queued_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 3,
+          "time": "2026-12-24T14:25:13.751351+00:00",
+          "text": "The customer dropped off early at the browsing_cart stage, and both the cart reminder and the retargeting ad failed to recover the sale. As no further automated channels are appropriate for an early drop-off, we mark the session as unresolved.",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 3,
+          "action": "mark_unresolved",
+          "input": {},
+          "outcome": "executed",
+          "reason": "",
+          "result": "closed_unresolved"
         }
-      ],
-      "guardrail_blocks": [],
-      "approval_flags": []
+      ]
     },
     {
       "session_id": "CART0010",
@@ -271,20 +654,59 @@
       "cart_value": 3043.33,
       "drop_off_stage": "browsing_cart",
       "session_signal": "browsing_cart",
-      "status": "unresolved",
       "reminders_sent": 1,
       "discounts_offered": 0,
-      "history": [
-        {
-          "action": "send_cart_reminder",
-          "result": {
-            "status": "sent_no_response",
-            "channel": "sms"
-          }
-        }
-      ],
+      "status": "unresolved",
+      "close_reason": "model_ended_turn_without_further_action",
       "guardrail_blocks": [],
-      "approval_flags": []
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:25:24.546745+00:00",
+          "text": "The customer left at the \"browsing_cart\" stage on a mobile device 143 minutes ago, as shown by the drop-off stage and session signal words \"browsing_cart\". The reason is an early cart abandonment.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "send_cart_reminder",
+          "input": {
+            "channel": "whatsapp",
+            "template_id": "CART_REMINDER"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "sent_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 2,
+          "time": "2026-12-24T14:25:30.680604+00:00",
+          "text": "The customer left at the \"browsing_cart\" stage (words: \"browsing_cart\"). The initial cart reminder was sent via WhatsApp but received no response, so retargeting via an external ad platform is the next appropriate step for an early drop-off.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 2,
+          "action": "send_retarget_ad",
+          "input": {
+            "platform": "meta"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "queued_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 3,
+          "time": "2026-12-24T14:25:32.457869+00:00",
+          "text": "ot",
+          "truncated": false
+        }
+      ]
     },
     {
       "session_id": "CART0011",
@@ -292,36 +714,66 @@
       "cart_value": 4530.25,
       "drop_off_stage": "shipping_details",
       "session_signal": "COUPON_FIELD_ABANDONED",
-      "status": "unresolved",
       "reminders_sent": 1,
-      "discounts_offered": 1,
-      "history": [
+      "discounts_offered": 0,
+      "status": "unresolved",
+      "close_reason": "",
+      "guardrail_blocks": [],
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
         {
-          "action": "offer_discount_code",
-          "result": {
-            "status": "offered_no_response",
-            "percent_off": 10,
-            "code": "SAVE10"
-          },
-          "requires_approval": true
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:25:39.602504+00:00",
+          "text": "The customer left at the `shipping_details` stage on a desktop device 109 minutes ago, with the signal `COUPON_FIELD_ABANDONED`, indicating they were looking for a coupon code or discount during shipping setup.\n\n",
+          "truncated": false
         },
         {
+          "kind": "action",
+          "turn": 1,
           "action": "send_cart_reminder",
-          "result": {
-            "status": "sent_no_response",
-            "channel": "email"
-          }
-        }
-      ],
-      "guardrail_blocks": [],
-      "approval_flags": [
-        {
-          "action": "offer_discount_code",
           "input": {
-            "code": "SAVE10",
-            "percent_off": 10
+            "channel": "email",
+            "template_id": "CART_REMINDER"
           },
-          "discount_value": 453.03
+          "outcome": "executed",
+          "reason": "",
+          "result": "sent_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 2,
+          "time": "2026-12-24T14:25:48.834869+00:00",
+          "text": "The initial cart reminder sent via email received no response. Since the drop-off was early (`shipping_details`) and the customer abandoned the coupon field, a retargeting ad on Meta is a suitable next step.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 2,
+          "action": "send_retarget_ad",
+          "input": {
+            "platform": "meta"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "queued_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 3,
+          "time": "2026-12-24T14:25:56.806959+00:00",
+          "text": "The retargeting ad queued on Meta received no response. As no further automated recovery actions remain effective for this early drop-off session, we should mark it as unresolved.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 3,
+          "action": "mark_unresolved",
+          "input": {},
+          "outcome": "executed",
+          "reason": "",
+          "result": "closed_unresolved"
         }
       ]
     },
@@ -331,21 +783,68 @@
       "cart_value": 3287.11,
       "drop_off_stage": "otp_verification",
       "session_signal": "otp_verification",
-      "status": "resolved",
-      "reminders_sent": 0,
+      "reminders_sent": 1,
       "discounts_offered": 1,
-      "history": [
-        {
-          "action": "offer_discount_code",
-          "result": {
-            "status": "checkout_completed",
-            "percent_off": 5,
-            "code": "RETRY5"
-          }
-        }
-      ],
+      "status": "unresolved",
+      "close_reason": "",
       "guardrail_blocks": [],
-      "approval_flags": []
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:26:01.854563+00:00",
+          "text": "The customer dropped off at the `otp_verification` stage on a mobile device 30 minutes ago, supported by the words \"otp_verification\". This is a late-stage drop-off at the payment/OTP step.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "send_cart_reminder",
+          "input": {
+            "channel": "sms",
+            "template_id": "CART_REMINDER_PAYMENT_STAGE"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "sent_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 2,
+          "time": "2026-12-24T14:26:08.758170+00:00",
+          "text": "The payment stage reminder was sent via SMS but received no response. Since the customer dropped off at the OTP verification stage and the reminder did not recover the sale, offering a small discount is the next appropriate step to encourage completion.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 2,
+          "action": "offer_discount_code",
+          "input": {
+            "percent_off": 5
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "offered_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 3,
+          "time": "2026-12-24T14:26:15.967624+00:00",
+          "text": "The 5% discount code was offered but received no response. As no further automated recovery actions are available and the cart value is modest (Rs 3287.11), further contact would be excessive.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 3,
+          "action": "mark_unresolved",
+          "input": {},
+          "outcome": "executed",
+          "reason": "",
+          "result": "closed_unresolved"
+        }
+      ]
     },
     {
       "session_id": "CART0013",
@@ -353,29 +852,32 @@
       "cart_value": 3509.51,
       "drop_off_stage": "payment_details",
       "session_signal": "payment_details",
+      "reminders_sent": 1,
+      "discounts_offered": 0,
       "status": "resolved",
-      "reminders_sent": 0,
-      "discounts_offered": 1,
-      "history": [
-        {
-          "action": "offer_discount_code",
-          "result": {
-            "status": "checkout_completed",
-            "percent_off": 10,
-            "code": "SAVE10NOW"
-          },
-          "requires_approval": true
-        }
-      ],
+      "close_reason": "",
       "guardrail_blocks": [],
-      "approval_flags": [
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
         {
-          "action": "offer_discount_code",
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:26:22.015345+00:00",
+          "text": "The customer dropped off at the payment_details stage on a desktop device 104 minutes ago, with the session signal indicating \"payment_details\". This points to an abandoned payment attempt.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "send_cart_reminder",
           "input": {
-            "percent_off": 10,
-            "code": "SAVE10NOW"
+            "channel": "email",
+            "template_id": "CART_REMINDER_PAYMENT_STAGE"
           },
-          "discount_value": 350.95
+          "outcome": "executed",
+          "reason": "",
+          "result": "checkout_completed"
         }
       ]
     },
@@ -385,35 +887,84 @@
       "cart_value": 5699.8,
       "drop_off_stage": "browsing_cart",
       "session_signal": "COUPON_FIELD_ABANDONED",
-      "status": "escalated",
-      "reminders_sent": 0,
+      "reminders_sent": 1,
       "discounts_offered": 1,
-      "history": [
+      "status": "unresolved",
+      "close_reason": "",
+      "guardrail_blocks": [],
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
         {
-          "action": "offer_discount_code",
-          "result": {
-            "status": "offered_no_response",
-            "percent_off": 10,
-            "code": "SAVE10"
-          },
-          "requires_approval": true
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:26:25.307213+00:00",
+          "text": "The customer left at the `browsing_cart` stage on a desktop device 176 minutes ago, with the session signal `COUPON_FIELD_ABANDONED`, indicating they were looking for a discount code before leaving.\n\n",
+          "truncated": false
         },
         {
-          "action": "escalate_to_human",
-          "result": {
-            "status": "escalated"
-          }
-        }
-      ],
-      "guardrail_blocks": [],
-      "approval_flags": [
+          "kind": "action",
+          "turn": 1,
+          "action": "send_cart_reminder",
+          "input": {
+            "channel": "email",
+            "template_id": "CART_REMINDER"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "sent_no_response"
+        },
         {
+          "kind": "reasoning",
+          "turn": 2,
+          "time": "2026-12-24T14:26:35.873144+00:00",
+          "text": "The cart reminder email was sent but received no response. Since this is an early-stage drop-off with a coupon-seeking signal (`COUPON_FIELD_ABANDONED`) and no discount has been offered yet, a retargeting ad is the next appropriate step before considering discounts.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 2,
+          "action": "send_retarget_ad",
+          "input": {
+            "platform": "meta"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "queued_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 3,
+          "time": "2026-12-24T14:26:41.103442+00:00",
+          "text": "The retargeting ad was queued but did not recover the sale. The customer left at `browsing_cart` looking for a coupon (`COUPON_FIELD_ABANDONED`). A small discount of 5% on the Rs 5699.80 cart provides incentive without exceeding margin limits.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 3,
           "action": "offer_discount_code",
           "input": {
-            "percent_off": 10,
-            "code": "SAVE10"
+            "percent_off": 5
           },
-          "discount_value": 569.98
+          "outcome": "executed",
+          "reason": "",
+          "result": "offered_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 4,
+          "time": "2026-12-24T14:26:48.529664+00:00",
+          "text": "The 5% discount code was offered but received no response. With a cart value of Rs 5699.80, reminder, retargeting ad, and discount all tried without recovery, further automated actions would be excessive.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 4,
+          "action": "mark_unresolved",
+          "input": {},
+          "outcome": "executed",
+          "reason": "",
+          "result": "closed_unresolved"
         }
       ]
     },
@@ -423,12 +974,68 @@
       "cart_value": 4342.48,
       "drop_off_stage": "shipping_details",
       "session_signal": "SESSION_TIMEOUT_STAGE_3",
-      "status": "unresolved",
-      "reminders_sent": 0,
+      "reminders_sent": 1,
       "discounts_offered": 0,
-      "history": [],
+      "status": "unresolved",
+      "close_reason": "",
       "guardrail_blocks": [],
-      "approval_flags": []
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:26:51.378878+00:00",
+          "text": "The customer left at the \"shipping_details\" stage on desktop 126 minutes ago, supported by the drop-off stage and session timeout signal. Since this is an early drop-off and no reminders have been sent, a cart reminder is appropriate.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "send_cart_reminder",
+          "input": {
+            "channel": "email",
+            "template_id": "CART_REMINDER"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "sent_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 2,
+          "time": "2026-12-24T14:26:58.126640+00:00",
+          "text": "The initial cart reminder sent via email resulted in no response. Since this is an early drop-off stage (shipping_details) and no retargeting ad has been sent yet, queuing a retargeting ad is the next best step.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 2,
+          "action": "send_retarget_ad",
+          "input": {
+            "platform": "meta"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "queued_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 3,
+          "time": "2026-12-24T14:27:04.628090+00:00",
+          "text": "The retargeting ad on Meta yielded no response, and the customer left at an early stage (shipping_details) with no further viable automated actions remaining.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 3,
+          "action": "mark_unresolved",
+          "input": {},
+          "outcome": "executed",
+          "reason": "",
+          "result": "closed_unresolved"
+        }
+      ]
     },
     {
       "session_id": "CART0016",
@@ -436,26 +1043,68 @@
       "cart_value": 3583.32,
       "drop_off_stage": "browsing_cart",
       "session_signal": "browsing_cart",
-      "status": "unresolved",
       "reminders_sent": 1,
       "discounts_offered": 0,
-      "history": [
+      "status": "unresolved",
+      "close_reason": "",
+      "guardrail_blocks": [],
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
         {
-          "action": "send_cart_reminder",
-          "result": {
-            "status": "sent_no_response",
-            "channel": "email"
-          }
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:27:11.047926+00:00",
+          "text": "The customer dropped off early at the browsing_cart stage on desktop just 5 minutes ago, with a session signal of browsing_cart, indicating they left while still viewing their cart items.\n\n",
+          "truncated": false
         },
         {
+          "kind": "action",
+          "turn": 1,
+          "action": "send_cart_reminder",
+          "input": {
+            "channel": "email",
+            "template_id": "CART_REMINDER"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "sent_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 2,
+          "time": "2026-12-24T14:27:21.332013+00:00",
+          "text": "The previous cart reminder sent via email was delivered successfully but received no response from the customer. Since this is an early drop-off stage (browsing_cart) and no retargeting ad has been used yet, retargeting is the appropriate next step.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 2,
+          "action": "send_retarget_ad",
+          "input": {
+            "platform": "meta"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "queued_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 3,
+          "time": "2026-12-24T14:27:24.089842+00:00",
+          "text": "The customer dropped off early at the browsing_cart stage and has not responded to the cart reminder or the meta retargeting ad. As no further automated interventions are suitable for this stage, the session is marked unresolved.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 3,
           "action": "mark_unresolved",
-          "result": {
-            "status": "closed_unresolved"
-          }
+          "input": {},
+          "outcome": "executed",
+          "reason": "",
+          "result": "closed_unresolved"
         }
-      ],
-      "guardrail_blocks": [],
-      "approval_flags": []
+      ]
     },
     {
       "session_id": "CART0017",
@@ -463,20 +1112,68 @@
       "cart_value": 706.02,
       "drop_off_stage": "browsing_cart",
       "session_signal": "browsing_cart",
-      "status": "unresolved",
       "reminders_sent": 1,
       "discounts_offered": 0,
-      "history": [
-        {
-          "action": "send_cart_reminder",
-          "result": {
-            "status": "sent_no_response",
-            "channel": "email"
-          }
-        }
-      ],
+      "status": "unresolved",
+      "close_reason": "",
       "guardrail_blocks": [],
-      "approval_flags": []
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:27:34.419911+00:00",
+          "text": "The drop-off reason is early abandonment at the \"browsing_cart\" stage on a desktop, 151 minutes ago, supported by the signal \"browsing_cart\". \n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "send_cart_reminder",
+          "input": {
+            "channel": "email",
+            "template_id": "CART_REMINDER"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "sent_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 2,
+          "time": "2026-12-24T14:27:37.295007+00:00",
+          "text": "The previous cart reminder sent via email was not responded to. Since this is still an early drop-off stage (browsing_cart), a retargeting ad on an external platform is the next appropriate step before offering discounts.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 2,
+          "action": "send_retarget_ad",
+          "input": {
+            "platform": "meta"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "queued_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 3,
+          "time": "2026-12-24T14:27:43.571688+00:00",
+          "text": "The retargeting ad queued on Meta received no response. As no further automated recovery actions remain effective for an early-stage drop-off with a low cart value (Rs 706.02), we should close this session as unresolved.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 3,
+          "action": "mark_unresolved",
+          "input": {},
+          "outcome": "executed",
+          "reason": "",
+          "result": "closed_unresolved"
+        }
+      ]
     },
     {
       "session_id": "CART0018",
@@ -484,36 +1181,66 @@
       "cart_value": 3024.72,
       "drop_off_stage": "shipping_details",
       "session_signal": "shipping_details",
-      "status": "resolved",
       "reminders_sent": 1,
-      "discounts_offered": 1,
-      "history": [
+      "discounts_offered": 0,
+      "status": "unresolved",
+      "close_reason": "",
+      "guardrail_blocks": [],
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
         {
-          "action": "send_cart_reminder",
-          "result": {
-            "status": "sent_no_response",
-            "channel": "email"
-          }
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:27:50.138439+00:00",
+          "text": "The customer dropped off at the `shipping_details` stage on a desktop device 43 minutes ago, supported by the session signal `shipping_details`. Since this is an early drop-off and no reminders have been sent, the standard procedure is to send a cart reminder.\n\n",
+          "truncated": false
         },
         {
-          "action": "offer_discount_code",
-          "result": {
-            "status": "checkout_completed",
-            "percent_off": 10,
-            "code": "SHIP10"
-          },
-          "requires_approval": true
-        }
-      ],
-      "guardrail_blocks": [],
-      "approval_flags": [
-        {
-          "action": "offer_discount_code",
+          "kind": "action",
+          "turn": 1,
+          "action": "send_cart_reminder",
           "input": {
-            "code": "SHIP10",
-            "percent_off": 10
+            "channel": "email",
+            "template_id": "CART_REMINDER"
           },
-          "discount_value": 302.47
+          "outcome": "executed",
+          "reason": "",
+          "result": "sent_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 2,
+          "time": "2026-12-24T14:27:58.330973+00:00",
+          "text": "The customer received the initial cart reminder via email (CART_REMINDER), but it resulted in no response (`sent_no_response`). Because this is an early drop-off (`shipping_details`) and the reminder was already sent, the next valid recovery step is to queue a retargeting ad.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 2,
+          "action": "send_retarget_ad",
+          "input": {
+            "platform": "meta"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "queued_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 3,
+          "time": "2026-12-24T14:28:04.639862+00:00",
+          "text": "The retargeting ad on Meta was queued but resulted in no response (`queued_no_response`), and no further automated actions are appropriate for an early-stage drop-off without a clear objection. Therefore, the session should be marked as unresolved.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 3,
+          "action": "mark_unresolved",
+          "input": {},
+          "outcome": "executed",
+          "reason": "",
+          "result": "closed_unresolved"
         }
       ]
     },
@@ -523,12 +1250,52 @@
       "cart_value": 5920.71,
       "drop_off_stage": "otp_verification",
       "session_signal": "otp_verification",
-      "status": "unresolved",
-      "reminders_sent": 0,
-      "discounts_offered": 0,
-      "history": [],
+      "reminders_sent": 1,
+      "discounts_offered": 1,
+      "status": "resolved",
+      "close_reason": "",
       "guardrail_blocks": [],
-      "approval_flags": []
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:28:24.565280+00:00",
+          "text": "The customer left at the \"otp_verification\" stage on a mobile device 169 minutes ago, supported by the words \"otp_verification\".\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "send_cart_reminder",
+          "input": {
+            "channel": "sms",
+            "template_id": "CART_REMINDER_PAYMENT_STAGE"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "sent_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 2,
+          "time": "2026-12-24T14:28:25.891420+00:00",
+          "text": "The payment stage reminder was sent via SMS but received no response. Since the drop-off at OTP verification indicates high intent, a modest 5% discount code is offered to help complete the checkout.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 2,
+          "action": "offer_discount_code",
+          "input": {
+            "percent_off": 5
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "checkout_completed"
+        }
+      ]
     },
     {
       "session_id": "CART0020",
@@ -536,36 +1303,63 @@
       "cart_value": 5039.32,
       "drop_off_stage": "payment_details",
       "session_signal": "payment_details",
-      "status": "unresolved",
       "reminders_sent": 1,
-      "discounts_offered": 1,
-      "history": [
-        {
-          "action": "offer_discount_code",
-          "result": {
-            "status": "offered_no_response",
-            "percent_off": 10,
-            "code": "SAVE10"
-          },
-          "requires_approval": true
-        },
-        {
-          "action": "send_cart_reminder",
-          "result": {
-            "status": "sent_no_response",
-            "channel": "email"
-          }
-        }
-      ],
+      "discounts_offered": 0,
+      "status": "pending_approval",
+      "close_reason": "",
       "guardrail_blocks": [],
       "approval_flags": [
         {
           "action": "offer_discount_code",
           "input": {
-            "percent_off": 10,
-            "code": "SAVE10"
+            "percent_off": 10
           },
           "discount_value": 503.93
+        }
+      ],
+      "pending_action": {
+        "action": "offer_discount_code",
+        "input": {
+          "percent_off": 10
+        }
+      },
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:28:32.855650+00:00",
+          "text": "The customer dropped off at the \"payment_details\" stage on desktop, 64 minutes ago, with a cart value of \u20b95,039.32. The signal confirms they reached the payment stage, supported by the words \"payment_details\".\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "send_cart_reminder",
+          "input": {
+            "channel": "email",
+            "template_id": "CART_REMINDER_PAYMENT_STAGE"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "sent_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 2,
+          "time": "2026-12-24T14:28:38.712154+00:00",
+          "text": "The previous payment-stage reminder email was sent (status \"sent_no_response\"), but the customer did not complete checkout. Since the cart value is high (\u20b95,039.32) and they dropped off at the payment stage, a moderate discount of 10% is offered to incentivize completion.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 2,
+          "action": "offer_discount_code",
+          "input": {
+            "percent_off": 10
+          },
+          "outcome": "pending_approval",
+          "reason": "Needs human approval before it can run.",
+          "result": null
         }
       ]
     },
@@ -575,29 +1369,50 @@
       "cart_value": 3950.19,
       "drop_off_stage": "payment_details",
       "session_signal": "payment_details",
-      "status": "unresolved",
-      "reminders_sent": 0,
+      "reminders_sent": 1,
       "discounts_offered": 1,
-      "history": [
-        {
-          "action": "offer_discount_code",
-          "result": {
-            "status": "offered_no_response",
-            "percent_off": 10,
-            "code": "SAVE10"
-          },
-          "requires_approval": true
-        }
-      ],
+      "status": "resolved",
+      "close_reason": "",
       "guardrail_blocks": [],
-      "approval_flags": [
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
         {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:28:48.358649+00:00",
+          "text": "The customer left at the payment_details stage on desktop 15 minutes ago, supported by the session signal \"payment_details\". This is a late-stage drop-off.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "send_cart_reminder",
+          "input": {
+            "channel": "email",
+            "template_id": "CART_REMINDER_PAYMENT_STAGE"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "sent_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 2,
+          "time": "2026-12-24T14:28:55.443160+00:00",
+          "text": "The payment reminder was sent via email but received no response. As a late-stage drop-off, offering a modest discount is a reasonable next step to encourage completion.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 2,
           "action": "offer_discount_code",
           "input": {
-            "percent_off": 10,
-            "code": "SAVE10"
+            "percent_off": 5
           },
-          "discount_value": 395.02
+          "outcome": "executed",
+          "reason": "",
+          "result": "checkout_completed"
         }
       ]
     },
@@ -607,12 +1422,68 @@
       "cart_value": 1914.29,
       "drop_off_stage": "browsing_cart",
       "session_signal": "browsing_cart",
-      "status": "unresolved",
-      "reminders_sent": 0,
+      "reminders_sent": 1,
       "discounts_offered": 0,
-      "history": [],
+      "status": "unresolved",
+      "close_reason": "",
       "guardrail_blocks": [],
-      "approval_flags": []
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:29:01.268292+00:00",
+          "text": "The customer dropped off at the \"browsing_cart\" stage on a desktop device 74 minutes ago, with a session signal of \"browsing_cart\". The reason is clear: they left while browsing their cart.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "send_cart_reminder",
+          "input": {
+            "channel": "email",
+            "template_id": "CART_REMINDER"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "sent_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 2,
+          "time": "2026-12-24T14:29:08.862171+00:00",
+          "text": "The customer dropped off at the \"browsing_cart\" stage on a desktop device 74 minutes ago, with a session signal of \"browsing_cart\". The cart reminder email was sent but yielded no response.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 2,
+          "action": "send_retarget_ad",
+          "input": {
+            "platform": "meta"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "queued_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 3,
+          "time": "2026-12-24T14:29:11.867890+00:00",
+          "text": "The customer dropped off at the \"browsing_cart\" stage on a desktop device 74 minutes ago, with a session signal of \"browsing_cart\". Both the cart reminder and retargeting ad have been attempted without recovering the sale.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 3,
+          "action": "mark_unresolved",
+          "input": {},
+          "outcome": "executed",
+          "reason": "",
+          "result": "closed_unresolved"
+        }
+      ]
     },
     {
       "session_id": "CART0023",
@@ -620,26 +1491,68 @@
       "cart_value": 5098.01,
       "drop_off_stage": "browsing_cart",
       "session_signal": "browsing_cart",
-      "status": "escalated",
       "reminders_sent": 1,
       "discounts_offered": 0,
-      "history": [
+      "status": "unresolved",
+      "close_reason": "",
+      "guardrail_blocks": [],
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
         {
-          "action": "send_cart_reminder",
-          "result": {
-            "status": "sent_no_response",
-            "channel": "sms"
-          }
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:29:21.251401+00:00",
+          "text": "The customer left at the \"browsing_cart\" stage on a mobile device, 52 minutes ago, with a session signal of \"browsing_cart\". The drop-off reason is an early cart abandonment.\n\n",
+          "truncated": false
         },
         {
-          "action": "escalate_to_human",
-          "result": {
-            "status": "escalated"
-          }
+          "kind": "action",
+          "turn": 1,
+          "action": "send_cart_reminder",
+          "input": {
+            "channel": "sms",
+            "template_id": "CART_REMINDER"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "sent_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 2,
+          "time": "2026-12-24T14:29:26.915463+00:00",
+          "text": "The customer dropped off early at the \"browsing_cart\" stage on mobile (52 minutes ago). An SMS cart reminder was sent but received no response. Since this is an early drop-off and no ad has been sent yet, a retargeting ad is the next best step.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 2,
+          "action": "send_retarget_ad",
+          "input": {
+            "platform": "meta"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "queued_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 3,
+          "time": "2026-12-24T14:29:34.880542+00:00",
+          "text": "The customer dropped off early at the \"browsing_cart\" stage on mobile. Both the SMS reminder and the retargeting ad have been used without recovery. As an early-stage drop-off with low engagement, further automated contact would be excessive.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 3,
+          "action": "mark_unresolved",
+          "input": {},
+          "outcome": "executed",
+          "reason": "",
+          "result": "closed_unresolved"
         }
-      ],
-      "guardrail_blocks": [],
-      "approval_flags": []
+      ]
     },
     {
       "session_id": "CART0024",
@@ -647,20 +1560,68 @@
       "cart_value": 789.19,
       "drop_off_stage": "browsing_cart",
       "session_signal": "browsing_cart",
-      "status": "unresolved",
       "reminders_sent": 1,
       "discounts_offered": 0,
-      "history": [
-        {
-          "action": "send_cart_reminder",
-          "result": {
-            "status": "sent_no_response",
-            "channel": "email"
-          }
-        }
-      ],
+      "status": "unresolved",
+      "close_reason": "",
       "guardrail_blocks": [],
-      "approval_flags": []
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:29:39.486891+00:00",
+          "text": "The customer left at the \"browsing_cart\" stage on a desktop device 82 minutes ago, supported by the session signal \"browsing_cart\". This is an early drop-off with 0 reminders sent so far.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "send_cart_reminder",
+          "input": {
+            "channel": "email",
+            "template_id": "CART_REMINDER"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "sent_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 2,
+          "time": "2026-12-24T14:29:44.167399+00:00",
+          "text": "The customer dropped off early at the \"browsing_cart\" stage and did not respond to the cart reminder sent via email. As no further reminders can be sent and no discount is warranted yet for an early drop-off, a retargeting ad is the next best action.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 2,
+          "action": "send_retarget_ad",
+          "input": {
+            "platform": "meta"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "queued_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 3,
+          "time": "2026-12-24T14:29:53.378901+00:00",
+          "text": "The customer left early at the \"browsing_cart\" stage and has not responded to the email reminder or the meta retargeting ad. Given the low cart value (\u20b9789.19) and no further recovery actions available, this session is unresolved.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 3,
+          "action": "mark_unresolved",
+          "input": {},
+          "outcome": "executed",
+          "reason": "",
+          "result": "closed_unresolved"
+        }
+      ]
     },
     {
       "session_id": "CART0025",
@@ -668,20 +1629,41 @@
       "cart_value": 4648.36,
       "drop_off_stage": "otp_verification",
       "session_signal": "otp_verification",
-      "status": "unresolved",
       "reminders_sent": 1,
       "discounts_offered": 0,
-      "history": [
-        {
-          "action": "send_cart_reminder",
-          "result": {
-            "status": "sent_no_response",
-            "channel": "sms"
-          }
-        }
-      ],
+      "status": "unresolved",
+      "close_reason": "model_ended_turn_without_further_action",
       "guardrail_blocks": [],
-      "approval_flags": []
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:30:02.145574+00:00",
+          "text": "The customer dropped off at the `otp_verification` stage on mobile 75 minutes ago, supported by the session signal `otp_verification`. This late-stage drop-off indicates an authentication failure or distraction during payment.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "send_cart_reminder",
+          "input": {
+            "channel": "sms",
+            "template_id": "CART_REMINDER_PAYMENT_STAGE"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "sent_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 2,
+          "time": "2026-12-24T14:30:03.617162+00:00",
+          "text": "The customer dropped off at `otp_verification` and did not respond to the payment-stage SMS reminder sent 75 minutes after drop-off.",
+          "truncated": false
+        }
+      ]
     },
     {
       "session_id": "CART0026",
@@ -689,34 +1671,52 @@
       "cart_value": 520.23,
       "drop_off_stage": "payment_details",
       "session_signal": "payment_details",
-      "status": "escalated",
       "reminders_sent": 1,
       "discounts_offered": 1,
-      "history": [
-        {
-          "action": "offer_discount_code",
-          "result": {
-            "status": "offered_no_response",
-            "percent_off": 10,
-            "code": "SAVE10"
-          }
-        },
-        {
-          "action": "send_cart_reminder",
-          "result": {
-            "status": "sent_no_response",
-            "channel": "sms"
-          }
-        },
-        {
-          "action": "escalate_to_human",
-          "result": {
-            "status": "escalated"
-          }
-        }
-      ],
+      "status": "resolved",
+      "close_reason": "",
       "guardrail_blocks": [],
-      "approval_flags": []
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:30:12.378632+00:00",
+          "text": "The customer dropped off at the payment_details stage on a mobile device 27 minutes ago, with a session signal of \"payment_details\", indicating they left right at the payment step.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "send_cart_reminder",
+          "input": {
+            "channel": "sms",
+            "template_id": "CART_REMINDER_PAYMENT_STAGE"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "sent_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 2,
+          "time": "2026-12-24T14:30:17.116854+00:00",
+          "text": "The customer left at the payment_details stage and did not respond to the payment stage reminder sent via SMS.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 2,
+          "action": "offer_discount_code",
+          "input": {
+            "percent_off": 5
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "checkout_completed"
+        }
+      ]
     },
     {
       "session_id": "CART0027",
@@ -724,27 +1724,34 @@
       "cart_value": 1568.92,
       "drop_off_stage": "otp_verification",
       "session_signal": "otp_verification",
-      "status": "unresolved",
       "reminders_sent": 1,
       "discounts_offered": 0,
-      "history": [
+      "status": "resolved",
+      "close_reason": "",
+      "guardrail_blocks": [],
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
         {
-          "action": "send_cart_reminder",
-          "result": {
-            "status": "sent_no_response",
-            "channel": "sms"
-          }
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:30:23.350220+00:00",
+          "text": "The customer left at the `otp_verification` stage on a desktop device 86 minutes ago, supported by the signal \"otp_verification\".\n\n",
+          "truncated": false
         },
         {
-          "action": "send_retarget_ad",
-          "result": {
-            "status": "queued_no_response",
-            "platform": "meta"
-          }
+          "kind": "action",
+          "turn": 1,
+          "action": "send_cart_reminder",
+          "input": {
+            "channel": "sms",
+            "template_id": "CART_REMINDER_PAYMENT_STAGE"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "checkout_completed"
         }
-      ],
-      "guardrail_blocks": [],
-      "approval_flags": []
+      ]
     },
     {
       "session_id": "CART0028",
@@ -752,29 +1759,32 @@
       "cart_value": 4399.85,
       "drop_off_stage": "payment_details",
       "session_signal": "payment_details",
+      "reminders_sent": 1,
+      "discounts_offered": 0,
       "status": "resolved",
-      "reminders_sent": 0,
-      "discounts_offered": 1,
-      "history": [
-        {
-          "action": "offer_discount_code",
-          "result": {
-            "status": "checkout_completed",
-            "percent_off": 10,
-            "code": "SAVE10"
-          },
-          "requires_approval": true
-        }
-      ],
+      "close_reason": "",
       "guardrail_blocks": [],
-      "approval_flags": [
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
         {
-          "action": "offer_discount_code",
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:30:29.719130+00:00",
+          "text": "The customer dropped off at the `payment_details` stage on a desktop device 36 minutes ago, with the session signal also indicating `payment_details`, suggesting they abandoned the order right before completing payment.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "send_cart_reminder",
           "input": {
-            "percent_off": 10,
-            "code": "SAVE10"
+            "channel": "email",
+            "template_id": "CART_REMINDER_PAYMENT_STAGE"
           },
-          "discount_value": 439.99
+          "outcome": "executed",
+          "reason": "",
+          "result": "checkout_completed"
         }
       ]
     },
@@ -784,20 +1794,59 @@
       "cart_value": 3473.47,
       "drop_off_stage": "shipping_details",
       "session_signal": "shipping_details",
-      "status": "resolved",
       "reminders_sent": 1,
       "discounts_offered": 0,
-      "history": [
-        {
-          "action": "send_cart_reminder",
-          "result": {
-            "status": "checkout_completed",
-            "channel": "sms"
-          }
-        }
-      ],
+      "status": "unresolved",
+      "close_reason": "model_ended_turn_without_further_action",
       "guardrail_blocks": [],
-      "approval_flags": []
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:30:39.651753+00:00",
+          "text": "The customer left at the \"shipping_details\" stage on a mobile device 29 minutes ago, as shown by the drop_off_stage and session_signal values. The reason for drop-off is early-stage abandonment.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "send_cart_reminder",
+          "input": {
+            "channel": "whatsapp",
+            "template_id": "CART_REMINDER"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "sent_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 2,
+          "time": "2026-12-24T14:30:46.167567+00:00",
+          "text": "The customer dropped off at the \"shipping_details\" stage on mobile. The WhatsApp reminder sent earlier did not recover the sale, and since this is an early-stage drop-off, retargeting is the next best action.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 2,
+          "action": "send_retarget_ad",
+          "input": {
+            "platform": "meta"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "queued_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 3,
+          "time": "2026-12-24T14:30:52.266963+00:00",
+          "text": "Of course. What would you like to build or automate?",
+          "truncated": false
+        }
+      ]
     },
     {
       "session_id": "CART0030",
@@ -805,29 +1854,50 @@
       "cart_value": 4486.13,
       "drop_off_stage": "payment_details",
       "session_signal": "payment_details",
-      "status": "resolved",
-      "reminders_sent": 0,
+      "reminders_sent": 1,
       "discounts_offered": 1,
-      "history": [
-        {
-          "action": "offer_discount_code",
-          "result": {
-            "status": "checkout_completed",
-            "percent_off": 10,
-            "code": "SAVE10"
-          },
-          "requires_approval": true
-        }
-      ],
+      "status": "resolved",
+      "close_reason": "",
       "guardrail_blocks": [],
-      "approval_flags": [
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
         {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:30:56.327134+00:00",
+          "text": "The customer left at the payment_details stage on desktop 88 minutes ago, with the session signal also indicating \"payment_details\". The drop-off reason is clear: they stopped at the payment step.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "send_cart_reminder",
+          "input": {
+            "channel": "sms",
+            "template_id": "CART_REMINDER_PAYMENT_STAGE"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "sent_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 2,
+          "time": "2026-12-24T14:31:02.883892+00:00",
+          "text": "The payment stage reminder was sent via SMS but received no response (\"sent_no_response\"). Since the drop-off was at the payment_details stage and the cart value is Rs 4,486.13, offering a modest discount is a reasonable next step.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 2,
           "action": "offer_discount_code",
           "input": {
-            "code": "SAVE10",
-            "percent_off": 10
+            "percent_off": 5
           },
-          "discount_value": 448.61
+          "outcome": "executed",
+          "reason": "",
+          "result": "checkout_completed"
         }
       ]
     },
@@ -837,42 +1907,66 @@
       "cart_value": 4776.37,
       "drop_off_stage": "shipping_details",
       "session_signal": "PRICE_SHOCK_SHIPPING_COST",
-      "status": "escalated",
       "reminders_sent": 1,
-      "discounts_offered": 1,
-      "history": [
-        {
-          "action": "offer_discount_code",
-          "result": {
-            "status": "offered_no_response",
-            "percent_off": 10,
-            "code": "SAVE10"
-          },
-          "requires_approval": true
-        },
-        {
-          "action": "send_cart_reminder",
-          "result": {
-            "status": "sent_no_response",
-            "channel": "sms"
-          }
-        },
-        {
-          "action": "escalate_to_human",
-          "result": {
-            "status": "escalated"
-          }
-        }
-      ],
+      "discounts_offered": 0,
+      "status": "unresolved",
+      "close_reason": "",
       "guardrail_blocks": [],
-      "approval_flags": [
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
         {
-          "action": "offer_discount_code",
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:31:09.361989+00:00",
+          "text": "The customer left at the `shipping_details` stage on a `mobile` device 179 minutes ago, with a session signal of `PRICE_SHOCK_SHIPPING_COST`, indicating they were deterred by shipping costs.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "send_cart_reminder",
           "input": {
-            "percent_off": 10,
-            "code": "SAVE10"
+            "channel": "whatsapp",
+            "template_id": "CART_REMINDER"
           },
-          "discount_value": 477.64
+          "outcome": "executed",
+          "reason": "",
+          "result": "sent_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 2,
+          "time": "2026-12-24T14:31:15.530157+00:00",
+          "text": "The customer dropped off early at the `shipping_details` stage due to `PRICE_SHOCK_SHIPPING_COST`, and the initial WhatsApp cart reminder was sent successfully but received no response.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 2,
+          "action": "send_retarget_ad",
+          "input": {
+            "platform": "meta"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "queued_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 3,
+          "time": "2026-12-24T14:31:22.221533+00:00",
+          "text": "The customer left early at `shipping_details` due to `PRICE_SHOCK_SHIPPING_COST`. After a cart reminder and a Meta retargeting ad yielded no response, further automated contact for this early-stage drop is excessive.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 3,
+          "action": "mark_unresolved",
+          "input": {},
+          "outcome": "executed",
+          "reason": "",
+          "result": "closed_unresolved"
         }
       ]
     },
@@ -882,20 +1976,34 @@
       "cart_value": 3744.97,
       "drop_off_stage": "browsing_cart",
       "session_signal": "SESSION_TIMEOUT_STAGE_3",
-      "status": "unresolved",
       "reminders_sent": 1,
       "discounts_offered": 0,
-      "history": [
-        {
-          "action": "send_cart_reminder",
-          "result": {
-            "status": "sent_no_response",
-            "channel": "sms"
-          }
-        }
-      ],
+      "status": "resolved",
+      "close_reason": "",
       "guardrail_blocks": [],
-      "approval_flags": []
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:31:42.426217+00:00",
+          "text": "The customer dropped off at the \"browsing_cart\" stage on a mobile device 157 minutes ago, with the session signal \"SESSION_TIMEOUT_STAGE_3\" supporting an early drop-off due to inactivity.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "send_cart_reminder",
+          "input": {
+            "channel": "sms",
+            "template_id": "CART_REMINDER"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "checkout_completed"
+        }
+      ]
     },
     {
       "session_id": "CART0033",
@@ -903,26 +2011,34 @@
       "cart_value": 2389.23,
       "drop_off_stage": "browsing_cart",
       "session_signal": "browsing_cart",
-      "status": "unresolved",
       "reminders_sent": 1,
       "discounts_offered": 0,
-      "history": [
+      "status": "resolved",
+      "close_reason": "",
+      "guardrail_blocks": [],
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
         {
-          "action": "send_cart_reminder",
-          "result": {
-            "status": "sent_no_response",
-            "channel": "sms"
-          }
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:31:45.565247+00:00",
+          "text": "The customer dropped off at the `browsing_cart` stage on a `mobile` device 108 minutes ago, with the session signal indicating `browsing_cart`. This is an early drop-off with a clear reason (abandoned while browsing the cart).\n\n",
+          "truncated": false
         },
         {
-          "action": "mark_unresolved",
-          "result": {
-            "status": "closed_unresolved"
-          }
+          "kind": "action",
+          "turn": 1,
+          "action": "send_cart_reminder",
+          "input": {
+            "channel": "whatsapp",
+            "template_id": "CART_REMINDER"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "checkout_completed"
         }
-      ],
-      "guardrail_blocks": [],
-      "approval_flags": []
+      ]
     },
     {
       "session_id": "CART0034",
@@ -930,28 +2046,52 @@
       "cart_value": 440.81,
       "drop_off_stage": "otp_verification",
       "session_signal": "otp_verification",
-      "status": "resolved",
       "reminders_sent": 1,
       "discounts_offered": 1,
-      "history": [
+      "status": "resolved",
+      "close_reason": "",
+      "guardrail_blocks": [],
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
         {
-          "action": "send_cart_reminder",
-          "result": {
-            "status": "sent_no_response",
-            "channel": "sms"
-          }
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:31:51.449250+00:00",
+          "text": "The customer left at the `otp_verification` stage on a desktop device 104 minutes ago, with `otp_verification` as the session signal, indicating an OTP failure or drop-off during 2FA.\n\n",
+          "truncated": false
         },
         {
+          "kind": "action",
+          "turn": 1,
+          "action": "send_cart_reminder",
+          "input": {
+            "channel": "sms",
+            "template_id": "CART_REMINDER_PAYMENT_STAGE"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "sent_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 2,
+          "time": "2026-12-24T14:32:02.031011+00:00",
+          "text": "The payment stage reminder was sent via SMS 104 minutes after drop-off at the OTP verification stage, but it resulted in no response (`sent_no_response`).\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 2,
           "action": "offer_discount_code",
-          "result": {
-            "status": "checkout_completed",
-            "percent_off": 10,
-            "code": "OTP10"
-          }
+          "input": {
+            "percent_off": 10
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "checkout_completed"
         }
-      ],
-      "guardrail_blocks": [],
-      "approval_flags": []
+      ]
     },
     {
       "session_id": "CART0035",
@@ -959,20 +2099,68 @@
       "cart_value": 2521.79,
       "drop_off_stage": "browsing_cart",
       "session_signal": "browsing_cart",
-      "status": "unresolved",
       "reminders_sent": 1,
       "discounts_offered": 0,
-      "history": [
-        {
-          "action": "send_cart_reminder",
-          "result": {
-            "status": "sent_no_response",
-            "channel": "sms"
-          }
-        }
-      ],
+      "status": "unresolved",
+      "close_reason": "",
       "guardrail_blocks": [],
-      "approval_flags": []
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:32:04.580612+00:00",
+          "text": "The customer left during the browsing_cart stage on a mobile device 94 minutes ago, as indicated by the session signal \"browsing_cart\". This is an early drop-off with no prior reminders sent.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "send_cart_reminder",
+          "input": {
+            "channel": "sms",
+            "template_id": "CART_REMINDER"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "sent_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 2,
+          "time": "2026-12-24T14:32:15.139893+00:00",
+          "text": "The customer left at the browsing_cart stage on mobile and received an SMS cart reminder, but it resulted in no response. Since this is an early-stage drop-off and no further reminders are permitted, a retargeting ad on an external platform is the appropriate next step.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 2,
+          "action": "send_retarget_ad",
+          "input": {
+            "platform": "meta"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "queued_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 3,
+          "time": "2026-12-24T14:32:21.165027+00:00",
+          "text": "The customer dropped off early at the browsing_cart stage on mobile, and neither the initial cart reminder nor the subsequent retargeting ad recovered the sale. Given the low-intent nature of an early-stage drop-off with no further recovery options, further contact would be excessive.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 3,
+          "action": "mark_unresolved",
+          "input": {},
+          "outcome": "executed",
+          "reason": "",
+          "result": "closed_unresolved"
+        }
+      ]
     },
     {
       "session_id": "CART0036",
@@ -980,20 +2168,68 @@
       "cart_value": 3307.58,
       "drop_off_stage": "browsing_cart",
       "session_signal": "FORM_VALIDATION_ERROR_UNSPEC",
-      "status": "unresolved",
       "reminders_sent": 1,
       "discounts_offered": 0,
-      "history": [
-        {
-          "action": "send_cart_reminder",
-          "result": {
-            "status": "sent_no_response",
-            "channel": "sms"
-          }
-        }
-      ],
+      "status": "unresolved",
+      "close_reason": "",
       "guardrail_blocks": [],
-      "approval_flags": []
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:32:26.396951+00:00",
+          "text": "The customer left at the browsing_cart stage on a desktop device 17 minutes ago, with the signal FORM_VALIDATION_ERROR_UNSPEC, indicating a form validation error.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "send_cart_reminder",
+          "input": {
+            "channel": "email",
+            "template_id": "CART_REMINDER"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "sent_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 2,
+          "time": "2026-12-24T14:32:33.659111+00:00",
+          "text": "The reminder was sent via email but received no response. The drop-off was at the early browsing_cart stage due to a form validation error. Since the reminder has been sent, a retargeting ad is the next logical step.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 2,
+          "action": "send_retarget_ad",
+          "input": {
+            "platform": "meta"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "queued_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 3,
+          "time": "2026-12-24T14:32:37.744092+00:00",
+          "text": "The retargeting ad was queued with no response. The customer dropped off early at the browsing_cart stage due to a form validation error, and both a reminder and a retargeting ad have been attempted without recovery.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 3,
+          "action": "mark_unresolved",
+          "input": {},
+          "outcome": "executed",
+          "reason": "",
+          "result": "closed_unresolved"
+        }
+      ]
     },
     {
       "session_id": "CART0037",
@@ -1001,20 +2237,68 @@
       "cart_value": 695.74,
       "drop_off_stage": "browsing_cart",
       "session_signal": "browsing_cart",
-      "status": "unresolved",
       "reminders_sent": 1,
       "discounts_offered": 0,
-      "history": [
-        {
-          "action": "send_cart_reminder",
-          "result": {
-            "status": "sent_no_response",
-            "channel": "email"
-          }
-        }
-      ],
+      "status": "unresolved",
+      "close_reason": "",
       "guardrail_blocks": [],
-      "approval_flags": []
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:32:47.112158+00:00",
+          "text": "The customer dropped off at the `browsing_cart` stage on a desktop device 168 minutes ago, with the session signal also indicating `browsing_cart`. The reason is clear: they were browsing items in their cart and left.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "send_cart_reminder",
+          "input": {
+            "channel": "email",
+            "template_id": "CART_REMINDER"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "sent_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 2,
+          "time": "2026-12-24T14:32:52.275545+00:00",
+          "text": "The initial cart reminder sent via email received no response. Since this is an early drop-off (`browsing_cart`), a retargeting ad is the next appropriate step before considering escalation or closing.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 2,
+          "action": "send_retarget_ad",
+          "input": {
+            "platform": "meta"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "queued_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 3,
+          "time": "2026-12-24T14:32:59.650620+00:00",
+          "text": "The retargeting ad was queued but did not recover the sale, and all standard early-stage automated recovery options (reminder and retargeting) have been exhausted for this lower-value cart (Rs 695.74). Further contact would be excessive.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 3,
+          "action": "mark_unresolved",
+          "input": {},
+          "outcome": "executed",
+          "reason": "",
+          "result": "closed_unresolved"
+        }
+      ]
     },
     {
       "session_id": "CART0038",
@@ -1022,20 +2306,68 @@
       "cart_value": 3916.13,
       "drop_off_stage": "browsing_cart",
       "session_signal": "browsing_cart",
-      "status": "unresolved",
       "reminders_sent": 1,
       "discounts_offered": 0,
-      "history": [
-        {
-          "action": "send_cart_reminder",
-          "result": {
-            "status": "sent_no_response",
-            "channel": "sms"
-          }
-        }
-      ],
+      "status": "unresolved",
+      "close_reason": "",
       "guardrail_blocks": [],
-      "approval_flags": []
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:33:09.672494+00:00",
+          "text": "The customer left at the \"browsing_cart\" stage on a mobile device 94 minutes ago, as indicated by the words \"browsing_cart\" and \"mobile\" in the data.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "send_cart_reminder",
+          "input": {
+            "channel": "whatsapp",
+            "template_id": "CART_REMINDER"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "sent_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 2,
+          "time": "2026-12-24T14:33:10.960061+00:00",
+          "text": "The cart reminder was sent via WhatsApp but received no response, leaving the customer who dropped off early at the \"browsing_cart\" stage still unrecovered.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 2,
+          "action": "send_retarget_ad",
+          "input": {
+            "platform": "meta"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "queued_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 3,
+          "time": "2026-12-24T14:33:17.710894+00:00",
+          "text": "The retargeting ad was queued on Meta after the reminder yielded no response, but the customer has still not completed checkout from their \"browsing_cart\" drop-off.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 3,
+          "action": "mark_unresolved",
+          "input": {},
+          "outcome": "executed",
+          "reason": "",
+          "result": "closed_unresolved"
+        }
+      ]
     },
     {
       "session_id": "CART0039",
@@ -1043,21 +2375,52 @@
       "cart_value": 2234.81,
       "drop_off_stage": "payment_details",
       "session_signal": "payment_details",
-      "status": "resolved",
-      "reminders_sent": 0,
+      "reminders_sent": 1,
       "discounts_offered": 1,
-      "history": [
-        {
-          "action": "offer_discount_code",
-          "result": {
-            "status": "checkout_completed",
-            "percent_off": 10,
-            "code": "SAVE10"
-          }
-        }
-      ],
+      "status": "resolved",
+      "close_reason": "",
       "guardrail_blocks": [],
-      "approval_flags": []
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:33:24.281318+00:00",
+          "text": "The customer left at the `payment_details` stage on a desktop device 124 minutes ago, with the session signal also indicating `payment_details`. This points to a late-stage drop-off at payment.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "send_cart_reminder",
+          "input": {
+            "channel": "whatsapp",
+            "template_id": "CART_REMINDER_PAYMENT_STAGE"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "sent_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 2,
+          "time": "2026-12-24T14:33:31.061466+00:00",
+          "text": "The payment-stage reminder was sent via WhatsApp but received no response. Since the drop-off was late-stage (payment_details) with a cart value of \u20b92334.81 and the reminder did not recover the sale, a small discount code is a sensible next step.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 2,
+          "action": "offer_discount_code",
+          "input": {
+            "percent_off": 10
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "checkout_completed"
+        }
+      ]
     },
     {
       "session_id": "CART0040",
@@ -1065,20 +2428,68 @@
       "cart_value": 1822.68,
       "drop_off_stage": "browsing_cart",
       "session_signal": "FORM_VALIDATION_ERROR_UNSPEC",
-      "status": "unresolved",
       "reminders_sent": 1,
       "discounts_offered": 0,
-      "history": [
-        {
-          "action": "send_cart_reminder",
-          "result": {
-            "status": "sent_no_response",
-            "channel": "sms"
-          }
-        }
-      ],
+      "status": "unresolved",
+      "close_reason": "",
       "guardrail_blocks": [],
-      "approval_flags": []
+      "approval_flags": [],
+      "pending_action": null,
+      "trail": [
+        {
+          "kind": "reasoning",
+          "turn": 1,
+          "time": "2026-12-24T14:33:37.992539+00:00",
+          "text": "The customer dropped off at the \"browsing_cart\" stage on a \"mobile\" device 137 minutes ago, accompanied by a \"FORM_VALIDATION_ERROR_UNSPEC\" signal, indicating an unspecified form validation issue while viewing the cart.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 1,
+          "action": "send_cart_reminder",
+          "input": {
+            "channel": "whatsapp",
+            "template_id": "CART_REMINDER"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "sent_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 2,
+          "time": "2026-12-24T14:33:44.058545+00:00",
+          "text": "The previous cart reminder via WhatsApp was sent (\"sent_no_response\"), and no recovery occurred. The customer dropped off early at the \"browsing_cart\" stage with a form validation error; a retargeting ad on meta is the next appropriate step.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 2,
+          "action": "send_retarget_ad",
+          "input": {
+            "platform": "meta"
+          },
+          "outcome": "executed",
+          "reason": "",
+          "result": "queued_no_response"
+        },
+        {
+          "kind": "reasoning",
+          "turn": 3,
+          "time": "2026-12-24T14:33:50.972010+00:00",
+          "text": "The retargeting ad on Meta was queued (\"queued_no_response\") but did not recover the sale. Given the early \"browsing_cart\" drop-off and form validation signal, further automated contact is excessive.\n\n",
+          "truncated": false
+        },
+        {
+          "kind": "action",
+          "turn": 3,
+          "action": "mark_unresolved",
+          "input": {},
+          "outcome": "executed",
+          "reason": "",
+          "result": "closed_unresolved"
+        }
+      ]
     }
   ]
 }
