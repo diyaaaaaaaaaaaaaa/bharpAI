@@ -84,13 +84,22 @@ mypy .
 
 To run the agent on live Gemini, copy `.env.example` to `.env`, add your key, then run `python main.py` (payments) or `python checkout_trigger.py` (checkouts).
 
-These commands use Gemini quota and overwrite the saved dashboard results.
+These commands use Gemini quota and overwrite the saved dashboard results. To restore them, run `python build_dashboard.py`.
 
 </details>
 
 ## Evaluation
 
 The prompts and safety code were frozen before the final tests. The agent's replies are live, from `gemini-3.5-flash-lite`. The outcome of each action is simulated, and every strategy had the same cases, limits and simulated luck. Intervals are 95%.
+
+To rebuild the dashboard data and the full report from the [saved runs](backend/saved_runs), run these from `backend/`. No API key is needed.
+
+```bash
+python build_dashboard.py
+python live_test.py final-report --runs-dir saved_runs
+```
+
+The 73.3% diagnosis score is the exception. It cannot be reproduced from this repo, because the labels are private.
 
 ### Payments: 70 cases
 
@@ -176,8 +185,8 @@ Cost uses Google's published price on 24 December 2026: $0.30 per million input 
 
 - **Broken amounts skipped the review hold.** A payment amount of `NaN` counted as "not above ₹5,000", so it was allowed through. Invalid amounts are now blocked.
 - **An extra action could crash a recovered case.** If the model sent a second, malformed action after a payment succeeded, the case was saved as an error. With real money, that could have led to a second charge.
-- **My evaluation was unfair to the agent.** Only retries could succeed in the first simulator, so smarter actions always counted as failures. I gave every action its own chance of success, then built stronger rule-based strategies to compare against.
-- **Two agent loops had drifted apart.** I merged them into one engine and confirmed identical output on 97 scripted scenarios.
+- **My first comparison was too weak.** It had one simple rule per agent, and every run drew different luck. I seeded the simulation so every strategy gets the same luck, then built stronger rule-based strategies to compare against.
+- **Two agent loops had drifted apart.** A fix to how closed cases are explained had reached only one of them. I merged them into one engine, so a fix now reaches both.
 
 ## Project structure
 
@@ -192,6 +201,8 @@ backend/
 ├── untrusted.py          Cleaning of outside text
 ├── baseline_rules.py     The rule-based strategies
 ├── live_test.py          Live evaluation tool with call budget and resume
+├── saved_runs/           Cleaned replies and results from the live tests
+├── build_dashboard.py    Rebuilds the dashboard data from the saved runs
 └── api.py                Read-only API for the dashboard
 frontend/src/             React and TypeScript dashboard
 ```

@@ -50,7 +50,7 @@ LIMITS = [
     "One model (gemini-3.5-flash-lite), one pinned version, tested on a few days in December 2026.",
     "Cost is an estimate: tokens of the saved replies at the standard paid price. The runs used the free tier, so "
     "nothing was charged, and failed attempts and timed-out calls are not in the token counts.",
-    "A 'no action' turn closes the case as unresolved; the engine does not ask again (a fix planned after Phase 2).",
+    "A 'no action' turn closes the case as unresolved; the engine does not ask again (a planned fix).",
 ]
 
 
@@ -369,7 +369,7 @@ def final_report(runs_dir: Path | str, payment_rows: list[dict], checkout_rows: 
                  tests: int | None = None, coverage: float | None = None) -> str:
     old, new, compare = diagnosis if diagnosis else (None, None, None)
     outcome = full_report.full_report(runs_dir, payment_rows, checkout_rows, stage=stage, seed=seed)
-    parts = ["BharpAI final report (Phase 2). Saved data only: no live call was made.",
+    parts = ["BharpAI final report. Saved data only: no live call was made.",
              "Marks: [live] model replies, [simulated] scripted baselines, [estimate] token arithmetic, "
              "[offline] code checks. Intervals are 95%.", ""]
     parts += main_finding(outcome) + [""]
