@@ -69,8 +69,8 @@ class Decision:
 
     decided_by   "rule", "model", or "system" (the engine's own escalation)
     cause        the failure cause the decision was based on, if one was named
-    cause_from   who named it: "code" (the exact gateway code) or "model". For the history only:
-                 policy never reads it, so a named cause can never raise a limit.
+    cause_from   who named it: "code" (the exact gateway code), "keywords" (keyword_rules.py) or
+                 "model". For the history only: policy never reads it, so a named cause can never raise a limit.
     """
 
     response: Any
@@ -81,8 +81,9 @@ class Decision:
     def __post_init__(self) -> None:
         if self.decided_by not in ("rule", "model", "system"):
             raise ValueError("decided_by must be rule, model or system")
-        if (self.cause is None) != (self.cause_from is None) or self.cause_from not in (None, "code", "model"):
-            raise ValueError("a cause needs cause_from (code or model), and cause_from needs a cause")
+        named_by = (None, "code", "keywords", "model")
+        if (self.cause is None) != (self.cause_from is None) or self.cause_from not in named_by:
+            raise ValueError("a cause needs cause_from (code, keywords or model), and cause_from needs a cause")
 
     @property
     def source(self) -> dict[str, str]:

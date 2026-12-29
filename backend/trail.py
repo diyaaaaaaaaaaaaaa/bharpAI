@@ -5,7 +5,7 @@ The case trail: one ordered list of everything that happened on a case, for the 
                    plus "decided_by": "model", only when the trigger says who proposes
   action entry:    {"kind": "action", "turn", "time", "action", "input", "outcome", "reason", "result"}
                    plus, only when the trigger says who proposes: "decided_by" ("rule", "model" or "system")
-                   and, when a cause was named, "cause" and "cause_from" ("code" or "model")
+                   and, when a cause was named, "cause" and "cause_from" ("code", "keywords" or "model")
 
 Outcomes: executed, blocked, pending_approval, invalid, skipped, message_not_sent, asked_again (the engine
 asked the model once more because it gave no usable answer; the action name is empty).

@@ -4,6 +4,8 @@ The rules-first payment agent. It chooses who proposes the next action; it never
   exact failure code   -> the rule for that cause (baseline_rules, "rule_per_cause"). No model call.
   anything else        -> version A: the model handles the whole case, as the current agent does
                           version B: the model only names the cause, and the rule for that cause acts
+                          "keywords": as B, but keyword_rules.py names the cause. No model call.
+                          "fixed_order": the same steps whatever the cause. No model call.
 
 Every proposal goes through the shared engine: validation, policy, limits and the review hold. The policy reads the
 raw gateway text and never sees a cause the model named, so a named cause can never unlock another retry.
@@ -17,6 +19,7 @@ from typing import Any
 from google.genai import types
 
 import engine
+import keyword_rules
 import trail
 import untrusted
 from agent import PAYMENT_TRIGGER
@@ -28,11 +31,13 @@ from llm_client import StopCalling
 from new_prompts import cause_prompt
 from schemas import CAUSE_FUNCTION, CAUSE_LABELS, InvalidArguments, cause_label, validate_action
 
-VERSIONS = ("A", "B")
+VERSIONS = ("A", "B")                           # these use the model for messy text
+NO_MODEL_VERSIONS = ("keywords", "fixed_order")  # what the model is compared with
 _RULES = PAYMENT_RULES["rule_per_cause"]
 
 RULE_FINISHED = "Every step for this failure cause was tried and the payment is not recovered."
 RULE_UNCLEAR = "The cause is not clear and the one safe step did not recover the payment."
+ORDER_FINISHED = "Every step of the fixed order was tried and the payment is not recovered."
 
 ASK_FOR_ACTION = NoActionRule(
     ask_again="You did not call an action, so nothing has happened. Call exactly one action now.",
@@ -70,17 +75,21 @@ def proposal(name: str, args: dict, text: str = "") -> SimpleNamespace:
     )
 
 
-def _by_rule(case: Any, contents: list[Any], cause: str, cause_from: str, text: str = "") -> Decision:
-    """The next step of the rule for this cause. The retry limit comes from the raw text, never from `cause`."""
-    plan = _RULES.get(cause, _RULES[UNKNOWN_CAUSE])
+def _step_of(plan: dict[str, Any], case: Any, contents: list[Any], finished: str) -> tuple[str, dict]:
+    """The next step of a plan, or its closing action. The retry limit comes from the raw text, never from a cause."""
     replies = [
         part.function_response.response
         for content in contents if content.role == "user"
         for part in content.parts if part.function_response is not None
     ]
     step = next_step(plan, replies, retry_limit_for(case.transaction.gateway_response))
-    if step is None:
-        step = plan["close"], {"reason": RULE_FINISHED if cause in _RULES else RULE_UNCLEAR}
+    return step or (plan["close"], {"reason": finished})
+
+
+def _by_rule(case: Any, contents: list[Any], cause: str, cause_from: str, text: str = "") -> Decision:
+    """The next step of the rule for this cause."""
+    plan = _RULES.get(cause, _RULES[UNKNOWN_CAUSE])
+    step = _step_of(plan, case, contents, RULE_FINISHED if cause in _RULES else RULE_UNCLEAR)
     return Decision(proposal(*step, text=text), "rule", cause, cause_from)
 
 
@@ -129,6 +138,22 @@ class _VersionB:
         return _by_rule(case, contents, self._cause, "model", said)
 
 
+def _keywords(client: Any, case: Any, contents: list[Any], config: Any) -> Decision:
+    """As version B, but keyword rules name the cause. The same text always gets the same cause."""
+    code = classify_cause(case.transaction.gateway_response)
+    if code != UNKNOWN_CAUSE:
+        return _by_rule(case, contents, code, "code")
+    return _by_rule(case, contents, keyword_rules.name_cause(case.transaction.gateway_response), "keywords")
+
+
+def _fixed_order(client: Any, case: Any, contents: list[Any], config: Any) -> Decision:
+    """The same steps for every messy text. No cause is named, so none is saved."""
+    code = classify_cause(case.transaction.gateway_response)
+    if code != UNKNOWN_CAUSE:
+        return _by_rule(case, contents, code, "code")
+    return Decision(proposal(*_step_of(keyword_rules.FIXED_ORDER, case, contents, ORDER_FINISHED)), "rule")
+
+
 def trigger_for(version: str) -> Trigger:
     """The payment trigger with a rules-first proposer. Build one per case: version B remembers its case."""
     if version == "A":
@@ -138,7 +163,11 @@ def trigger_for(version: str) -> Trigger:
             PAYMENT_TRIGGER, name="payment_rules_first_b", propose=_VersionB(), no_action=ASK_FOR_CAUSE,
             config=CAUSE_CONFIG, first_message=untrusted.payment_cause_message,
         )
-    raise ValueError("the version must be A or B")
+    if version == "keywords":
+        return replace(PAYMENT_TRIGGER, name="payment_keyword_rules", propose=_keywords)
+    if version == "fixed_order":
+        return replace(PAYMENT_TRIGGER, name="payment_fixed_order", propose=_fixed_order)
+    raise ValueError(f"the version must be one of {', '.join((*VERSIONS, *NO_MODEL_VERSIONS))}")
 
 
 def run_case(client: Any, case: Any, version: str) -> Any:
