@@ -174,6 +174,14 @@ def _code_hash(data: bytes) -> str:
     return hashlib.sha256(data.replace(b"\r\n", b"\n")).hexdigest()
 
 
+def request_sha(contents: Any, config: Any) -> str:
+    """A fingerprint of one request (the conversation and the system prompt). It is saved with every reply."""
+    request = json.dumps(
+        [c.model_dump(mode="json", exclude_none=True) for c in contents] + [str(config.system_instruction)],
+        sort_keys=True, default=str)
+    return hashlib.sha256(request.encode("utf-8")).hexdigest()
+
+
 def code_hashes() -> dict[str, str | None]:
     """sha256 of each frozen code file as it is now. A missing file is None, which never equals a recorded hash."""
     found: dict[str, str | None] = {}

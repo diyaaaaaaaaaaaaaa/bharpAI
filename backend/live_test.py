@@ -265,9 +265,6 @@ class LiveCaller:
         return response
 
     def _live(self, key: str, contents: Any, config: Any) -> Any:
-        request = json.dumps(
-            [c.model_dump(mode="json", exclude_none=True) for c in contents] + [str(config.system_instruction)],
-            sort_keys=True, default=str)
         meta = {"unit": self.unit.key, "stage": self.unit.stage, "turn": self.turn, "prompt": self.unit.prompt,
                 "model": live_budget.PINNED_MODEL}
 
@@ -300,7 +297,7 @@ class LiveCaller:
         # saved to disk (and flushed) BEFORE the engine ever sees it
         self.store.save(key, response, {
             "model": live_budget.PINNED_MODEL, "prompt": self.unit.prompt, "seconds": self._seconds,
-            "request_sha256": hashlib.sha256(request.encode("utf-8")).hexdigest()})
+            "request_sha256": live_plan.request_sha(contents, config)})
         return response
 
 
