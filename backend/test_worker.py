@@ -523,7 +523,7 @@ def test_the_list_shows_who_waits_and_why(store, clock, ran):
 def test_the_worker_goes_on_after_a_problem_and_stops_between_two_jobs(store, capsys, monkeypatch):
     monkeypatch.setattr(worker, "PROBLEM_SECONDS", 0.0)
     monkeypatch.setattr(worker, "IDLE_SECONDS", 0.0)
-    stop = threading.Event()
+    stop = worker.Stop()
     answers: list[Any] = [engine.NotSaved("customer data"), None, case_runner.Done(7, "resolved")]
 
     def next_job(*_: Any) -> Any:
@@ -538,6 +538,56 @@ def test_the_worker_goes_on_after_a_problem_and_stops_between_two_jobs(store, ca
     worker.work(store, None, stop)
     said = capsys.readouterr().out
     assert answers == [] and "case 7: resolved" in said and "NotSaved" in said and "customer data" not in said
+
+
+# The stop signal comes at the worst moment: while the worker prints a line, or while it holds a lock to wait.
+STOPPED = """
+import io, signal, sys, threading
+import worker
+moment, sent = sys.argv[1], []
+def send():
+    if not sent:
+        sent.append(1)
+        signal.raise_signal(signal.SIGINT)
+class Screen(io.RawIOBase):
+    def writable(self):
+        return True
+    def write(self, data):
+        if moment == "printing" and b"a step" in bytes(data):
+            send()
+        return len(data)
+lines = []
+def trace(frame, event, arg):
+    if frame.f_code.co_name == "wait":
+        lines.append(1)
+        if len(lines) > 2:                  # past the first line, which takes the lock
+            send()
+    return trace
+steps = []
+def run_next(*_):
+    if moment == "waiting":
+        sys.settrace(trace)
+        return None
+    print("a step", flush=True)
+    steps.append("finished")
+    return None
+class Store:
+    def __init__(self, *_): pass
+    def check(self): pass
+worker.connect, worker.CaseStore, worker.run_next = lambda: None, Store, run_next
+sys.stdout = io.TextIOWrapper(io.BufferedWriter(Screen()), write_through=True)
+code = worker.main()
+sys.settrace(None)
+sys.stderr.write(f"{code} {len(sent)} {len(steps)}")
+"""
+
+
+@pytest.mark.parametrize("moment, steps", [("printing", 1), ("waiting", 0)])
+def test_a_stop_signal_at_the_worst_moment_neither_breaks_the_step_nor_hangs(moment, steps):
+    env = {k: v for k, v in os.environ.items() if k != "GEMINI_API_KEY"}
+    done = subprocess.run([sys.executable, "-c", STOPPED, moment], cwd=HERE, env=env, capture_output=True, text=True,
+                          timeout=30)
+    assert done.stderr == f"0 1 {steps}"
 
 
 # A real worker (worker.main) in a program of its own. Every action that runs is written to a file, which stands for the
@@ -555,9 +605,12 @@ def now():
     while True:
         try:
             with open(clock) as f:
-                return datetime.fromisoformat(f.read())
-        except (OSError, ValueError):       # it is being written now
-            time.sleep(0.01)
+                text = f.read()
+            if text.endswith("!"):          # otherwise it is being written now
+                return datetime.fromisoformat(text[:-1])
+        except OSError:
+            pass
+        time.sleep(0.01)
 def execute(name, args, case):
     note(case.transaction.transaction_id + ":" + name)
     if mode == "hang":
@@ -585,18 +638,20 @@ class World:
 
     def move(self, **step: float) -> None:
         self.clock.forward(**step)
-        (self.folder / "clock").write_text(self.clock.now.isoformat())
+        (self.folder / "clock").write_text(self.clock.now.isoformat() + "!")
 
     def start(self, *modes: str) -> list[Any]:
         env = {k: v for k, v in os.environ.items() if k != "GEMINI_API_KEY"} | {"PYTHONUTF8": "1"}
-        flags = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if sys.platform == "win32" else {}
+        flags = 0
+        if sys.platform == "win32":                                     # so that Ctrl+Break reaches this worker only
+            flags = subprocess.CREATE_NEW_PROCESS_GROUP
         first = len(self.programs)
         for number, mode in enumerate(modes, start=first):
             with open(self.folder / f"said{number}", "w") as said:      # a file: a pipe that nobody reads gets full
                 self.programs.append(subprocess.Popen(
                     [sys.executable, "-u", "-c", PROGRAM, self.schema, str(self.folder / f"world{number}"),
                      str(self.folder / "clock"), mode], cwd=HERE, env=env, stdout=said, stderr=subprocess.STDOUT,
-                    **flags))                                           # type: ignore[call-overload]
+                    creationflags=flags))
         _until(lambda: all("[WORKER] started" in self.said(n) for n in range(first, len(self.programs))))
         return self.programs[first:]
 

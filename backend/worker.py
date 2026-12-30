@@ -8,7 +8,7 @@ A job is a case whose time has come (case_store.py explains how that is saved, a
 import os
 import signal
 import sys
-import threading
+import time
 from typing import Any
 
 from dotenv import load_dotenv
@@ -22,7 +22,27 @@ IDLE_SECONDS = 1.0              # how often to look for a job when there is none
 PROBLEM_SECONDS = 5.0           # how long to wait after a problem with the database
 
 
-def work(store: CaseStore, client: Any, stop: threading.Event) -> None:
+class Stop:
+    """Asks the worker to stop. A plain flag: a signal can come at any moment, also while the worker prints or waits.
+    A print or a threading.Event in a signal handler can then break the running step, or hang for ever."""
+
+    def __init__(self) -> None:
+        self._asked = False
+
+    def set(self) -> None:
+        self._asked = True
+
+    def is_set(self) -> bool:
+        return self._asked
+
+    def wait(self, seconds: float) -> None:
+        """Up to this many seconds. Short sleeps, because a signal does not end a sleep."""
+        end = time.monotonic() + seconds
+        while not self._asked and (left := end - time.monotonic()) > 0:
+            time.sleep(min(left, 0.1))
+
+
+def work(store: CaseStore, client: Any, stop: Stop) -> None:
     """Run jobs until `stop` is set. It is only looked at between two jobs, so a step is never cut off."""
     while not stop.is_set():
         try:
@@ -51,16 +71,15 @@ def main() -> int:
         print("No GEMINI_API_KEY found. Clear failure codes still run. Messy messages and checkouts go to a person.")
     client = LimitedGemini(genai.Client(api_key=key), store) if key else None
 
-    stop = threading.Event()
+    stop = Stop()
 
     def ask_to_stop(*_: Any) -> None:
-        print("[WORKER] stopping after this step...")
         stop.set()
 
     for name in ("SIGINT", "SIGTERM", "SIGBREAK"):         # SIGBREAK is Windows only
         if hasattr(signal, name):
             signal.signal(getattr(signal, name), ask_to_stop)
-    print("[WORKER] started. Press Ctrl+C to stop.", flush=True)
+    print("[WORKER] started. Press Ctrl+C to stop. It finishes its step first.", flush=True)
     work(store, client, stop)
     print("[WORKER] stopped.")
     return 0
