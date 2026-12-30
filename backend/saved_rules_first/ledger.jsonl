@@ -1,0 +1,804 @@
+{"unit": "rf|5313f457aa58|B|RF001", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 685, "at": "2026-12-30T04:57:00.175461+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 626, "seconds": 9.782503700000234, "error_class": null, "error": null, "event": "result", "id": 685}
+{"unit": "rf|5313f457aa58|B|RF002", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 686, "at": "2026-12-30T04:57:10.042052+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 632, "seconds": 0.9244007000233978, "error_class": null, "error": null, "event": "result", "id": 686}
+{"unit": "rf|5313f457aa58|B|RF003", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 687, "at": "2026-12-30T04:57:16.609782+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 626, "seconds": 2.8834447000408545, "error_class": null, "error": null, "event": "result", "id": 687}
+{"unit": "rf|5313f457aa58|B|RF004", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 688, "at": "2026-12-30T04:57:23.175127+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 634, "seconds": 1.2574667000444606, "error_class": null, "error": null, "event": "result", "id": 688}
+{"unit": "rf|5313f457aa58|B|RF005", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 689, "at": "2026-12-30T04:57:29.757540+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 633, "seconds": 1.158024900010787, "error_class": null, "error": null, "event": "result", "id": 689}
+{"unit": "rf|5313f457aa58|B|RF006", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 690, "at": "2026-12-30T04:57:36.324975+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 624, "seconds": 0.6143922999035567, "error_class": null, "error": null, "event": "result", "id": 690}
+{"unit": "rf|5313f457aa58|B|RF009", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 691, "at": "2026-12-30T04:57:42.895283+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 648, "seconds": 0.9216308000031859, "error_class": null, "error": null, "event": "result", "id": 691}
+{"unit": "rf|5313f457aa58|B|RF011", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 692, "at": "2026-12-30T04:57:49.441387+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 638, "seconds": 8.778011000016704, "error_class": null, "error": null, "event": "result", "id": 692}
+{"unit": "rf|5313f457aa58|B|RF013", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 693, "at": "2026-12-30T04:57:58.319157+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 625, "seconds": 0.7242613999405876, "error_class": null, "error": null, "event": "result", "id": 693}
+{"unit": "rf|5313f457aa58|B|RF014", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 694, "at": "2026-12-30T04:58:04.864294+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 628, "seconds": 5.200475099962205, "error_class": null, "error": null, "event": "result", "id": 694}
+{"unit": "rf|5313f457aa58|B|RF016", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 695, "at": "2026-12-30T04:58:11.439087+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 641, "seconds": 7.195243299938738, "error_class": null, "error": null, "event": "result", "id": 695}
+{"unit": "rf|5313f457aa58|B|RF017", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 696, "at": "2026-12-30T04:58:18.753644+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 626, "seconds": 4.968759199953638, "error_class": null, "error": null, "event": "result", "id": 696}
+{"unit": "rf|5313f457aa58|B|RF018", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 697, "at": "2026-12-30T04:58:25.322427+00:00", "day": "2026-12-29"}
+{"status": "error", "tokens": null, "seconds": 0.8140614000149071, "error_class": "ServerError", "error": "503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}", "event": "result", "id": 697}
+{"unit": "rf|5313f457aa58|B|RF018", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 1, "event": "sent", "id": 698, "at": "2026-12-30T04:58:34.200470+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 629, "seconds": 5.9452701000263914, "error_class": null, "error": null, "event": "result", "id": 698}
+{"unit": "rf|5313f457aa58|B|RF019", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 699, "at": "2026-12-30T04:58:40.762669+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 624, "seconds": 5.449044700013474, "error_class": null, "error": null, "event": "result", "id": 699}
+{"unit": "rf|5313f457aa58|B|RF020", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 700, "at": "2026-12-30T04:58:47.318182+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 637, "seconds": 0.8632394999731332, "error_class": null, "error": null, "event": "result", "id": 700}
+{"unit": "rf|5313f457aa58|B|RF022", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 701, "at": "2026-12-30T04:58:53.875448+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 628, "seconds": 5.627105599967763, "error_class": null, "error": null, "event": "result", "id": 701}
+{"unit": "rf|5313f457aa58|B|RF023", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 702, "at": "2026-12-30T04:59:00.428688+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 635, "seconds": 7.561469499953091, "error_class": null, "error": null, "event": "result", "id": 702}
+{"unit": "rf|5313f457aa58|B|RF024", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 703, "at": "2026-12-30T04:59:08.083611+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 626, "seconds": 0.8053644000319764, "error_class": null, "error": null, "event": "result", "id": 703}
+{"unit": "rf|5313f457aa58|B|RF025", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 704, "at": "2026-12-30T04:59:14.629613+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 631, "seconds": 6.441917599993758, "error_class": null, "error": null, "event": "result", "id": 704}
+{"unit": "rf|5313f457aa58|B|RF028", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 705, "at": "2026-12-30T04:59:21.296375+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 626, "seconds": 0.7747430999297649, "error_class": null, "error": null, "event": "result", "id": 705}
+{"unit": "rf|5313f457aa58|B|RF029", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 706, "at": "2026-12-30T04:59:27.851585+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 632, "seconds": 0.8622015999862924, "error_class": null, "error": null, "event": "result", "id": 706}
+{"unit": "rf|5313f457aa58|B|RF030", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 707, "at": "2026-12-30T04:59:34.424822+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 646, "seconds": 2.0198844000697136, "error_class": null, "error": null, "event": "result", "id": 707}
+{"unit": "rf|5313f457aa58|B|RF031", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 708, "at": "2026-12-30T04:59:40.983985+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 629, "seconds": 7.773365000030026, "error_class": null, "error": null, "event": "result", "id": 708}
+{"unit": "rf|5313f457aa58|B|RF032", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 709, "at": "2026-12-30T04:59:48.847928+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 625, "seconds": 0.78173990000505, "error_class": null, "error": null, "event": "result", "id": 709}
+{"unit": "rf|5313f457aa58|B|RF034", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 710, "at": "2026-12-30T04:59:55.417328+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 640, "seconds": 2.0454398998990655, "error_class": null, "error": null, "event": "result", "id": 710}
+{"unit": "rf|5313f457aa58|B|RF036", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 711, "at": "2026-12-30T05:00:01.965158+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 637, "seconds": 0.5050013000145555, "error_class": null, "error": null, "event": "result", "id": 711}
+{"unit": "rf|5313f457aa58|B|RF038", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 712, "at": "2026-12-30T05:00:08.525481+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 624, "seconds": 1.0688471000175923, "error_class": null, "error": null, "event": "result", "id": 712}
+{"unit": "rf|5313f457aa58|B|RF040", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 713, "at": "2026-12-30T05:00:15.094147+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 636, "seconds": 0.870795700000599, "error_class": null, "error": null, "event": "result", "id": 713}
+{"unit": "rf|5313f457aa58|B|RF041", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 714, "at": "2026-12-30T05:00:21.635765+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 631, "seconds": 2.0264369000215083, "error_class": null, "error": null, "event": "result", "id": 714}
+{"unit": "rf|5313f457aa58|B|RF043", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 715, "at": "2026-12-30T05:00:28.195030+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 624, "seconds": 3.9733655999880284, "error_class": null, "error": null, "event": "result", "id": 715}
+{"unit": "rf|5313f457aa58|B|RF044", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 716, "at": "2026-12-30T05:00:34.756053+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 638, "seconds": 0.6643008999526501, "error_class": null, "error": null, "event": "result", "id": 716}
+{"unit": "rf|5313f457aa58|B|RF045", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 717, "at": "2026-12-30T05:00:41.305929+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 654, "seconds": 0.8741600000066683, "error_class": null, "error": null, "event": "result", "id": 717}
+{"unit": "rf|5313f457aa58|B|RF046", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 718, "at": "2026-12-30T05:00:47.856739+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 630, "seconds": 1.0181791000068188, "error_class": null, "error": null, "event": "result", "id": 718}
+{"unit": "rf|5313f457aa58|B|RF047", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 719, "at": "2026-12-30T05:00:54.431150+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 629, "seconds": 0.9917643000371754, "error_class": null, "error": null, "event": "result", "id": 719}
+{"unit": "rf|5313f457aa58|B|RF048", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 720, "at": "2026-12-30T05:01:01.001552+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 629, "seconds": 0.8901344999903813, "error_class": null, "error": null, "event": "result", "id": 720}
+{"unit": "rf|5313f457aa58|B|RF050", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 721, "at": "2026-12-30T05:01:07.555443+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 629, "seconds": 0.6472166000166908, "error_class": null, "error": null, "event": "result", "id": 721}
+{"unit": "rf|5313f457aa58|B|RF051", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 722, "at": "2026-12-30T05:01:14.115954+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 632, "seconds": 0.8993249000050128, "error_class": null, "error": null, "event": "result", "id": 722}
+{"unit": "rf|5313f457aa58|B|RF052", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 723, "at": "2026-12-30T05:01:20.685433+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 621, "seconds": 0.9817629000172019, "error_class": null, "error": null, "event": "result", "id": 723}
+{"unit": "rf|5313f457aa58|B|RF053", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 724, "at": "2026-12-30T05:01:27.238862+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 626, "seconds": 0.8674487000098452, "error_class": null, "error": null, "event": "result", "id": 724}
+{"unit": "rf|5313f457aa58|B|RF054", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 725, "at": "2026-12-30T05:01:33.809188+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 642, "seconds": 2.6672126000048593, "error_class": null, "error": null, "event": "result", "id": 725}
+{"unit": "rf|5313f457aa58|B|RF055", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 726, "at": "2026-12-30T05:01:40.364892+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 631, "seconds": 4.98579080007039, "error_class": null, "error": null, "event": "result", "id": 726}
+{"unit": "rf|5313f457aa58|B|RF057", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 727, "at": "2026-12-30T05:01:46.922968+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 639, "seconds": 0.8886032000882551, "error_class": null, "error": null, "event": "result", "id": 727}
+{"unit": "rf|5313f457aa58|B|RF058", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 728, "at": "2026-12-30T05:01:53.496499+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 622, "seconds": 5.257518899976276, "error_class": null, "error": null, "event": "result", "id": 728}
+{"unit": "rf|5313f457aa58|B|RF059", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 729, "at": "2026-12-30T05:02:00.072900+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 632, "seconds": 3.3909542999463156, "error_class": null, "error": null, "event": "result", "id": 729}
+{"unit": "rf|5313f457aa58|B|RF060", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 730, "at": "2026-12-30T05:02:06.631651+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 634, "seconds": 0.8812357999850065, "error_class": null, "error": null, "event": "result", "id": 730}
+{"unit": "rf|5313f457aa58|B|RF061", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 731, "at": "2026-12-30T05:02:13.208251+00:00", "day": "2026-12-29"}
+{"status": "error", "tokens": null, "seconds": 0.6537260999903083, "error_class": "ServerError", "error": "503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}", "event": "result", "id": 731}
+{"unit": "rf|5313f457aa58|B|RF061", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 1, "event": "sent", "id": 732, "at": "2026-12-30T05:02:21.939714+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 643, "seconds": 0.9209461000282317, "error_class": null, "error": null, "event": "result", "id": 732}
+{"unit": "rf|5313f457aa58|B|RF062", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 733, "at": "2026-12-30T05:02:28.500045+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 629, "seconds": 1.2030094000510871, "error_class": null, "error": null, "event": "result", "id": 733}
+{"unit": "rf|5313f457aa58|B|RF063", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 734, "at": "2026-12-30T05:02:35.068932+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 631, "seconds": 2.88900259998627, "error_class": null, "error": null, "event": "result", "id": 734}
+{"unit": "rf|5313f457aa58|B|RF065", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 735, "at": "2026-12-30T05:02:41.632771+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 624, "seconds": 3.8402361000189558, "error_class": null, "error": null, "event": "result", "id": 735}
+{"unit": "rf|5313f457aa58|B|RF066", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 736, "at": "2026-12-30T05:02:48.192934+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 627, "seconds": 2.7600235999561846, "error_class": null, "error": null, "event": "result", "id": 736}
+{"unit": "rf|5313f457aa58|B|RF067", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 737, "at": "2026-12-30T05:02:54.764256+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 628, "seconds": 0.6589680999750271, "error_class": null, "error": null, "event": "result", "id": 737}
+{"unit": "rf|5313f457aa58|B|RF069", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 738, "at": "2026-12-30T05:03:01.307599+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 627, "seconds": 0.8175231000641361, "error_class": null, "error": null, "event": "result", "id": 738}
+{"unit": "rf|5313f457aa58|B|RF071", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 739, "at": "2026-12-30T05:03:07.886842+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 630, "seconds": 1.1763110000174493, "error_class": null, "error": null, "event": "result", "id": 739}
+{"unit": "rf|5313f457aa58|B|RF072", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 740, "at": "2026-12-30T05:03:14.441813+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 647, "seconds": 5.525012099999003, "error_class": null, "error": null, "event": "result", "id": 740}
+{"unit": "rf|5313f457aa58|B|RF073", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 741, "at": "2026-12-30T05:03:20.973673+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 623, "seconds": 4.018974900012836, "error_class": null, "error": null, "event": "result", "id": 741}
+{"unit": "rf|5313f457aa58|B|RF076", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 742, "at": "2026-12-30T05:03:27.500101+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 631, "seconds": 5.611614199937321, "error_class": null, "error": null, "event": "result", "id": 742}
+{"unit": "rf|5313f457aa58|B|RF077", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 743, "at": "2026-12-30T05:03:34.025685+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 625, "seconds": 0.8050928000593558, "error_class": null, "error": null, "event": "result", "id": 743}
+{"unit": "rf|5313f457aa58|B|RF078", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 744, "at": "2026-12-30T05:03:40.551760+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 630, "seconds": 0.800584000069648, "error_class": null, "error": null, "event": "result", "id": 744}
+{"unit": "rf|5313f457aa58|B|RF079", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 745, "at": "2026-12-30T05:03:47.077409+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 637, "seconds": 1.2828462000470608, "error_class": null, "error": null, "event": "result", "id": 745}
+{"unit": "rf|5313f457aa58|B|RF080", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 746, "at": "2026-12-30T05:03:53.605375+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 636, "seconds": 6.606859100051224, "error_class": null, "error": null, "event": "result", "id": 746}
+{"unit": "rf|5313f457aa58|B|RF081", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 747, "at": "2026-12-30T05:04:00.286224+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 638, "seconds": 0.763441100018099, "error_class": null, "error": null, "event": "result", "id": 747}
+{"unit": "rf|5313f457aa58|B|RF083", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 748, "at": "2026-12-30T05:04:06.813809+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 624, "seconds": 0.9929802999831736, "error_class": null, "error": null, "event": "result", "id": 748}
+{"unit": "rf|5313f457aa58|B|RF084", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 749, "at": "2026-12-30T05:04:13.339955+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 631, "seconds": 5.476288800011389, "error_class": null, "error": null, "event": "result", "id": 749}
+{"unit": "rf|5313f457aa58|B|RF086", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 750, "at": "2026-12-30T05:04:19.863774+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 643, "seconds": 4.1528163000475615, "error_class": null, "error": null, "event": "result", "id": 750}
+{"unit": "rf|5313f457aa58|B|RF087", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 751, "at": "2026-12-30T05:04:26.390037+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 638, "seconds": 7.753894599969499, "error_class": null, "error": null, "event": "result", "id": 751}
+{"unit": "rf|5313f457aa58|B|RF090", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 752, "at": "2026-12-30T05:04:34.226949+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 629, "seconds": 8.290704300045036, "error_class": null, "error": null, "event": "result", "id": 752}
+{"unit": "rf|5313f457aa58|B|RF091", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 753, "at": "2026-12-30T05:04:42.581275+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 645, "seconds": 6.938903799979016, "error_class": null, "error": null, "event": "result", "id": 753}
+{"unit": "rf|5313f457aa58|B|RF092", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 754, "at": "2026-12-30T05:04:49.803796+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 625, "seconds": 0.8051812000339851, "error_class": null, "error": null, "event": "result", "id": 754}
+{"unit": "rf|5313f457aa58|B|RF093", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 755, "at": "2026-12-30T05:04:56.329906+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 634, "seconds": 6.5317863000091165, "error_class": null, "error": null, "event": "result", "id": 755}
+{"unit": "rf|5313f457aa58|B|RF096", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 756, "at": "2026-12-30T05:05:02.946864+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 637, "seconds": 1.1706435000523925, "error_class": null, "error": null, "event": "result", "id": 756}
+{"unit": "rf|5313f457aa58|B|RF097", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 757, "at": "2026-12-30T05:05:09.477017+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 628, "seconds": 0.9135645000496879, "error_class": null, "error": null, "event": "result", "id": 757}
+{"unit": "rf|5313f457aa58|B|RF098", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 758, "at": "2026-12-30T05:05:16.007289+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 632, "seconds": 0.8518316999543458, "error_class": null, "error": null, "event": "result", "id": 758}
+{"unit": "rf|5313f457aa58|B|RF100", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 759, "at": "2026-12-30T05:05:22.534371+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 629, "seconds": 4.955244699958712, "error_class": null, "error": null, "event": "result", "id": 759}
+{"unit": "rf|5313f457aa58|B|RF101", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 760, "at": "2026-12-30T05:05:29.063402+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 633, "seconds": 0.8679026999743655, "error_class": null, "error": null, "event": "result", "id": 760}
+{"unit": "rf|5313f457aa58|B|RF102", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 761, "at": "2026-12-30T05:05:35.590982+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 625, "seconds": 5.335739600006491, "error_class": null, "error": null, "event": "result", "id": 761}
+{"unit": "rf|5313f457aa58|B|RF103", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 762, "at": "2026-12-30T05:05:42.121834+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 635, "seconds": 4.202914899913594, "error_class": null, "error": null, "event": "result", "id": 762}
+{"unit": "rf|5313f457aa58|B|RF104", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 763, "at": "2026-12-30T05:05:48.651575+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 629, "seconds": 0.7970145000144839, "error_class": null, "error": null, "event": "result", "id": 763}
+{"unit": "rf|5313f457aa58|B|RF105", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 764, "at": "2026-12-30T05:05:55.182849+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 633, "seconds": 0.7182541999500245, "error_class": null, "error": null, "event": "result", "id": 764}
+{"unit": "rf|5313f457aa58|B|RF106", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 765, "at": "2026-12-30T05:06:01.710313+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 629, "seconds": 0.8496808999916539, "error_class": null, "error": null, "event": "result", "id": 765}
+{"unit": "rf|5313f457aa58|B|RF107", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 766, "at": "2026-12-30T05:06:08.241007+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 640, "seconds": 3.01716689998284, "error_class": null, "error": null, "event": "result", "id": 766}
+{"unit": "rf|5313f457aa58|B|RF108", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 767, "at": "2026-12-30T05:06:14.768564+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 631, "seconds": 1.130724599934183, "error_class": null, "error": null, "event": "result", "id": 767}
+{"unit": "rf|5313f457aa58|B|RF109", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 768, "at": "2026-12-30T05:06:21.299930+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 640, "seconds": 1.4662901998963207, "error_class": null, "error": null, "event": "result", "id": 768}
+{"unit": "rf|5313f457aa58|B|RF110", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 769, "at": "2026-12-30T05:06:27.836275+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 631, "seconds": 4.925244299927726, "error_class": null, "error": null, "event": "result", "id": 769}
+{"unit": "rf|5313f457aa58|B|RF111", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 770, "at": "2026-12-30T05:06:34.359858+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 628, "seconds": 0.8535756000783294, "error_class": null, "error": null, "event": "result", "id": 770}
+{"unit": "rf|5313f457aa58|B|RF112", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 771, "at": "2026-12-30T05:06:40.887185+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 631, "seconds": 5.43390449997969, "error_class": null, "error": null, "event": "result", "id": 771}
+{"unit": "rf|5313f457aa58|B|RF113", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 772, "at": "2026-12-30T05:06:47.416018+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 623, "seconds": 0.8278748999582604, "error_class": null, "error": null, "event": "result", "id": 772}
+{"unit": "rf|5313f457aa58|B|RF114", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 773, "at": "2026-12-30T05:06:53.941830+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 626, "seconds": 1.0896790999686345, "error_class": null, "error": null, "event": "result", "id": 773}
+{"unit": "rf|5313f457aa58|B|RF115", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 774, "at": "2026-12-30T05:07:00.470048+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 627, "seconds": 1.1945938999997452, "error_class": null, "error": null, "event": "result", "id": 774}
+{"unit": "rf|5313f457aa58|B|RF117", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 775, "at": "2026-12-30T05:07:07.005106+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 629, "seconds": 7.734457300044596, "error_class": null, "error": null, "event": "result", "id": 775}
+{"unit": "rf|5313f457aa58|B|RF118", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 776, "at": "2026-12-30T05:07:15.093076+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 627, "seconds": 5.978438299964182, "error_class": null, "error": null, "event": "result", "id": 776}
+{"unit": "rf|5313f457aa58|B|RF119", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 777, "at": "2026-12-30T05:07:21.618454+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 630, "seconds": 9.405132799991407, "error_class": null, "error": null, "event": "result", "id": 777}
+{"unit": "rf|5313f457aa58|B|RF120", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 778, "at": "2026-12-30T05:07:31.080889+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 637, "seconds": 0.4679934000596404, "error_class": null, "error": null, "event": "result", "id": 778}
+{"unit": "rf|5313f457aa58|B|RF123", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 779, "at": "2026-12-30T05:07:37.607549+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 626, "seconds": 1.359424699912779, "error_class": null, "error": null, "event": "result", "id": 779}
+{"unit": "rf|5313f457aa58|B|RF124", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 780, "at": "2026-12-30T05:07:44.136392+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 639, "seconds": 16.100383499986492, "error_class": null, "error": null, "event": "result", "id": 780}
+{"unit": "rf|5313f457aa58|B|RF126", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 781, "at": "2026-12-30T05:08:00.305003+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 628, "seconds": 6.672585399937816, "error_class": null, "error": null, "event": "result", "id": 781}
+{"unit": "rf|5313f457aa58|B|RF127", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 782, "at": "2026-12-30T05:08:07.055472+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 631, "seconds": 0.8018876999849454, "error_class": null, "error": null, "event": "result", "id": 782}
+{"unit": "rf|5313f457aa58|B|RF128", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 783, "at": "2026-12-30T05:08:13.582743+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 621, "seconds": 1.2155605999287218, "error_class": null, "error": null, "event": "result", "id": 783}
+{"unit": "rf|5313f457aa58|B|RF130", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 784, "at": "2026-12-30T05:08:20.108403+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 631, "seconds": 0.5521426000632346, "error_class": null, "error": null, "event": "result", "id": 784}
+{"unit": "rf|5313f457aa58|B|RF131", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 785, "at": "2026-12-30T05:08:26.677065+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 634, "seconds": 0.8947726000333205, "error_class": null, "error": null, "event": "result", "id": 785}
+{"unit": "rf|5313f457aa58|B|RF132", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 786, "at": "2026-12-30T05:08:33.257626+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 622, "seconds": 1.198286599945277, "error_class": null, "error": null, "event": "result", "id": 786}
+{"unit": "rf|5313f457aa58|B|RF134", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 787, "at": "2026-12-30T05:08:39.808713+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 632, "seconds": 0.8348278999328613, "error_class": null, "error": null, "event": "result", "id": 787}
+{"unit": "rf|5313f457aa58|B|RF135", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 788, "at": "2026-12-30T05:08:46.365035+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 632, "seconds": 0.9304984000045806, "error_class": null, "error": null, "event": "result", "id": 788}
+{"unit": "rf|5313f457aa58|B|RF136", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 789, "at": "2026-12-30T05:08:52.913316+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 639, "seconds": 5.271678299992345, "error_class": null, "error": null, "event": "result", "id": 789}
+{"unit": "rf|5313f457aa58|B|RF137", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 790, "at": "2026-12-30T05:08:59.495448+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 632, "seconds": 3.704286099993624, "error_class": null, "error": null, "event": "result", "id": 790}
+{"unit": "rf|5313f457aa58|B|RF138", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 791, "at": "2026-12-30T05:09:06.040124+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 628, "seconds": 0.7744160000002012, "error_class": null, "error": null, "event": "result", "id": 791}
+{"unit": "rf|5313f457aa58|B|RF139", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 792, "at": "2026-12-30T05:09:12.620605+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 626, "seconds": 4.968163899960928, "error_class": null, "error": null, "event": "result", "id": 792}
+{"unit": "rf|5313f457aa58|B|RF140", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 793, "at": "2026-12-30T05:09:19.179176+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 625, "seconds": 0.7419729999965057, "error_class": null, "error": null, "event": "result", "id": 793}
+{"unit": "rf|5313f457aa58|B|RF141", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 794, "at": "2026-12-30T05:09:25.743150+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 627, "seconds": 1.011725699994713, "error_class": null, "error": null, "event": "result", "id": 794}
+{"unit": "rf|5313f457aa58|B|RF142", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 795, "at": "2026-12-30T05:09:32.316324+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 624, "seconds": 0.9321312999818474, "error_class": null, "error": null, "event": "result", "id": 795}
+{"unit": "rf|5313f457aa58|B|RF143", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 796, "at": "2026-12-30T05:09:38.887417+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 627, "seconds": 4.765825500013307, "error_class": null, "error": null, "event": "result", "id": 796}
+{"unit": "rf|5313f457aa58|B|RF144", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 797, "at": "2026-12-30T05:09:45.459570+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 629, "seconds": 1.1474847999634221, "error_class": null, "error": null, "event": "result", "id": 797}
+{"unit": "rf|5313f457aa58|B|RF145", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 798, "at": "2026-12-30T05:09:52.030482+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 624, "seconds": 0.8917773999273777, "error_class": null, "error": null, "event": "result", "id": 798}
+{"unit": "rf|5313f457aa58|B|RF146", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 799, "at": "2026-12-30T05:09:58.611430+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 626, "seconds": 0.9707680999999866, "error_class": null, "error": null, "event": "result", "id": 799}
+{"unit": "rf|5313f457aa58|B|RF149", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 800, "at": "2026-12-30T05:10:05.191692+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 630, "seconds": 0.9860947000561282, "error_class": null, "error": null, "event": "result", "id": 800}
+{"unit": "rf|5313f457aa58|B|RF150", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 801, "at": "2026-12-30T05:10:11.766223+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 632, "seconds": 0.8187190999742597, "error_class": null, "error": null, "event": "result", "id": 801}
+{"unit": "rf|5313f457aa58|B|RF151", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 802, "at": "2026-12-30T05:10:18.352701+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 633, "seconds": 5.7512384000001475, "error_class": null, "error": null, "event": "result", "id": 802}
+{"unit": "rf|5313f457aa58|B|RF155", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 803, "at": "2026-12-30T05:10:24.920804+00:00", "day": "2026-12-29"}
+{"status": "error", "tokens": null, "seconds": 0.7821877000387758, "error_class": "ServerError", "error": "503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}", "event": "result", "id": 803}
+{"unit": "rf|5313f457aa58|B|RF155", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 1, "event": "sent", "id": 804, "at": "2026-12-30T05:10:34.088978+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 622, "seconds": 0.8477567000081763, "error_class": null, "error": null, "event": "result", "id": 804}
+{"unit": "rf|5313f457aa58|B|RF156", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 805, "at": "2026-12-30T05:10:40.649960+00:00", "day": "2026-12-29"}
+{"status": "error", "tokens": null, "seconds": 1.1783680999651551, "error_class": "ServerError", "error": "503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}", "event": "result", "id": 805}
+{"unit": "rf|5313f457aa58|B|RF156", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 1, "event": "sent", "id": 806, "at": "2026-12-30T05:10:49.982744+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 633, "seconds": 8.696133400080726, "error_class": null, "error": null, "event": "result", "id": 806}
+{"unit": "rf|5313f457aa58|B|RF157", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 807, "at": "2026-12-30T05:10:58.795435+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 624, "seconds": 4.330029499949887, "error_class": null, "error": null, "event": "result", "id": 807}
+{"unit": "rf|5313f457aa58|B|RF160", "stage": "rf-full", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 808, "at": "2026-12-30T05:11:05.365967+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 634, "seconds": 5.725766899995506, "error_class": null, "error": null, "event": "result", "id": 808}
+{"unit": "rf|5313f457aa58|A|RF001", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 809, "at": "2026-12-30T05:11:11.936856+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1773, "seconds": 0.9322932000504807, "error_class": null, "error": null, "event": "result", "id": 809}
+{"unit": "rf|5313f457aa58|A|RF001", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 810, "at": "2026-12-30T05:11:18.504564+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1866, "seconds": 6.138299999991432, "error_class": null, "error": null, "event": "result", "id": 810}
+{"unit": "rf|5313f457aa58|A|RF002", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 811, "at": "2026-12-30T05:11:25.081505+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1769, "seconds": 4.256510899984278, "error_class": null, "error": null, "event": "result", "id": 811}
+{"unit": "rf|5313f457aa58|A|RF003", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 812, "at": "2026-12-30T05:11:31.658362+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1770, "seconds": 1.211221200064756, "error_class": null, "error": null, "event": "result", "id": 812}
+{"unit": "rf|5313f457aa58|A|RF004", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 813, "at": "2026-12-30T05:11:38.197204+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1778, "seconds": 7.942561100004241, "error_class": null, "error": null, "event": "result", "id": 813}
+{"unit": "rf|5313f457aa58|A|RF004", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 814, "at": "2026-12-30T05:11:46.191854+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1840, "seconds": 5.686580500099808, "error_class": null, "error": null, "event": "result", "id": 814}
+{"unit": "rf|5313f457aa58|A|RF004", "stage": "rf-full", "turn": 3, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 815, "at": "2026-12-30T05:11:52.721130+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1945, "seconds": 1.1751481000101194, "error_class": null, "error": null, "event": "result", "id": 815}
+{"unit": "rf|5313f457aa58|A|RF004", "stage": "rf-full", "turn": 4, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 816, "at": "2026-12-30T05:11:59.248751+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 2115, "seconds": 1.303247299976647, "error_class": null, "error": null, "event": "result", "id": 816}
+{"unit": "rf|5313f457aa58|A|RF005", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 817, "at": "2026-12-30T05:12:05.778915+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1785, "seconds": 7.884012799942866, "error_class": null, "error": null, "event": "result", "id": 817}
+{"unit": "rf|5313f457aa58|A|RF005", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 818, "at": "2026-12-30T05:12:13.960927+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1871, "seconds": 8.137487299973145, "error_class": null, "error": null, "event": "result", "id": 818}
+{"unit": "rf|5313f457aa58|A|RF005", "stage": "rf-full", "turn": 3, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 819, "at": "2026-12-30T05:12:22.359106+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1999, "seconds": 6.7750729999970645, "error_class": null, "error": null, "event": "result", "id": 819}
+{"unit": "rf|5313f457aa58|A|RF006", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 820, "at": "2026-12-30T05:12:29.233376+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1775, "seconds": 1.0579169999109581, "error_class": null, "error": null, "event": "result", "id": 820}
+{"unit": "rf|5313f457aa58|A|RF006", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 821, "at": "2026-12-30T05:12:35.762841+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1864, "seconds": 4.141269200015813, "error_class": null, "error": null, "event": "result", "id": 821}
+{"unit": "rf|5313f457aa58|A|RF006", "stage": "rf-full", "turn": 3, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 822, "at": "2026-12-30T05:12:42.319407+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 2011, "seconds": 6.668224299908616, "error_class": null, "error": null, "event": "result", "id": 822}
+{"unit": "rf|5313f457aa58|A|RF009", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 823, "at": "2026-12-30T05:12:49.115700+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1796, "seconds": 7.296597399981692, "error_class": null, "error": null, "event": "result", "id": 823}
+{"unit": "rf|5313f457aa58|A|RF011", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 824, "at": "2026-12-30T05:12:56.535555+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1776, "seconds": 1.946107600000687, "error_class": null, "error": null, "event": "result", "id": 824}
+{"unit": "rf|5313f457aa58|A|RF013", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 825, "at": "2026-12-30T05:13:03.109402+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1775, "seconds": 1.1522192999254912, "error_class": null, "error": null, "event": "result", "id": 825}
+{"unit": "rf|5313f457aa58|A|RF013", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 826, "at": "2026-12-30T05:13:09.680788+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1918, "seconds": 4.2670764999929816, "error_class": null, "error": null, "event": "result", "id": 826}
+{"unit": "rf|5313f457aa58|A|RF014", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 827, "at": "2026-12-30T05:13:16.224454+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1783, "seconds": 1.194359700079076, "error_class": null, "error": null, "event": "result", "id": 827}
+{"unit": "rf|5313f457aa58|A|RF014", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 828, "at": "2026-12-30T05:13:22.767033+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1923, "seconds": 1.4548309999518096, "error_class": null, "error": null, "event": "result", "id": 828}
+{"unit": "rf|5313f457aa58|A|RF014", "stage": "rf-full", "turn": 3, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 829, "at": "2026-12-30T05:13:29.342110+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 2033, "seconds": 1.3895266000181437, "error_class": null, "error": null, "event": "result", "id": 829}
+{"unit": "rf|5313f457aa58|A|RF016", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 830, "at": "2026-12-30T05:13:35.901918+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1804, "seconds": 1.2750249999808148, "error_class": null, "error": null, "event": "result", "id": 830}
+{"unit": "rf|5313f457aa58|A|RF016", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 831, "at": "2026-12-30T05:13:42.469517+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1894, "seconds": 8.430643799947575, "error_class": null, "error": null, "event": "result", "id": 831}
+{"unit": "rf|5313f457aa58|A|RF017", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 832, "at": "2026-12-30T05:13:51.015522+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1783, "seconds": 8.746995800058357, "error_class": null, "error": null, "event": "result", "id": 832}
+{"unit": "rf|5313f457aa58|A|RF018", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 833, "at": "2026-12-30T05:14:00.155282+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1780, "seconds": 1.3359612000640482, "error_class": null, "error": null, "event": "result", "id": 833}
+{"unit": "rf|5313f457aa58|A|RF018", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 834, "at": "2026-12-30T05:14:06.724281+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1890, "seconds": 5.402188600040972, "error_class": null, "error": null, "event": "result", "id": 834}
+{"unit": "rf|5313f457aa58|A|RF019", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 835, "at": "2026-12-30T05:14:13.307067+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1776, "seconds": 1.2605029999976978, "error_class": null, "error": null, "event": "result", "id": 835}
+{"unit": "rf|5313f457aa58|A|RF019", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 836, "at": "2026-12-30T05:14:19.864641+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1857, "seconds": 1.3016401999630034, "error_class": null, "error": null, "event": "result", "id": 836}
+{"unit": "rf|5313f457aa58|A|RF019", "stage": "rf-full", "turn": 3, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 837, "at": "2026-12-30T05:14:26.444570+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 2014, "seconds": 6.881034899968654, "error_class": null, "error": null, "event": "result", "id": 837}
+{"unit": "rf|5313f457aa58|A|RF020", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 838, "at": "2026-12-30T05:14:33.502676+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1785, "seconds": 0.6159376000287011, "error_class": null, "error": null, "event": "result", "id": 838}
+{"unit": "rf|5313f457aa58|A|RF022", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 839, "at": "2026-12-30T05:14:40.133509+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1775, "seconds": 1.5458033999893814, "error_class": null, "error": null, "event": "result", "id": 839}
+{"unit": "rf|5313f457aa58|A|RF023", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 840, "at": "2026-12-30T05:14:46.732916+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1771, "seconds": 1.1718912000069395, "error_class": null, "error": null, "event": "result", "id": 840}
+{"unit": "rf|5313f457aa58|A|RF024", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 841, "at": "2026-12-30T05:14:53.382669+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1778, "seconds": 1.162293400033377, "error_class": null, "error": null, "event": "result", "id": 841}
+{"unit": "rf|5313f457aa58|A|RF024", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 842, "at": "2026-12-30T05:14:59.998314+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1851, "seconds": 1.520154200028628, "error_class": null, "error": null, "event": "result", "id": 842}
+{"unit": "rf|5313f457aa58|A|RF024", "stage": "rf-full", "turn": 3, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 843, "at": "2026-12-30T05:15:06.610641+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1970, "seconds": 8.685859799967147, "error_class": null, "error": null, "event": "result", "id": 843}
+{"unit": "rf|5313f457aa58|A|RF025", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 844, "at": "2026-12-30T05:15:15.470664+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1783, "seconds": 1.1597332999808714, "error_class": null, "error": null, "event": "result", "id": 844}
+{"unit": "rf|5313f457aa58|A|RF025", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 845, "at": "2026-12-30T05:15:22.074913+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1907, "seconds": 1.6598416999913752, "error_class": null, "error": null, "event": "result", "id": 845}
+{"unit": "rf|5313f457aa58|A|RF025", "stage": "rf-full", "turn": 3, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 846, "at": "2026-12-30T05:15:28.686805+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 2004, "seconds": 8.156030399957672, "error_class": null, "error": null, "event": "result", "id": 846}
+{"unit": "rf|5313f457aa58|A|RF028", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 847, "at": "2026-12-30T05:15:37.004132+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1758, "seconds": 1.6908512999070808, "error_class": null, "error": null, "event": "result", "id": 847}
+{"unit": "rf|5313f457aa58|A|RF029", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 848, "at": "2026-12-30T05:15:43.621814+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1775, "seconds": 1.2017800000030547, "error_class": null, "error": null, "event": "result", "id": 848}
+{"unit": "rf|5313f457aa58|A|RF030", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 849, "at": "2026-12-30T05:15:50.226628+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1781, "seconds": 6.168431999976747, "error_class": null, "error": null, "event": "result", "id": 849}
+{"unit": "rf|5313f457aa58|A|RF030", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 850, "at": "2026-12-30T05:15:56.867263+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1842, "seconds": 4.247472700080834, "error_class": null, "error": null, "event": "result", "id": 850}
+{"unit": "rf|5313f457aa58|A|RF030", "stage": "rf-full", "turn": 3, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 851, "at": "2026-12-30T05:16:03.453664+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1940, "seconds": 1.3018369999481365, "error_class": null, "error": null, "event": "result", "id": 851}
+{"unit": "rf|5313f457aa58|A|RF031", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 852, "at": "2026-12-30T05:16:10.064692+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1772, "seconds": 1.3105296000139788, "error_class": null, "error": null, "event": "result", "id": 852}
+{"unit": "rf|5313f457aa58|A|RF032", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 853, "at": "2026-12-30T05:16:16.711230+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1761, "seconds": 1.0444050999358296, "error_class": null, "error": null, "event": "result", "id": 853}
+{"unit": "rf|5313f457aa58|A|RF034", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 854, "at": "2026-12-30T05:16:23.314130+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1792, "seconds": 0.852403900003992, "error_class": null, "error": null, "event": "result", "id": 854}
+{"unit": "rf|5313f457aa58|A|RF036", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 855, "at": "2026-12-30T05:16:29.905122+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1779, "seconds": 5.197810799931176, "error_class": null, "error": null, "event": "result", "id": 855}
+{"unit": "rf|5313f457aa58|A|RF038", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 856, "at": "2026-12-30T05:16:36.510565+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1755, "seconds": 1.3474879000568762, "error_class": null, "error": null, "event": "result", "id": 856}
+{"unit": "rf|5313f457aa58|A|RF040", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 857, "at": "2026-12-30T05:16:43.132415+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1770, "seconds": 1.20943220006302, "error_class": null, "error": null, "event": "result", "id": 857}
+{"unit": "rf|5313f457aa58|A|RF041", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 858, "at": "2026-12-30T05:16:49.754536+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1768, "seconds": 8.303275200072676, "error_class": null, "error": null, "event": "result", "id": 858}
+{"unit": "rf|5313f457aa58|A|RF043", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 859, "at": "2026-12-30T05:16:58.325259+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1754, "seconds": 5.648489700048231, "error_class": null, "error": null, "event": "result", "id": 859}
+{"unit": "rf|5313f457aa58|A|RF043", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 860, "at": "2026-12-30T05:17:04.958979+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1831, "seconds": 1.2381109000416473, "error_class": null, "error": null, "event": "result", "id": 860}
+{"unit": "rf|5313f457aa58|A|RF043", "stage": "rf-full", "turn": 3, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 861, "at": "2026-12-30T05:17:11.572477+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1971, "seconds": 7.098952900036238, "error_class": null, "error": null, "event": "result", "id": 861}
+{"unit": "rf|5313f457aa58|A|RF044", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 862, "at": "2026-12-30T05:17:18.834185+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1779, "seconds": 1.1801890999777243, "error_class": null, "error": null, "event": "result", "id": 862}
+{"unit": "rf|5313f457aa58|A|RF045", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 863, "at": "2026-12-30T05:17:25.441936+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1813, "seconds": 6.101278399932198, "error_class": null, "error": null, "event": "result", "id": 863}
+{"unit": "rf|5313f457aa58|A|RF045", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 864, "at": "2026-12-30T05:17:32.053453+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1924, "seconds": 1.3178662999998778, "error_class": null, "error": null, "event": "result", "id": 864}
+{"unit": "rf|5313f457aa58|A|RF045", "stage": "rf-full", "turn": 3, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 865, "at": "2026-12-30T05:17:38.679957+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 2080, "seconds": 4.0479233000660315, "error_class": null, "error": null, "event": "result", "id": 865}
+{"unit": "rf|5313f457aa58|A|RF046", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 866, "at": "2026-12-30T05:17:45.287970+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1767, "seconds": 1.5960438000038266, "error_class": null, "error": null, "event": "result", "id": 866}
+{"unit": "rf|5313f457aa58|A|RF046", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 867, "at": "2026-12-30T05:17:51.919664+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1834, "seconds": 7.08994860004168, "error_class": null, "error": null, "event": "result", "id": 867}
+{"unit": "rf|5313f457aa58|A|RF046", "stage": "rf-full", "turn": 3, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 868, "at": "2026-12-30T05:17:59.197538+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1941, "seconds": 5.927426000009291, "error_class": null, "error": null, "event": "result", "id": 868}
+{"unit": "rf|5313f457aa58|A|RF046", "stage": "rf-full", "turn": 4, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 869, "at": "2026-12-30T05:18:05.817072+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 2084, "seconds": 1.2449483999516815, "error_class": null, "error": null, "event": "result", "id": 869}
+{"unit": "rf|5313f457aa58|A|RF047", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 870, "at": "2026-12-30T05:18:12.430106+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1772, "seconds": 5.728448100038804, "error_class": null, "error": null, "event": "result", "id": 870}
+{"unit": "rf|5313f457aa58|A|RF047", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 871, "at": "2026-12-30T05:18:19.038797+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1845, "seconds": 4.791844699997455, "error_class": null, "error": null, "event": "result", "id": 871}
+{"unit": "rf|5313f457aa58|A|RF048", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 872, "at": "2026-12-30T05:18:25.649787+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1788, "seconds": 8.08321640000213, "error_class": null, "error": null, "event": "result", "id": 872}
+{"unit": "rf|5313f457aa58|A|RF050", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 873, "at": "2026-12-30T05:18:33.928072+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1784, "seconds": 0.9973127000266686, "error_class": null, "error": null, "event": "result", "id": 873}
+{"unit": "rf|5313f457aa58|A|RF050", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 874, "at": "2026-12-30T05:18:40.546080+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1922, "seconds": 2.4575441000051796, "error_class": null, "error": null, "event": "result", "id": 874}
+{"unit": "rf|5313f457aa58|A|RF050", "stage": "rf-full", "turn": 3, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 875, "at": "2026-12-30T05:18:47.157866+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 2038, "seconds": 1.3672973000211641, "error_class": null, "error": null, "event": "result", "id": 875}
+{"unit": "rf|5313f457aa58|A|RF051", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 876, "at": "2026-12-30T05:18:53.779652+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1785, "seconds": 8.365539800026454, "error_class": null, "error": null, "event": "result", "id": 876}
+{"unit": "rf|5313f457aa58|A|RF051", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 877, "at": "2026-12-30T05:19:02.629565+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1912, "seconds": 1.2294561000308022, "error_class": null, "error": null, "event": "result", "id": 877}
+{"unit": "rf|5313f457aa58|A|RF052", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 878, "at": "2026-12-30T05:19:09.232148+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1761, "seconds": 1.4280992000130937, "error_class": null, "error": null, "event": "result", "id": 878}
+{"unit": "rf|5313f457aa58|A|RF052", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 879, "at": "2026-12-30T05:19:15.851945+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1832, "seconds": 1.4992487000999972, "error_class": null, "error": null, "event": "result", "id": 879}
+{"unit": "rf|5313f457aa58|A|RF052", "stage": "rf-full", "turn": 3, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 880, "at": "2026-12-30T05:19:22.474605+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1977, "seconds": 5.987749099964276, "error_class": null, "error": null, "event": "result", "id": 880}
+{"unit": "rf|5313f457aa58|A|RF053", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 881, "at": "2026-12-30T05:19:29.086533+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1777, "seconds": 8.443778099957854, "error_class": null, "error": null, "event": "result", "id": 881}
+{"unit": "rf|5313f457aa58|A|RF053", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 882, "at": "2026-12-30T05:19:37.698686+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1908, "seconds": 0.8764827999984846, "error_class": null, "error": null, "event": "result", "id": 882}
+{"unit": "rf|5313f457aa58|A|RF053", "stage": "rf-full", "turn": 3, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 883, "at": "2026-12-30T05:19:44.326651+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 2004, "seconds": 1.340728700044565, "error_class": null, "error": null, "event": "result", "id": 883}
+{"unit": "rf|5313f457aa58|A|RF054", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 884, "at": "2026-12-30T05:19:50.944991+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1782, "seconds": 1.5838367999531329, "error_class": null, "error": null, "event": "result", "id": 884}
+{"unit": "rf|5313f457aa58|A|RF054", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 885, "at": "2026-12-30T05:19:57.555735+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1852, "seconds": 1.2955426999833435, "error_class": null, "error": null, "event": "result", "id": 885}
+{"unit": "rf|5313f457aa58|A|RF055", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 886, "at": "2026-12-30T05:20:04.218690+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1798, "seconds": 1.5050064999377355, "error_class": null, "error": null, "event": "result", "id": 886}
+{"unit": "rf|5313f457aa58|A|RF055", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 887, "at": "2026-12-30T05:20:10.830765+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1953, "seconds": 1.6638062000274658, "error_class": null, "error": null, "event": "result", "id": 887}
+{"unit": "rf|5313f457aa58|A|RF057", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 888, "at": "2026-12-30T05:20:17.444035+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1790, "seconds": 6.049220100045204, "error_class": null, "error": null, "event": "result", "id": 888}
+{"unit": "rf|5313f457aa58|A|RF058", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 889, "at": "2026-12-30T05:20:24.075893+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1765, "seconds": 8.969539399957284, "error_class": null, "error": null, "event": "result", "id": 889}
+{"unit": "rf|5313f457aa58|A|RF059", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 890, "at": "2026-12-30T05:20:33.266147+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1770, "seconds": 1.413889699964784, "error_class": null, "error": null, "event": "result", "id": 890}
+{"unit": "rf|5313f457aa58|A|RF060", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 891, "at": "2026-12-30T05:20:39.889186+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1768, "seconds": 7.929663600050844, "error_class": null, "error": null, "event": "result", "id": 891}
+{"unit": "rf|5313f457aa58|A|RF060", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 892, "at": "2026-12-30T05:20:48.149770+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1844, "seconds": 5.871600000071339, "error_class": null, "error": null, "event": "result", "id": 892}
+{"unit": "rf|5313f457aa58|A|RF061", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 893, "at": "2026-12-30T05:20:54.762683+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1793, "seconds": 1.4514058000640944, "error_class": null, "error": null, "event": "result", "id": 893}
+{"unit": "rf|5313f457aa58|A|RF061", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 894, "at": "2026-12-30T05:21:01.375169+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1939, "seconds": 4.597230999963358, "error_class": null, "error": null, "event": "result", "id": 894}
+{"unit": "rf|5313f457aa58|A|RF062", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 895, "at": "2026-12-30T05:21:07.988175+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1764, "seconds": 4.304326599929482, "error_class": null, "error": null, "event": "result", "id": 895}
+{"unit": "rf|5313f457aa58|A|RF062", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 896, "at": "2026-12-30T05:21:14.602805+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1834, "seconds": 1.3752181999152526, "error_class": null, "error": null, "event": "result", "id": 896}
+{"unit": "rf|5313f457aa58|A|RF062", "stage": "rf-full", "turn": 3, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 897, "at": "2026-12-30T05:21:21.241830+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1937, "seconds": 2.0468659999314696, "error_class": null, "error": null, "event": "result", "id": 897}
+{"unit": "rf|5313f457aa58|A|RF063", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 898, "at": "2026-12-30T05:21:27.864719+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1782, "seconds": 1.2334490000503138, "error_class": null, "error": null, "event": "result", "id": 898}
+{"unit": "rf|5313f457aa58|A|RF063", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 899, "at": "2026-12-30T05:21:34.481555+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1859, "seconds": 5.074330399977043, "error_class": null, "error": null, "event": "result", "id": 899}
+{"unit": "rf|5313f457aa58|A|RF063", "stage": "rf-full", "turn": 3, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 900, "at": "2026-12-30T05:21:41.097172+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1932, "seconds": 5.812029099906795, "error_class": null, "error": null, "event": "result", "id": 900}
+{"unit": "rf|5313f457aa58|A|RF063", "stage": "rf-full", "turn": 4, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 901, "at": "2026-12-30T05:21:47.702963+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1986, "seconds": 1.8234384999377653, "error_class": null, "error": null, "event": "result", "id": 901}
+{"unit": "rf|5313f457aa58|A|RF065", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 902, "at": "2026-12-30T05:21:54.345590+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1770, "seconds": 1.4369849000358954, "error_class": null, "error": null, "event": "result", "id": 902}
+{"unit": "rf|5313f457aa58|A|RF065", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 903, "at": "2026-12-30T05:22:00.964695+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1902, "seconds": 7.732761900057085, "error_class": null, "error": null, "event": "result", "id": 903}
+{"unit": "rf|5313f457aa58|A|RF066", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 904, "at": "2026-12-30T05:22:08.883667+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1769, "seconds": 0.8303651999449357, "error_class": null, "error": null, "event": "result", "id": 904}
+{"unit": "rf|5313f457aa58|A|RF066", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 905, "at": "2026-12-30T05:22:15.490057+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1860, "seconds": 6.817562600015663, "error_class": null, "error": null, "event": "result", "id": 905}
+{"unit": "rf|5313f457aa58|A|RF066", "stage": "rf-full", "turn": 3, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 906, "at": "2026-12-30T05:22:22.485722+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 2020, "seconds": 5.992642899975181, "error_class": null, "error": null, "event": "result", "id": 906}
+{"unit": "rf|5313f457aa58|A|RF067", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 907, "at": "2026-12-30T05:22:29.099164+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1788, "seconds": 0.9704056000337005, "error_class": null, "error": null, "event": "result", "id": 907}
+{"unit": "rf|5313f457aa58|A|RF067", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 908, "at": "2026-12-30T05:22:35.702715+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1919, "seconds": 1.7220247999066487, "error_class": null, "error": null, "event": "result", "id": 908}
+{"unit": "rf|5313f457aa58|A|RF067", "stage": "rf-full", "turn": 3, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 909, "at": "2026-12-30T05:22:42.313863+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 2019, "seconds": 1.8225644000340253, "error_class": null, "error": null, "event": "result", "id": 909}
+{"unit": "rf|5313f457aa58|A|RF069", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 910, "at": "2026-12-30T05:22:48.937956+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1762, "seconds": 0.8275811999337748, "error_class": null, "error": null, "event": "result", "id": 910}
+{"unit": "rf|5313f457aa58|A|RF069", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 911, "at": "2026-12-30T05:22:55.553694+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1834, "seconds": 1.630371299921535, "error_class": null, "error": null, "event": "result", "id": 911}
+{"unit": "rf|5313f457aa58|A|RF071", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 912, "at": "2026-12-30T05:23:02.167597+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1781, "seconds": 1.0390496000181884, "error_class": null, "error": null, "event": "result", "id": 912}
+{"unit": "rf|5313f457aa58|A|RF071", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 913, "at": "2026-12-30T05:23:08.781485+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1880, "seconds": 6.79844939999748, "error_class": null, "error": null, "event": "result", "id": 913}
+{"unit": "rf|5313f457aa58|A|RF072", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 914, "at": "2026-12-30T05:23:15.751740+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1786, "seconds": 6.004641700070351, "error_class": null, "error": null, "event": "result", "id": 914}
+{"unit": "rf|5313f457aa58|A|RF073", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 915, "at": "2026-12-30T05:23:22.366083+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1756, "seconds": 1.0173444000538439, "error_class": null, "error": null, "event": "result", "id": 915}
+{"unit": "rf|5313f457aa58|A|RF073", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 916, "at": "2026-12-30T05:23:28.969554+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1815, "seconds": 8.023401699960232, "error_class": null, "error": null, "event": "result", "id": 916}
+{"unit": "rf|5313f457aa58|A|RF073", "stage": "rf-full", "turn": 3, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 917, "at": "2026-12-30T05:23:37.267898+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1918, "seconds": 6.160046800039709, "error_class": null, "error": null, "event": "result", "id": 917}
+{"unit": "rf|5313f457aa58|A|RF076", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 918, "at": "2026-12-30T05:23:43.816057+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1780, "seconds": 1.25968710007146, "error_class": null, "error": null, "event": "result", "id": 918}
+{"unit": "rf|5313f457aa58|A|RF077", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 919, "at": "2026-12-30T05:23:50.416826+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1764, "seconds": 6.056019899901003, "error_class": null, "error": null, "event": "result", "id": 919}
+{"unit": "rf|5313f457aa58|A|RF078", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 920, "at": "2026-12-30T05:23:57.019004+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1790, "seconds": 2.272545599960722, "error_class": null, "error": null, "event": "result", "id": 920}
+{"unit": "rf|5313f457aa58|A|RF078", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 921, "at": "2026-12-30T05:24:03.618124+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1938, "seconds": 4.398556999978609, "error_class": null, "error": null, "event": "result", "id": 921}
+{"unit": "rf|5313f457aa58|A|RF079", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 922, "at": "2026-12-30T05:24:10.252387+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1792, "seconds": 2.32704569993075, "error_class": null, "error": null, "event": "result", "id": 922}
+{"unit": "rf|5313f457aa58|A|RF080", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 923, "at": "2026-12-30T05:24:16.871642+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1786, "seconds": 1.5592923000222072, "error_class": null, "error": null, "event": "result", "id": 923}
+{"unit": "rf|5313f457aa58|A|RF080", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 924, "at": "2026-12-30T05:24:23.507276+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1916, "seconds": 1.4059972000541165, "error_class": null, "error": null, "event": "result", "id": 924}
+{"unit": "rf|5313f457aa58|A|RF080", "stage": "rf-full", "turn": 3, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 925, "at": "2026-12-30T05:24:30.125458+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 2016, "seconds": 1.441900800098665, "error_class": null, "error": null, "event": "result", "id": 925}
+{"unit": "rf|5313f457aa58|A|RF081", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 926, "at": "2026-12-30T05:24:36.744567+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1801, "seconds": 5.057096300064586, "error_class": null, "error": null, "event": "result", "id": 926}
+{"unit": "rf|5313f457aa58|A|RF081", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 927, "at": "2026-12-30T05:24:43.368807+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1956, "seconds": 6.857489800080657, "error_class": null, "error": null, "event": "result", "id": 927}
+{"unit": "rf|5313f457aa58|A|RF083", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 928, "at": "2026-12-30T05:24:50.377463+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1759, "seconds": 1.377208200050518, "error_class": null, "error": null, "event": "result", "id": 928}
+{"unit": "rf|5313f457aa58|A|RF084", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 929, "at": "2026-12-30T05:24:56.998854+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1778, "seconds": 1.324750000028871, "error_class": null, "error": null, "event": "result", "id": 929}
+{"unit": "rf|5313f457aa58|A|RF086", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 930, "at": "2026-12-30T05:25:03.617814+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1804, "seconds": 1.2759014000184834, "error_class": null, "error": null, "event": "result", "id": 930}
+{"unit": "rf|5313f457aa58|A|RF086", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 931, "at": "2026-12-30T05:25:10.236566+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1941, "seconds": 1.2602447000099346, "error_class": null, "error": null, "event": "result", "id": 931}
+{"unit": "rf|5313f457aa58|A|RF086", "stage": "rf-full", "turn": 3, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 932, "at": "2026-12-30T05:25:16.849056+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 2055, "seconds": 8.455713100032881, "error_class": null, "error": null, "event": "result", "id": 932}
+{"unit": "rf|5313f457aa58|A|RF087", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 933, "at": "2026-12-30T05:25:25.595048+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1790, "seconds": 1.3685269999550655, "error_class": null, "error": null, "event": "result", "id": 933}
+{"unit": "rf|5313f457aa58|A|RF087", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 934, "at": "2026-12-30T05:25:32.263355+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1877, "seconds": 1.7524765999987721, "error_class": null, "error": null, "event": "result", "id": 934}
+{"unit": "rf|5313f457aa58|A|RF087", "stage": "rf-full", "turn": 3, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 935, "at": "2026-12-30T05:25:38.880387+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 2031, "seconds": 1.9016065000323579, "error_class": null, "error": null, "event": "result", "id": 935}
+{"unit": "rf|5313f457aa58|A|RF090", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 936, "at": "2026-12-30T05:25:45.506583+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1769, "seconds": 1.2432395999785513, "error_class": null, "error": null, "event": "result", "id": 936}
+{"unit": "rf|5313f457aa58|A|RF091", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 937, "at": "2026-12-30T05:25:52.145591+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1802, "seconds": 6.879936899989843, "error_class": null, "error": null, "event": "result", "id": 937}
+{"unit": "rf|5313f457aa58|A|RF091", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 938, "at": "2026-12-30T05:25:59.214345+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1951, "seconds": 7.193299800041132, "error_class": null, "error": null, "event": "result", "id": 938}
+{"unit": "rf|5313f457aa58|A|RF092", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 939, "at": "2026-12-30T05:26:06.675937+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1758, "seconds": 1.1644425999838859, "error_class": null, "error": null, "event": "result", "id": 939}
+{"unit": "rf|5313f457aa58|A|RF092", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 940, "at": "2026-12-30T05:26:13.293188+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1820, "seconds": 0.9047147000674158, "error_class": null, "error": null, "event": "result", "id": 940}
+{"unit": "rf|5313f457aa58|A|RF092", "stage": "rf-full", "turn": 3, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 941, "at": "2026-12-30T05:26:19.911276+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1929, "seconds": 1.2515141000039876, "error_class": null, "error": null, "event": "result", "id": 941}
+{"unit": "rf|5313f457aa58|A|RF093", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 942, "at": "2026-12-30T05:26:26.543520+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1774, "seconds": 1.9386106999590993, "error_class": null, "error": null, "event": "result", "id": 942}
+{"unit": "rf|5313f457aa58|A|RF096", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 943, "at": "2026-12-30T05:26:33.167073+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1773, "seconds": 5.279926699935459, "error_class": null, "error": null, "event": "result", "id": 943}
+{"unit": "rf|5313f457aa58|A|RF096", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 944, "at": "2026-12-30T05:26:39.783372+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1835, "seconds": 10.54088350001257, "error_class": null, "error": null, "event": "result", "id": 944}
+{"unit": "rf|5313f457aa58|A|RF096", "stage": "rf-full", "turn": 3, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 945, "at": "2026-12-30T05:26:50.511448+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1939, "seconds": 1.2407100000418723, "error_class": null, "error": null, "event": "result", "id": 945}
+{"unit": "rf|5313f457aa58|A|RF097", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 946, "at": "2026-12-30T05:26:57.130882+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1780, "seconds": 1.5618899000110105, "error_class": null, "error": null, "event": "result", "id": 946}
+{"unit": "rf|5313f457aa58|A|RF098", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 947, "at": "2026-12-30T05:27:03.740567+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1767, "seconds": 1.2634719999041408, "error_class": null, "error": null, "event": "result", "id": 947}
+{"unit": "rf|5313f457aa58|A|RF100", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 948, "at": "2026-12-30T05:27:10.364894+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1779, "seconds": 5.14332979999017, "error_class": null, "error": null, "event": "result", "id": 948}
+{"unit": "rf|5313f457aa58|A|RF100", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 949, "at": "2026-12-30T05:27:16.985834+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1874, "seconds": 5.534351699985564, "error_class": null, "error": null, "event": "result", "id": 949}
+{"unit": "rf|5313f457aa58|A|RF100", "stage": "rf-full", "turn": 3, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 950, "at": "2026-12-30T05:27:23.611126+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 2021, "seconds": 1.1022982000140473, "error_class": null, "error": null, "event": "result", "id": 950}
+{"unit": "rf|5313f457aa58|A|RF101", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 951, "at": "2026-12-30T05:27:30.238398+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1791, "seconds": 5.72313389996998, "error_class": null, "error": null, "event": "result", "id": 951}
+{"unit": "rf|5313f457aa58|A|RF101", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 952, "at": "2026-12-30T05:27:36.860409+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1928, "seconds": 1.3750215000472963, "error_class": null, "error": null, "event": "result", "id": 952}
+{"unit": "rf|5313f457aa58|A|RF102", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 953, "at": "2026-12-30T05:27:43.483369+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1769, "seconds": 4.409349699970335, "error_class": null, "error": null, "event": "result", "id": 953}
+{"unit": "rf|5313f457aa58|A|RF103", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 954, "at": "2026-12-30T05:27:50.126524+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1801, "seconds": 10.609535600058734, "error_class": null, "error": null, "event": "result", "id": 954}
+{"unit": "rf|5313f457aa58|A|RF103", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 955, "at": "2026-12-30T05:28:00.904933+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1936, "seconds": 1.1084138000151142, "error_class": null, "error": null, "event": "result", "id": 955}
+{"unit": "rf|5313f457aa58|A|RF103", "stage": "rf-full", "turn": 3, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 956, "at": "2026-12-30T05:28:07.518371+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 2048, "seconds": 1.810249499976635, "error_class": null, "error": null, "event": "result", "id": 956}
+{"unit": "rf|5313f457aa58|A|RF104", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 957, "at": "2026-12-30T05:28:14.141503+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1769, "seconds": 1.059398700017482, "error_class": null, "error": null, "event": "result", "id": 957}
+{"unit": "rf|5313f457aa58|A|RF105", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 958, "at": "2026-12-30T05:28:20.818089+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1777, "seconds": 1.2576521000592038, "error_class": null, "error": null, "event": "result", "id": 958}
+{"unit": "rf|5313f457aa58|A|RF105", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 959, "at": "2026-12-30T05:28:27.468289+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1846, "seconds": 1.511872100061737, "error_class": null, "error": null, "event": "result", "id": 959}
+{"unit": "rf|5313f457aa58|A|RF105", "stage": "rf-full", "turn": 3, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 960, "at": "2026-12-30T05:28:34.090744+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1967, "seconds": 1.698196400073357, "error_class": null, "error": null, "event": "result", "id": 960}
+{"unit": "rf|5313f457aa58|A|RF106", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 961, "at": "2026-12-30T05:28:40.768628+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1766, "seconds": 1.143597900052555, "error_class": null, "error": null, "event": "result", "id": 961}
+{"unit": "rf|5313f457aa58|A|RF107", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 962, "at": "2026-12-30T05:28:47.393062+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1797, "seconds": 11.902473900001496, "error_class": null, "error": null, "event": "result", "id": 962}
+{"unit": "rf|5313f457aa58|A|RF108", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 963, "at": "2026-12-30T05:28:59.495111+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1771, "seconds": 6.295420199981891, "error_class": null, "error": null, "event": "result", "id": 963}
+{"unit": "rf|5313f457aa58|A|RF108", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 964, "at": "2026-12-30T05:29:06.058678+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1863, "seconds": 0.7327318000607193, "error_class": null, "error": null, "event": "result", "id": 964}
+{"unit": "rf|5313f457aa58|A|RF108", "stage": "rf-full", "turn": 3, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 965, "at": "2026-12-30T05:29:12.705193+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1996, "seconds": 1.0845332000171766, "error_class": null, "error": null, "event": "result", "id": 965}
+{"unit": "rf|5313f457aa58|A|RF109", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 966, "at": "2026-12-30T05:29:19.377340+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1777, "seconds": 1.2854750000406057, "error_class": null, "error": null, "event": "result", "id": 966}
+{"unit": "rf|5313f457aa58|A|RF110", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 967, "at": "2026-12-30T05:29:26.020275+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1759, "seconds": 1.4661797999870032, "error_class": null, "error": null, "event": "result", "id": 967}
+{"unit": "rf|5313f457aa58|A|RF111", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 968, "at": "2026-12-30T05:29:32.695351+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1780, "seconds": 0.7699941000901163, "error_class": null, "error": null, "event": "result", "id": 968}
+{"unit": "rf|5313f457aa58|A|RF111", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 969, "at": "2026-12-30T05:29:39.310688+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1923, "seconds": 3.1614192000124604, "error_class": null, "error": null, "event": "result", "id": 969}
+{"unit": "rf|5313f457aa58|A|RF112", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 970, "at": "2026-12-30T05:29:45.931174+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1808, "seconds": 3.3886398000176996, "error_class": null, "error": null, "event": "result", "id": 970}
+{"unit": "rf|5313f457aa58|A|RF112", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 971, "at": "2026-12-30T05:29:52.566146+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1912, "seconds": 4.634769800002687, "error_class": null, "error": null, "event": "result", "id": 971}
+{"unit": "rf|5313f457aa58|A|RF113", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 972, "at": "2026-12-30T05:29:59.182391+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1755, "seconds": 4.8186931000091136, "error_class": null, "error": null, "event": "result", "id": 972}
+{"unit": "rf|5313f457aa58|A|RF114", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 973, "at": "2026-12-30T05:30:05.875138+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1764, "seconds": 0.9575466000242159, "error_class": null, "error": null, "event": "result", "id": 973}
+{"unit": "rf|5313f457aa58|A|RF115", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 974, "at": "2026-12-30T05:30:12.590155+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1780, "seconds": 3.6289206000510603, "error_class": null, "error": null, "event": "result", "id": 974}
+{"unit": "rf|5313f457aa58|A|RF115", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 975, "at": "2026-12-30T05:30:19.260824+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1909, "seconds": 5.707133400021121, "error_class": null, "error": null, "event": "result", "id": 975}
+{"unit": "rf|5313f457aa58|A|RF115", "stage": "rf-full", "turn": 3, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 976, "at": "2026-12-30T05:30:25.874452+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 2009, "seconds": 1.1003396000014618, "error_class": null, "error": null, "event": "result", "id": 976}
+{"unit": "rf|5313f457aa58|A|RF117", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 977, "at": "2026-12-30T05:30:32.501822+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1790, "seconds": 1.1380159000400454, "error_class": null, "error": null, "event": "result", "id": 977}
+{"unit": "rf|5313f457aa58|A|RF118", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 978, "at": "2026-12-30T05:30:39.149519+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1765, "seconds": 1.2891008999431506, "error_class": null, "error": null, "event": "result", "id": 978}
+{"unit": "rf|5313f457aa58|A|RF119", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 979, "at": "2026-12-30T05:30:45.786220+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1791, "seconds": 1.1540193998953328, "error_class": null, "error": null, "event": "result", "id": 979}
+{"unit": "rf|5313f457aa58|A|RF120", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 980, "at": "2026-12-30T05:30:52.410744+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1761, "seconds": 1.134631699998863, "error_class": null, "error": null, "event": "result", "id": 980}
+{"unit": "rf|5313f457aa58|A|RF120", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 981, "at": "2026-12-30T05:30:59.033128+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1811, "seconds": 1.3191867000423372, "error_class": null, "error": null, "event": "result", "id": 981}
+{"unit": "rf|5313f457aa58|A|RF123", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 982, "at": "2026-12-30T05:31:05.655991+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1765, "seconds": 3.96417609998025, "error_class": null, "error": null, "event": "result", "id": 982}
+{"unit": "rf|5313f457aa58|A|RF124", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 983, "at": "2026-12-30T05:31:12.287009+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1773, "seconds": 3.5453848000615835, "error_class": null, "error": null, "event": "result", "id": 983}
+{"unit": "rf|5313f457aa58|A|RF124", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 984, "at": "2026-12-30T05:31:18.902195+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1828, "seconds": 1.1423236000118777, "error_class": null, "error": null, "event": "result", "id": 984}
+{"unit": "rf|5313f457aa58|A|RF124", "stage": "rf-full", "turn": 3, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 985, "at": "2026-12-30T05:31:25.525564+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1927, "seconds": 3.734392200014554, "error_class": null, "error": null, "event": "result", "id": 985}
+{"unit": "rf|5313f457aa58|A|RF124", "stage": "rf-full", "turn": 4, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 986, "at": "2026-12-30T05:31:32.174429+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 2064, "seconds": 4.3369498999090865, "error_class": null, "error": null, "event": "result", "id": 986}
+{"unit": "rf|5313f457aa58|A|RF126", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 987, "at": "2026-12-30T05:31:38.803342+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1776, "seconds": 1.536513700033538, "error_class": null, "error": null, "event": "result", "id": 987}
+{"unit": "rf|5313f457aa58|A|RF126", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 988, "at": "2026-12-30T05:31:45.443249+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1867, "seconds": 1.2374408999457955, "error_class": null, "error": null, "event": "result", "id": 988}
+{"unit": "rf|5313f457aa58|A|RF127", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 989, "at": "2026-12-30T05:31:52.069916+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1769, "seconds": 6.00081360002514, "error_class": null, "error": null, "event": "result", "id": 989}
+{"unit": "rf|5313f457aa58|A|RF128", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 990, "at": "2026-12-30T05:31:58.691875+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1762, "seconds": 6.491749299922958, "error_class": null, "error": null, "event": "result", "id": 990}
+{"unit": "rf|5313f457aa58|A|RF130", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 991, "at": "2026-12-30T05:32:05.398030+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1753, "seconds": 0.8575849999906495, "error_class": null, "error": null, "event": "result", "id": 991}
+{"unit": "rf|5313f457aa58|A|RF130", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 992, "at": "2026-12-30T05:32:12.028596+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1830, "seconds": 1.0154457000317052, "error_class": null, "error": null, "event": "result", "id": 992}
+{"unit": "rf|5313f457aa58|A|RF130", "stage": "rf-full", "turn": 3, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 993, "at": "2026-12-30T05:32:18.654705+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1927, "seconds": 1.2429313000757247, "error_class": null, "error": null, "event": "result", "id": 993}
+{"unit": "rf|5313f457aa58|A|RF131", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 994, "at": "2026-12-30T05:32:25.254186+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1784, "seconds": 1.3598776999861002, "error_class": null, "error": null, "event": "result", "id": 994}
+{"unit": "rf|5313f457aa58|A|RF132", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 995, "at": "2026-12-30T05:32:31.872053+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1773, "seconds": 2.9848005999810994, "error_class": null, "error": null, "event": "result", "id": 995}
+{"unit": "rf|5313f457aa58|A|RF134", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 996, "at": "2026-12-30T05:32:38.511411+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1771, "seconds": 1.1448289999971166, "error_class": null, "error": null, "event": "result", "id": 996}
+{"unit": "rf|5313f457aa58|A|RF135", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 997, "at": "2026-12-30T05:32:45.167624+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1768, "seconds": 0.8488110000034794, "error_class": null, "error": null, "event": "result", "id": 997}
+{"unit": "rf|5313f457aa58|A|RF136", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 998, "at": "2026-12-30T05:32:51.807437+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1786, "seconds": 1.2183725000359118, "error_class": null, "error": null, "event": "result", "id": 998}
+{"unit": "rf|5313f457aa58|A|RF137", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 999, "at": "2026-12-30T05:32:58.379604+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1782, "seconds": 6.578257699962705, "error_class": null, "error": null, "event": "result", "id": 999}
+{"unit": "rf|5313f457aa58|A|RF138", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1000, "at": "2026-12-30T05:33:05.123278+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1771, "seconds": 0.8061936000594869, "error_class": null, "error": null, "event": "result", "id": 1000}
+{"unit": "rf|5313f457aa58|A|RF138", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1001, "at": "2026-12-30T05:33:11.755030+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1862, "seconds": 6.825852900044993, "error_class": null, "error": null, "event": "result", "id": 1001}
+{"unit": "rf|5313f457aa58|A|RF138", "stage": "rf-full", "turn": 3, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1002, "at": "2026-12-30T05:33:19.033756+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 2015, "seconds": 0.8746650000102818, "error_class": null, "error": null, "event": "result", "id": 1002}
+{"unit": "rf|5313f457aa58|A|RF139", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1003, "at": "2026-12-30T05:33:25.655234+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1775, "seconds": 1.0779787000501528, "error_class": null, "error": null, "event": "result", "id": 1003}
+{"unit": "rf|5313f457aa58|A|RF140", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1004, "at": "2026-12-30T05:33:32.281218+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1783, "seconds": 1.4717264999635518, "error_class": null, "error": null, "event": "result", "id": 1004}
+{"unit": "rf|5313f457aa58|A|RF140", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1005, "at": "2026-12-30T05:33:38.921557+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1920, "seconds": 1.8151401000795886, "error_class": null, "error": null, "event": "result", "id": 1005}
+{"unit": "rf|5313f457aa58|A|RF141", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1006, "at": "2026-12-30T05:33:45.554382+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1769, "seconds": 1.3242496999446303, "error_class": null, "error": null, "event": "result", "id": 1006}
+{"unit": "rf|5313f457aa58|A|RF141", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1007, "at": "2026-12-30T05:33:52.235814+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1844, "seconds": 1.2837121000047773, "error_class": null, "error": null, "event": "result", "id": 1007}
+{"unit": "rf|5313f457aa58|A|RF141", "stage": "rf-full", "turn": 3, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1008, "at": "2026-12-30T05:33:58.861489+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1985, "seconds": 5.041843299986795, "error_class": null, "error": null, "event": "result", "id": 1008}
+{"unit": "rf|5313f457aa58|A|RF142", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1009, "at": "2026-12-30T05:34:05.482281+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1778, "seconds": 1.3270190000766888, "error_class": null, "error": null, "event": "result", "id": 1009}
+{"unit": "rf|5313f457aa58|A|RF143", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1010, "at": "2026-12-30T05:34:12.110992+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1774, "seconds": 10.788032799959183, "error_class": null, "error": null, "event": "result", "id": 1010}
+{"unit": "rf|5313f457aa58|A|RF144", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1011, "at": "2026-12-30T05:34:23.116009+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1765, "seconds": 6.1351105000358075, "error_class": null, "error": null, "event": "result", "id": 1011}
+{"unit": "rf|5313f457aa58|A|RF145", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1012, "at": "2026-12-30T05:34:29.739888+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1758, "seconds": 6.4375899999868125, "error_class": null, "error": null, "event": "result", "id": 1012}
+{"unit": "rf|5313f457aa58|A|RF145", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1013, "at": "2026-12-30T05:34:36.390377+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1811, "seconds": 4.82931970001664, "error_class": null, "error": null, "event": "result", "id": 1013}
+{"unit": "rf|5313f457aa58|A|RF145", "stage": "rf-full", "turn": 3, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1014, "at": "2026-12-30T05:34:43.019720+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1910, "seconds": 1.2686094000237063, "error_class": null, "error": null, "event": "result", "id": 1014}
+{"unit": "rf|5313f457aa58|A|RF145", "stage": "rf-full", "turn": 4, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1015, "at": "2026-12-30T05:34:49.665510+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 2047, "seconds": 1.1588188000023365, "error_class": null, "error": null, "event": "result", "id": 1015}
+{"unit": "rf|5313f457aa58|A|RF146", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1016, "at": "2026-12-30T05:34:56.299026+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1767, "seconds": 8.867932299966924, "error_class": null, "error": null, "event": "result", "id": 1016}
+{"unit": "rf|5313f457aa58|A|RF149", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1017, "at": "2026-12-30T05:35:05.378614+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1767, "seconds": 1.300731600029394, "error_class": null, "error": null, "event": "result", "id": 1017}
+{"unit": "rf|5313f457aa58|A|RF149", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1018, "at": "2026-12-30T05:35:12.016736+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1826, "seconds": 7.294587899930775, "error_class": null, "error": null, "event": "result", "id": 1018}
+{"unit": "rf|5313f457aa58|A|RF149", "stage": "rf-full", "turn": 3, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1019, "at": "2026-12-30T05:35:19.817164+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1938, "seconds": 1.283414699952118, "error_class": null, "error": null, "event": "result", "id": 1019}
+{"unit": "rf|5313f457aa58|A|RF150", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1020, "at": "2026-12-30T05:35:26.468782+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1771, "seconds": 3.9576702000340447, "error_class": null, "error": null, "event": "result", "id": 1020}
+{"unit": "rf|5313f457aa58|A|RF150", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1021, "at": "2026-12-30T05:35:33.112983+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1846, "seconds": 1.2106252999510616, "error_class": null, "error": null, "event": "result", "id": 1021}
+{"unit": "rf|5313f457aa58|A|RF151", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1022, "at": "2026-12-30T05:35:39.770849+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1776, "seconds": 6.733043499989435, "error_class": null, "error": null, "event": "result", "id": 1022}
+{"unit": "rf|5313f457aa58|A|RF151", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1023, "at": "2026-12-30T05:35:46.730585+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1853, "seconds": 7.880587699939497, "error_class": null, "error": null, "event": "result", "id": 1023}
+{"unit": "rf|5313f457aa58|A|RF151", "stage": "rf-full", "turn": 3, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1024, "at": "2026-12-30T05:35:55.093675+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1997, "seconds": 0.9274735000217333, "error_class": null, "error": null, "event": "result", "id": 1024}
+{"unit": "rf|5313f457aa58|A|RF155", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1025, "at": "2026-12-30T05:36:01.727244+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1760, "seconds": 8.114183000056073, "error_class": null, "error": null, "event": "result", "id": 1025}
+{"unit": "rf|5313f457aa58|A|RF156", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1026, "at": "2026-12-30T05:36:10.365260+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1778, "seconds": 7.263178299996071, "error_class": null, "error": null, "event": "result", "id": 1026}
+{"unit": "rf|5313f457aa58|A|RF157", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1027, "at": "2026-12-30T05:36:17.846442+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1759, "seconds": 4.242173600010574, "error_class": null, "error": null, "event": "result", "id": 1027}
+{"unit": "rf|5313f457aa58|A|RF160", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1028, "at": "2026-12-30T05:36:24.474096+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1798, "seconds": 0.9730487000197172, "error_class": null, "error": null, "event": "result", "id": 1028}
+{"unit": "rf|5313f457aa58|A|RF160", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1029, "at": "2026-12-30T05:36:31.103099+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1933, "seconds": 3.857344900025055, "error_class": null, "error": null, "event": "result", "id": 1029}
+{"unit": "rf|5313f457aa58|A|RF160", "stage": "rf-full", "turn": 3, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1030, "at": "2026-12-30T05:36:37.752600+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 2044, "seconds": 1.1197068999754265, "error_class": null, "error": null, "event": "result", "id": 1030}
+{"unit": "rf|5313f457aa58|current|RF007", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1031, "at": "2026-12-30T05:36:44.410622+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1763, "seconds": 1.859622300020419, "error_class": null, "error": null, "event": "result", "id": 1031}
+{"unit": "rf|5313f457aa58|current|RF008", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1032, "at": "2026-12-30T05:36:51.037474+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1751, "seconds": 1.2997208999004215, "error_class": null, "error": null, "event": "result", "id": 1032}
+{"unit": "rf|5313f457aa58|current|RF008", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1033, "at": "2026-12-30T05:36:57.662793+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1816, "seconds": 1.2473623000551015, "error_class": null, "error": null, "event": "result", "id": 1033}
+{"unit": "rf|5313f457aa58|current|RF010", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1034, "at": "2026-12-30T05:37:04.306123+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1753, "seconds": 4.685921300086193, "error_class": null, "error": null, "event": "result", "id": 1034}
+{"unit": "rf|5313f457aa58|current|RF012", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1035, "at": "2026-12-30T05:37:10.943757+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1771, "seconds": 1.0324327999260277, "error_class": null, "error": null, "event": "result", "id": 1035}
+{"unit": "rf|5313f457aa58|current|RF015", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1036, "at": "2026-12-30T05:37:17.582184+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1751, "seconds": 1.4295738000655547, "error_class": null, "error": null, "event": "result", "id": 1036}
+{"unit": "rf|5313f457aa58|current|RF021", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1037, "at": "2026-12-30T05:37:24.215717+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1751, "seconds": 1.2125811000587419, "error_class": null, "error": null, "event": "result", "id": 1037}
+{"unit": "rf|5313f457aa58|current|RF026", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1038, "at": "2026-12-30T05:37:30.865897+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1766, "seconds": 0.9918308999622241, "error_class": null, "error": null, "event": "result", "id": 1038}
+{"unit": "rf|5313f457aa58|current|RF027", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1039, "at": "2026-12-30T05:37:37.524046+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1749, "seconds": 1.1540868999436498, "error_class": null, "error": null, "event": "result", "id": 1039}
+{"unit": "rf|5313f457aa58|current|RF027", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1040, "at": "2026-12-30T05:37:44.207875+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1815, "seconds": 6.429842200013809, "error_class": null, "error": null, "event": "result", "id": 1040}
+{"unit": "rf|5313f457aa58|current|RF033", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1041, "at": "2026-12-30T05:37:50.861469+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1764, "seconds": 6.386160900001414, "error_class": null, "error": null, "event": "result", "id": 1041}
+{"unit": "rf|5313f457aa58|current|RF033", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1042, "at": "2026-12-30T05:37:57.477052+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1865, "seconds": 5.408946499926969, "error_class": null, "error": null, "event": "result", "id": 1042}
+{"unit": "rf|5313f457aa58|current|RF035", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1043, "at": "2026-12-30T05:38:04.159282+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1771, "seconds": 0.7105709000024945, "error_class": null, "error": null, "event": "result", "id": 1043}
+{"unit": "rf|5313f457aa58|current|RF037", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1044, "at": "2026-12-30T05:38:10.811651+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1753, "seconds": 1.81853669998236, "error_class": null, "error": null, "event": "result", "id": 1044}
+{"unit": "rf|5313f457aa58|current|RF039", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1045, "at": "2026-12-30T05:38:17.513837+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1761, "seconds": 5.445974900037982, "error_class": null, "error": null, "event": "result", "id": 1045}
+{"unit": "rf|5313f457aa58|current|RF039", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1046, "at": "2026-12-30T05:38:24.155327+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1854, "seconds": 6.965834699920379, "error_class": null, "error": null, "event": "result", "id": 1046}
+{"unit": "rf|5313f457aa58|current|RF039", "stage": "rf-full", "turn": 3, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1047, "at": "2026-12-30T05:38:31.378488+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1990, "seconds": 5.526864799903706, "error_class": null, "error": null, "event": "result", "id": 1047}
+{"unit": "rf|5313f457aa58|current|RF042", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1048, "at": "2026-12-30T05:38:38.038940+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1756, "seconds": 1.2680091999936849, "error_class": null, "error": null, "event": "result", "id": 1048}
+{"unit": "rf|5313f457aa58|current|RF042", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1049, "at": "2026-12-30T05:38:44.713136+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1854, "seconds": 3.7361448000883684, "error_class": null, "error": null, "event": "result", "id": 1049}
+{"unit": "rf|5313f457aa58|current|RF042", "stage": "rf-full", "turn": 3, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1050, "at": "2026-12-30T05:38:51.325304+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 2004, "seconds": 6.147578699979931, "error_class": null, "error": null, "event": "result", "id": 1050}
+{"unit": "rf|5313f457aa58|current|RF049", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1051, "at": "2026-12-30T05:38:58.019368+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1750, "seconds": 1.4652491000015289, "error_class": null, "error": null, "event": "result", "id": 1051}
+{"unit": "rf|5313f457aa58|current|RF056", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1052, "at": "2026-12-30T05:39:04.711482+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1750, "seconds": 5.4225094999419525, "error_class": null, "error": null, "event": "result", "id": 1052}
+{"unit": "rf|5313f457aa58|current|RF064", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1053, "at": "2026-12-30T05:39:11.300282+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1754, "seconds": 6.747364100068808, "error_class": null, "error": null, "event": "result", "id": 1053}
+{"unit": "rf|5313f457aa58|current|RF068", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1054, "at": "2026-12-30T05:39:18.211668+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1766, "seconds": 7.485868399962783, "error_class": null, "error": null, "event": "result", "id": 1054}
+{"unit": "rf|5313f457aa58|current|RF068", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1055, "at": "2026-12-30T05:39:25.843209+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1862, "seconds": 0.9676506000105292, "error_class": null, "error": null, "event": "result", "id": 1055}
+{"unit": "rf|5313f457aa58|current|RF068", "stage": "rf-full", "turn": 3, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1056, "at": "2026-12-30T05:39:32.425902+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 2002, "seconds": 1.6743791000917554, "error_class": null, "error": null, "event": "result", "id": 1056}
+{"unit": "rf|5313f457aa58|current|RF070", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1057, "at": "2026-12-30T05:39:38.997066+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1751, "seconds": 6.15355039993301, "error_class": null, "error": null, "event": "result", "id": 1057}
+{"unit": "rf|5313f457aa58|current|RF074", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1058, "at": "2026-12-30T05:39:45.580430+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1749, "seconds": 0.7011817999882624, "error_class": null, "error": null, "event": "result", "id": 1058}
+{"unit": "rf|5313f457aa58|current|RF075", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1059, "at": "2026-12-30T05:39:52.165023+00:00", "day": "2026-12-29"}
+{"status": "error", "tokens": null, "seconds": 1.5787320000818, "error_class": "ServerError", "error": "503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}", "event": "result", "id": 1059}
+{"unit": "rf|5313f457aa58|current|RF075", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 1, "event": "sent", "id": 1060, "at": "2026-12-30T05:40:01.854382+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1771, "seconds": 6.273019399959594, "error_class": null, "error": null, "event": "result", "id": 1060}
+{"unit": "rf|5313f457aa58|current|RF082", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1061, "at": "2026-12-30T05:40:08.457919+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1758, "seconds": 2.1683675999520347, "error_class": null, "error": null, "event": "result", "id": 1061}
+{"unit": "rf|5313f457aa58|current|RF085", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1062, "at": "2026-12-30T05:40:15.040419+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1769, "seconds": 1.3162808999186382, "error_class": null, "error": null, "event": "result", "id": 1062}
+{"unit": "rf|5313f457aa58|current|RF088", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1063, "at": "2026-12-30T05:40:21.615389+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1755, "seconds": 1.8074166000587866, "error_class": null, "error": null, "event": "result", "id": 1063}
+{"unit": "rf|5313f457aa58|current|RF089", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1064, "at": "2026-12-30T05:40:28.234120+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1772, "seconds": 1.1294868000550196, "error_class": null, "error": null, "event": "result", "id": 1064}
+{"unit": "rf|5313f457aa58|current|RF094", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1065, "at": "2026-12-30T05:40:34.809121+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1749, "seconds": 7.547255199984647, "error_class": null, "error": null, "event": "result", "id": 1065}
+{"unit": "rf|5313f457aa58|current|RF095", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1066, "at": "2026-12-30T05:40:42.577007+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1758, "seconds": 0.5809129000408575, "error_class": null, "error": null, "event": "result", "id": 1066}
+{"unit": "rf|5313f457aa58|current|RF099", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1067, "at": "2026-12-30T05:40:49.155873+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1760, "seconds": 0.8375473000342026, "error_class": null, "error": null, "event": "result", "id": 1067}
+{"unit": "rf|5313f457aa58|current|RF116", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1068, "at": "2026-12-30T05:40:55.730299+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1766, "seconds": 1.672483199974522, "error_class": null, "error": null, "event": "result", "id": 1068}
+{"unit": "rf|5313f457aa58|current|RF121", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1069, "at": "2026-12-30T05:41:02.306305+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1764, "seconds": 0.9344003999140114, "error_class": null, "error": null, "event": "result", "id": 1069}
+{"unit": "rf|5313f457aa58|current|RF121", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1070, "at": "2026-12-30T05:41:08.897022+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1809, "seconds": 0.9170023000333458, "error_class": null, "error": null, "event": "result", "id": 1070}
+{"unit": "rf|5313f457aa58|current|RF122", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1071, "at": "2026-12-30T05:41:15.473079+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1750, "seconds": 0.7910515000112355, "error_class": null, "error": null, "event": "result", "id": 1071}
+{"unit": "rf|5313f457aa58|current|RF125", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1072, "at": "2026-12-30T05:41:22.060936+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1748, "seconds": 0.9173269999446347, "error_class": null, "error": null, "event": "result", "id": 1072}
+{"unit": "rf|5313f457aa58|current|RF129", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1073, "at": "2026-12-30T05:41:28.646502+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1762, "seconds": 1.573288599960506, "error_class": null, "error": null, "event": "result", "id": 1073}
+{"unit": "rf|5313f457aa58|current|RF133", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1074, "at": "2026-12-30T05:41:35.230955+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1762, "seconds": 5.198066100012511, "error_class": null, "error": null, "event": "result", "id": 1074}
+{"unit": "rf|5313f457aa58|current|RF147", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1075, "at": "2026-12-30T05:41:41.817008+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1766, "seconds": 6.402436699951068, "error_class": null, "error": null, "event": "result", "id": 1075}
+{"unit": "rf|5313f457aa58|current|RF148", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1076, "at": "2026-12-30T05:41:48.800010+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1762, "seconds": 1.0479384999489412, "error_class": null, "error": null, "event": "result", "id": 1076}
+{"unit": "rf|5313f457aa58|current|RF152", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1077, "at": "2026-12-30T05:41:55.383225+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1749, "seconds": 5.247396799968556, "error_class": null, "error": null, "event": "result", "id": 1077}
+{"unit": "rf|5313f457aa58|current|RF152", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1078, "at": "2026-12-30T05:42:01.953211+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1823, "seconds": 0.9550039999885485, "error_class": null, "error": null, "event": "result", "id": 1078}
+{"unit": "rf|5313f457aa58|current|RF152", "stage": "rf-full", "turn": 3, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1079, "at": "2026-12-30T05:42:08.530527+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1895, "seconds": 1.162360200076364, "error_class": null, "error": null, "event": "result", "id": 1079}
+{"unit": "rf|5313f457aa58|current|RF153", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1080, "at": "2026-12-30T05:42:15.099539+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1771, "seconds": 2.054586900048889, "error_class": null, "error": null, "event": "result", "id": 1080}
+{"unit": "rf|5313f457aa58|current|RF153", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1081, "at": "2026-12-30T05:42:21.722511+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1921, "seconds": 1.0134365999838337, "error_class": null, "error": null, "event": "result", "id": 1081}
+{"unit": "rf|5313f457aa58|current|RF154", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1082, "at": "2026-12-30T05:42:28.360366+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1766, "seconds": 0.8874336000299081, "error_class": null, "error": null, "event": "result", "id": 1082}
+{"unit": "rf|5313f457aa58|current|RF154", "stage": "rf-full", "turn": 2, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1083, "at": "2026-12-30T05:42:35.006936+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1906, "seconds": 6.547069200081751, "error_class": null, "error": null, "event": "result", "id": 1083}
+{"unit": "rf|5313f457aa58|current|RF154", "stage": "rf-full", "turn": 3, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1084, "at": "2026-12-30T05:42:41.722482+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 2004, "seconds": 7.531394699937664, "error_class": null, "error": null, "event": "result", "id": 1084}
+{"unit": "rf|5313f457aa58|current|RF158", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1085, "at": "2026-12-30T05:42:49.510171+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1765, "seconds": 5.846967500052415, "error_class": null, "error": null, "event": "result", "id": 1085}
+{"unit": "rf|5313f457aa58|current|RF159", "stage": "rf-full", "turn": 1, "prompt": "v2", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1086, "at": "2026-12-30T05:42:56.175323+00:00", "day": "2026-12-29"}
+{"status": "ok", "tokens": 1765, "seconds": 0.7441850000759587, "error_class": null, "error": null, "event": "result", "id": 1086}

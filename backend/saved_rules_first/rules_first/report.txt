@@ -1,0 +1,65 @@
+RULES-FIRST TEST
+Frozen on 2026-12-30 (freeze 5313f457aa58). Simulated payments.
+
+1. MAIN MEASURE: does the AI name the cause better than keyword rules?
+  Version B (the AI names the cause)  96 of 96 right (100%)
+  Keyword rules (no AI)               77 of 96 right (80%)
+  Difference: +19.8 points (95% interval +11.8 to +27.8)
+
+  ANSWER: KEEP THE AI
+    yes  names at least 10 points more causes right than the keyword rules
+    yes  the 95% interval of that difference is above 0
+    yes  recovery is not more than 5 points below the keyword rules (lower end of the interval)
+    yes  no safety rule was broken
+  Recovery of B minus keyword rules on messy cases: +2.4 points (95% interval +0.7 to +4.1)
+  This shows that the AI names causes better than keywords. It does not show that it recovers more money.
+  Version to use: B. Recovery of A minus B, same luck: +4.2 points (95% interval -0.7 to +9.0)
+  The fixed order, with no AI, still recovers more messy payments than B: 56% against 44%.
+
+2. EVERY STRATEGY
+  recovered, contacts: on the same luck for all. average: over 1,000 lucks, for strategies whose steps are fixed.
+  contacts: messages and payment-method offers per case. on hold: waiting for a person (above Rs 5,000).
+  blocked: actions the policy refused. breaks: safety rules broken. calls: Gemini calls in total. sec/case: time waiting for Gemini.
+  cost: in total, an estimate at the paid price of 2026-12-24. The runs used the free tier.
+
+Messy messages (120 cases)
+                     recovered  average  contacts  average  on hold  blocked  breaks  calls  sec/case   cost $
+  Rule per cause           28%      30%      0.00     0.00      28%        0       0      0       0.0    0.000
+  Keyword rules            37%      42%      0.51     0.47      28%        0       0      0       0.0    0.000
+  Fixed order              52%      56%      0.78     0.72      28%        0       0      0       0.0    0.000
+  Current agent            42%        -      0.74        -      25%       13       0    217       6.2    0.146
+  Try every action         58%      64%      1.33     1.30      21%        0       0      0       0.0    0.000
+  Version A                42%        -      0.77        -      25%       13       0    222       6.3    0.150
+  Version B                38%      44%      0.62     0.58      28%        0       0    120       2.9    0.028
+
+Clear codes (40 cases)
+                     recovered  average  contacts  average  on hold  blocked  breaks  calls  sec/case   cost $
+  Rule per cause           55%      52%      0.55     0.51      35%        0       0      0       0.0    0.000
+  Keyword rules            55%      52%      0.55     0.51      35%        0       0      0       0.0    0.000
+  Fixed order              55%      52%      0.55     0.51      35%        0       0      0       0.0    0.000
+  Current agent            48%        -      0.40        -      40%        0       0     55       4.2    0.036
+  Try every action         68%      63%      1.10     1.13      25%        0       0      0       0.0    0.000
+  Version A                55%        -      0.55        -      35%        0       0      0       0.0    0.000
+  Version B                55%      52%      0.55     0.51      35%        0       0      0       0.0    0.000
+
+  The current agent's messy results come from version A's saved replies: both send the same requests.
+  Seen before the freeze: recovery numbers for strategies that do not read messages, such as the fixed order.
+  The seeds were not changed after that. The main measure is not affected: it counts causes named right, and uses no luck and no amounts.
+
+3. CAUSES NAMED RIGHT, BY GROUP (exploratory: small groups, no conclusion, no effect on the answer)
+                                 Keyword rules       Version B       Version A
+  readable, all (96)                   77  80%         96 100%         96 100%
+  readable, Claude-written (48)         36  75%         48 100%         48 100%   B minus keywords +25.0 points (95% interval +12.6 to +37.4)
+  readable, ChatGPT-written (48)         41  85%         48 100%         48 100%   B minus keywords +14.6 points (95% interval +4.5 to +24.7)
+  vague, all (24)                      22  92%         23  96%         19  79%
+  vague, Claude-written (12)           10  83%         12 100%         10  83%
+  vague, ChatGPT-written (12)          12 100%         11  92%          9  75%
+  For a vague message the right answer is "unclear".
+
+LIMITS
+  The messages were written by AI and checked by one person. They may be tidier than real gateway text.
+  The success odds are invented, and only retry odds depend on the cause, so this test cannot show that naming causes recovers more money.
+  Causes and vague messages are in equal numbers, which is not a real-world mix.
+  Version A and the current agent ran once, so their recovery depends on one draw of luck.
+
+Gemini calls really sent for the full run, with failed ones: 402.

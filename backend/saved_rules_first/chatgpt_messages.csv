@@ -1,0 +1,61 @@
+﻿id,message,true_cause,readable_or_vague
+G001,"Gateway response not received within 30 seconds. Connection timed out.",network_timeout,readable
+G002,"UPI request ka response nahi aaya. Network timeout ho gaya.",network_timeout,readable
+G003,"आपका भुगतान नेटवर्क धीमा होने के कारण पूरा नहीं हो सका। कृपया दोबारा कोशिश करें।",network_timeout,readable
+G004,"Payment session expired while waiting for the bank's response.",network_timeout,readable
+G005,"Transaction failed: socket connection closed before response was received.",network_timeout,readable
+G006,"Bhai payment atak gaya tha. Internet se bank tak request pahunch hi nahi paayi.",network_timeout,readable
+G007,"बैंक से जवाब मिलने में बहुत समय लगा और कनेक्शन टूट गया।",network_timeout,readable
+G008,"UPI collect request timed out. No acknowledgement received from PSP.",network_timeout,readable
+G009,"Could not establish a stable connection with the payment server. Request aborted.",network_timeout,readable
+G010,"Net slow tha shayad. Payment ka response aane se pehle hi session close ho gaya.",network_timeout,readable
+G011,"पेमेंट करते समय इंटरनेट कनेक्शन टूट गया। लेनदेन पूरा नहीं हुआ।",network_timeout,readable
+G012,"Read timeout from payment endpoint after retry attempts. Txn marked failed.",network_timeout,readable
+G013,"Payment unsuccessful. Please try again after some time.",network_timeout,vague
+G014,"Transaction complete nahi hua. Dobara check karke try karna.",network_timeout,vague
+G015,"भुगतान नहीं हो पाया। कृपया बाद में फिर से प्रयास करें।",network_timeout,vague
+G016,"Issuer host unavailable. Bank server returned HTTP 503 during authorization.",bank_server_error,readable
+G017,"Bank ke server mein issue chal raha hai. Unki side se response process nahi ho paaya.",bank_server_error,readable
+G018,"बैंक की सेवाएं फिलहाल रखरखाव के कारण बंद हैं। भुगतान असफल रहा।",bank_server_error,readable
+G019,"Authorization failed: issuer system currently undergoing scheduled maintenance.",bank_server_error,readable
+G020,"NPCI switch returned an internal processing error. Bank infrastructure unavailable.",bank_server_error,readable
+G021,"Banking system down hai yaar. Multiple transactions issuer side pe fail ho rahe hain.",bank_server_error,readable
+G022,"कार्ड जारी करने वाले बैंक के सर्वर में तकनीकी खराबी है।",bank_server_error,readable
+G023,"UPI service outage reported by the remitter bank. Internal server error received.",bank_server_error,readable
+G024,"Issuer authorization service returned an unexpected internal exception.",bank_server_error,readable
+G025,"Bank ka backend maintenance mein hai. Payment gateway ne request reject kar di.",bank_server_error,readable
+G026,"बैंक के सिस्टम में तकनीकी समस्या के कारण लेनदेन संसाधित नहीं हो सका।",bank_server_error,readable
+G027,"Payment switch unavailable: issuer bank returned service temporarily unavailable.",bank_server_error,readable
+G028,"Your transaction could not be processed. Please try later.",bank_server_error,vague
+G029,"Payment fail ho gaya hai. Abhi kuch gadbad aa rahi hai.",bank_server_error,vague
+G030,"लेनदेन पूरा नहीं हुआ। कृपया कुछ देर बाद जांच करें।",bank_server_error,vague
+G031,"Available account balance is lower than the amount requested for this transfer.",insufficient_funds,readable
+G032,"Wallet mein balance kam hai. Pehle paise add karo phir payment karna.",insufficient_funds,readable
+G033,"आपके खाते में पर्याप्त राशि नहीं है। भुगतान नहीं किया जा सका।",insufficient_funds,readable
+G034,"Transaction declined: insufficient available credit limit on the card.",insufficient_funds,readable
+G035,"UPI debit failed as the account balance was below the payment amount.",insufficient_funds,readable
+G036,"Balance check kiya? Account mein itne paise nahi hain jitne transfer kar rahe ho.",insufficient_funds,readable
+G037,"भुगतान के लिए आपके वॉलेट में पर्याप्त पैसे उपलब्ध नहीं हैं।",insufficient_funds,readable
+G038,"Issuer returned response: not enough funds available for this purchase.",insufficient_funds,readable
+G039,"Card ki remaining limit khatam ho chuki hai. Available credit amount is too low.",insufficient_funds,readable
+G040,"खाते की शेष राशि भुगतान की रकम से कम है।",insufficient_funds,readable
+G041,"Debit rejected due to low account balance. Please add funds before retrying.",insufficient_funds,readable
+G042,"Wallet balance insufficient for this transaction. Top-up required.",insufficient_funds,readable
+G043,"Payment was unsuccessful. Amount could not be processed.",insufficient_funds,vague
+G044,"Yeh transaction complete nahi hua. Status failed dikha raha hai.",insufficient_funds,vague
+G045,"आपका भुगतान असफल रहा। कृपया दोबारा प्रयास करें।",insufficient_funds,vague
+G046,"Issuer declined the card authorization. Card is restricted for online transactions.",card_declined,readable
+G047,"Card expire ho gaya hai bhai. Naye card ki details daalni padegi.",card_declined,readable
+G048,"आपका कार्ड ब्लॉक है। बैंक से संपर्क करके इसे अनब्लॉक करवाएं।",card_declined,readable
+G049,"Invalid CVV entered. Card issuer refused the authorization request.",card_declined,readable
+G050,"Do not honor response received from card issuer. Authorization refused.",card_declined,readable
+G051,"Card pe international transactions disabled hain. Issuer ne payment reject kar diya.",card_declined,readable
+G052,"कार्ड की जानकारी गलत है। कृपया विवरण जांचकर फिर से भरें।",card_declined,readable
+G053,"Your card has been temporarily blocked by the issuer. Online payment not permitted.",card_declined,readable
+G054,"Card number ya expiry details match nahi kar rahi. Issuer authorization denied.",card_declined,readable
+G055,"Card issuer refused the transaction because the card's validity period has ended.",card_declined,readable
+G056,"Authorization rejected: card flagged as restricted by issuing bank.",card_declined,readable
+G057,"Online usage disabled for this card. Enable e-commerce transactions through your bank.",card_declined,readable
+G058,"Transaction could not be completed. Please contact your bank.",card_declined,vague
+G059,"Payment reject ho gaya. Kuch issue hai card ya account mein shayad.",card_declined,vague
+G060,"भुगतान असफल रहा। अधिक जानकारी के लिए सहायता टीम से संपर्क करें।",card_declined,vague

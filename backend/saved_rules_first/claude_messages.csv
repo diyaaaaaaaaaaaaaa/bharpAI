@@ -1,0 +1,61 @@
+﻿id,message,true_cause,readable_or_vague
+C001,"504 Gateway Timeout: upstream read exceeded 30000 ms, txn marked FAILED",network_timeout,readable
+C002,"Looks like your internet dropped while we were processing the payment. Check your signal and try again.",network_timeout,readable
+C003,"Net slow hone ki wajah se payment poora nahi ho paya. Wi-Fi ya achhe signal me dobara try karein.",network_timeout,readable
+C004,"भुगतान के दौरान आपका इंटरनेट कनेक्शन टूट गया। कृपया नेटवर्क जाँचकर फिर से प्रयास करें।",network_timeout,readable
+C005,"java.net.SocketTimeoutException: Read timed out | stage=AUTH | attempt 3/3",network_timeout,readable
+C006,"cust was on train, signal went in tunnel rght after entering UPI PIN, req never reached us. told him to retry",network_timeout,readable
+C007,"Request time out ho gaya, 90 sec tak koi jawab nahi aaya. Kripya phir se koshish karein",network_timeout,readable
+C008,"जवाब आने में बहुत देर लगी, इसलिए आपका अनुरोध टाइम आउट हो गया।",network_timeout,readable
+C009,"ERR conn reset by peer during 3DS redirect; packet loss 38% on client link; payment not compl",network_timeout,readable
+C010,"customer ka mobile data beech me chala gaya, OTP page load hi nhi hua.. txn fail",network_timeout,readable
+C011,"We waited 3 minutes for a reply to your payment request, but it did not arrive in time, so we have closed it.",network_timeout,readable
+C012,"कमज़ोर नेटवर्क के कारण पेमेंट अटक गया। सिग्नल ठीक होने पर दोबारा कोशिश करें",network_timeout,readable
+C013,"Payment failed. If any money was debited, it will be returned to your account within 5-7 working days.",network_timeout,vague
+C014,"Oops! Aapka payment nahi ho paya. Thodi der baad dobara try karein.",network_timeout,vague
+C015,"लेनदेन असफल रहा। कारण: या तो नेटवर्क की समस्या थी या कार्ड अस्वीकार हुआ।",network_timeout,vague
+C016,"Issuer bank's systems are offline for scheduled maintenance from 01:00 to 04:00 IST. Please use another bank account.",bank_server_error,readable
+C017,"UPI RC 91 - remitter bank CBS down, txn could not be processed",bank_server_error,readable
+C018,"Aapke bank ka server abhi down hai. Kisi aur bank account se pay karein ya baad me try karein.",bank_server_error,readable
+C019,"आपके बैंक की प्रणाली में रखरखाव का कार्य चल रहा है, इसलिए भुगतान स्वीकार नहीं किया जा सका।",bank_server_error,readable
+C020,"HTTP 500 from issuer ACS host: internal error in bank application, auth aborted",bank_server_error,readable
+C021,"fyi netbanking of this bnk is dead since mrng, every cust getting same error. not our side,  bank is fixing",bank_server_error,readable
+C022,"bank ki taraf se outage hai, unka core system kaam nhi kar raha.. sabhi txn fail ja rahe",bank_server_error,readable
+C023,"बैंक का सर्वर ठप है। बैंक की सेवा चालू होते ही फिर प्रयास करें।",bank_server_error,readable
+C024,"The card network is facing a technical breakdown at its switch. Payments on this network cannot go through at the moment.",bank_server_error,readable
+C025,"Your bank is having trouble on its end right now and can't process UPI payments. We'll show a green tick here when it's back up.",bank_server_error,readable
+C026,"Bank me system upgrade chal raha hai, raat 2 baje tak netbanking band rahegi. Payment nahi hua.",bank_server_error,readable
+C027,"कार्ड जारी करने वाले बैंक के सिस्टम में तकनीकी ख़राबी आने से भुगतान विफल हु",bank_server_error,readable
+C028,"TXN_STATUS=FAILURE; reason=GENERIC_ERROR; desc=Transaction could not be completed",bank_server_error,vague
+C029,"screen pe sirf ""failed"" dikha raha hai, reason kuch nahi likha. customer ko bola dusre tarike se try kare",bank_server_error,vague
+C030,"क्षमा करें, आपका भुगतान पूरा नहीं हो सका। कृपया कोई दूसरा भुगतान विकल्प चुनें।",bank_server_error,vague
+C031,"Your wallet balance is Rs 140 and this order is Rs 499. Add money to continue.",insufficient_funds,readable
+C032,"RC 51 - NOT SUFFICIENT FUNDS - DO NOT RETRY SAME AMT",insufficient_funds,readable
+C033,"Account me itne paise nahi hain. Balance check karke dobara pay karein.",insufficient_funds,readable
+C034,"आपके खाते में पर्याप्त राशि उपलब्ध नहीं है, इसलिए यह लेनदेन पूरा नहीं किया जा सका।",insufficient_funds,readable
+C035,"Dear Customer, txn of Rs 18,500 on Credit Card XX47 was not approved as it exceeds your available credit limit.",insufficient_funds,readable
+C036,"bhai iska khata almost khali hai, 62 rs pade hai aur 1200 ka payment kar raha tha. salary ke baad karega",insufficient_funds,readable
+C037,"debit failed: avl_bal 312.40 < txn_amt 2150.00 (savings a/c XX09)",insufficient_funds,readable
+C038,"वॉलेट में पैसे कम हैं। भुगतान करने के लिए ₹250 और जोड़ें।",insufficient_funds,readable
+C039,"Autopay bounced, a/c was short by Rs 900 on due date. asked cust to top up n we will re-present",insufficient_funds,readable
+C040,"Credit card ki limit poori use ho chuki hai. Bill bharein ya koi aur card lagayein",insufficient_funds,readable
+C041,"Uh-oh, you're a little short! Top up your UPI Lite balance or pay from your bank account instead.",insufficient_funds,readable
+C042,"न्यूनतम शेष रखने के बाद खाते में इतनी रकम नहीं बचती कि यह भुगतान हो सके, पहले पैसे जमा करें",insufficient_funds,readable
+C043,"Payment unsuccessful - either low balance or a problem at the bank's server. Please check and try again.",insufficient_funds,vague
+C044,"Transaction fail ho gaya hai. Zyada jaankari ke liye apne bank se sampark karein.",insufficient_funds,vague
+C045,"भुगतान की स्थिति: विफल। सहायता के लिए ऐप के हेल्प सेक्शन में जाएँ।",insufficient_funds,vague
+C046,"Your card has expired. Please use a card with a valid expiry date.",card_declined,readable
+C047,"Do not honour (05): issuer refused authorisation for card XX12",card_declined,readable
+C048,"CVV galat hai. Card ke peeche likhe 3 number dekhkar dobara daalein.",card_declined,readable
+C049,"आपका कार्ड ब्लॉक है। कृपया कार्ड जारी करने वाली शाखा से संपर्क करें।",card_declined,readable
+C050,"auth_result=DENIED reason=card_reported_lost issuer_msg=PICK UP CARD",card_declined,readable
+C051,"Online usage is switched off for this debit card. Turn on e-commerce transactions in your bank's app, then pay again.",card_declined,readable
+C052,"customer ne purana card daala tha jo replace ho chuka hai, bank ne reject kar diya.. naya card use karne bola",card_declined,readable
+C053,"कार्ड नंबर या समाप्ति तिथि गलत है, कृपया विवरण जाँचकर फिर से भरें",card_declined,readable
+C054,"We regret to inform you that the issuing bank has not authorised this purchase on your Credit Card XX63 owing to a security restriction placed on it.",card_declined,readable
+C055,"invlid card no. entered, luhn chk failed, issuer not even contactd",card_declined,readable
+C056,"Yeh card abhi activate nahi hua hai. Pehle bank app se activate karein, phir payment kar",card_declined,readable
+C057,"सुरक्षा कारणों से बैंक ने इस कार्ड पर भुगतान की अनुमति नहीं दी।",card_declined,readable
+C058,"Something went wrong and we couldn't take your payment. You can try again or pick another method.",card_declined,vague
+C059,"payment failed aa raha hai, ya to card reject hua ya bank ka server band tha, pakka nahi pata",card_declined,vague
+C060,"आपका ऑर्डर कन्फर्म नहीं हुआ क्योंकि पेमेंट सफल नहीं रहा।",card_declined,vague
