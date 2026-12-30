@@ -24,7 +24,6 @@ import pytest
 import sqlalchemy as sa
 from alembic import command
 from alembic.autogenerate import compare_metadata
-from alembic.config import Config
 from alembic.migration import MigrationContext
 from google.genai import types
 
@@ -39,6 +38,7 @@ import payment_agent
 import rules_first_cases as rf
 import rules_first_score as score
 import sim
+from case_fixtures import TABLES, _alembic, _problem, _rows, _tables
 from case_store import CaseRefused, CaseStore, connect
 from case_tables import case_steps, cases
 from checkout_trigger import CheckoutCase, CheckoutSession
@@ -47,79 +47,8 @@ from fake_llm import make_checkout_case, make_payment_case
 from rebuild_rules_first import CHATGPT, CLAUDE, SAVED_DIR
 
 HERE = Path(__file__).resolve().parent
-NEWEST = "0002"                                 # the last migration
 MESSY = "txn no resp frm host 0x3F"
 NOW = datetime(2026, 12, 30, 10, 0, tzinfo=timezone.utc)
-
-
-# ---- the database of one test run ---------------------------------------------------------------------------------
-
-def _problem() -> str | None:
-    """Why the database tests cannot run here, or None. The address is never repeated: it holds a password."""
-    url = os.environ.get("TEST_DATABASE_URL")
-    if not url:
-        return "the database tests need PostgreSQL: set TEST_DATABASE_URL to an empty test database"
-    if sa.make_url(url).host not in ("localhost", "127.0.0.1", "::1"):
-        return "TEST_DATABASE_URL must be on this computer"
-    try:
-        with connect(url).connect():
-            return None
-    except sa.exc.OperationalError:
-        return "PostgreSQL did not answer at TEST_DATABASE_URL (is it running, and is the password right?)"
-
-
-@pytest.fixture(scope="module")
-def schema():
-    require_tag(_problem(), os.environ)         # skips here, fails in CI
-    name = f"test_{uuid.uuid4().hex[:12]}"
-    admin = connect(os.environ["TEST_DATABASE_URL"])
-    with admin.begin() as db:
-        db.execute(sa.text(f"CREATE SCHEMA {name}"))
-    yield name
-    with admin.begin() as db:
-        db.execute(sa.text(f"DROP SCHEMA {name} CASCADE"))
-    admin.dispose()
-
-
-def _alembic(database: sa.Engine, *steps: tuple[Any, str]) -> None:
-    config = Config(str(HERE / "alembic.ini"))
-    for step, target in steps:
-        with database.connect() as connection:
-            config.attributes["connection"] = connection
-            step(config, target)
-            connection.commit()
-
-
-@pytest.fixture
-def database(schema):
-    """Empty tables, made by the migrations. They are made again only if the test before left them changed."""
-    found = connect(os.environ["TEST_DATABASE_URL"], schema)
-    whole = _tables(found) == {"cases", "case_steps", "alembic_version"}
-    with found.begin() as db:
-        if whole and db.scalar(sa.text("SELECT version_num FROM alembic_version")) == NEWEST:
-            db.execute(sa.text("TRUNCATE cases, case_steps RESTART IDENTITY"))
-        else:
-            whole = False
-            db.execute(sa.text(f"DROP SCHEMA {schema} CASCADE"))
-            db.execute(sa.text(f"CREATE SCHEMA {schema}"))
-    if not whole:
-        _alembic(found, (command.upgrade, "head"))
-    yield found
-    found.dispose()
-
-
-@pytest.fixture
-def store(database):
-    return CaseStore(database)
-
-
-def _tables(database: sa.Engine) -> set[str]:
-    return set(sa.inspect(database).get_table_names())
-
-
-def _rows(database: sa.Engine, table: sa.Table = case_steps) -> list[dict[str, Any]]:
-    with database.begin() as db:
-        return [dict(r) for r in db.execute(sa.select(table).order_by(table.c.id)).mappings()]
 
 
 def reply(text: str, calls: list[tuple[str, dict]]) -> Any:
@@ -307,7 +236,8 @@ def test_a_case_that_already_ran_is_not_started_again(store, database):
 # ---- the database refuses bad data --------------------------------------------------------------------------------
 
 CASE = {"kind": "payment", "source": "tests", "reference": "T1", "customer_id": "C1", "amount_paise": 100,
-        "status": "open", "close_reason": "", "gateway_response": "x", "customer_name": "", "payment_method": ""}
+        "status": "open", "close_reason": "", "next_run_at": NOW, "gateway_response": "x", "customer_name": "",
+        "payment_method": ""}
 CART = {"gateway_response": None, "customer_name": None, "payment_method": None, "kind": "checkout",
         "drop_off_stage": "x", "device_type": "x", "minutes_since_dropoff": 1, "session_signal": ""}
 RAN = {"position": 1, "kind": "action", "turn": 1, "happened_at": NOW, "started_at": NOW, "decided_by": "rule",
@@ -315,6 +245,7 @@ RAN = {"position": 1, "kind": "action", "turn": 1, "happened_at": NOW, "started_
        "action_key": "k-1"}
 HELD = RAN | {"outcome": "pending_approval", "result": None, "started_at": None, "action_key": None,
               "held_paise": 5}
+PLANNED = HELD | {"outcome": "planned", "held_paise": None, "due_at": NOW}
 TOLD = {"position": 1, "kind": "reasoning", "turn": 1, "happened_at": NOW, "decided_by": "model", "reasoning": "x",
         "reasoning_cut": False}
 
@@ -328,7 +259,10 @@ def test_the_database_takes_a_good_case(database, change):
 @pytest.mark.parametrize("change", [
     {"amount_paise": -100}, {"amount_paise": 0}, {"amount_paise": None}, {"status": "done"}, {"status": None},
     {"kind": "refund"}, {"reference": ""}, {"source": None}, {"source": ""}, {"source": "Two Words"},
-    {"claimed_by": uuid.UUID(int=1)}, {"claim_ends_at": NOW}, {"customer_id": None}, {"gateway_response": None},
+    {"claimed_by": uuid.UUID(int=1)}, {"claim_ends_at": NOW}, {"next_run_at": None}, {"tries": -1},
+    {"claimed_by": uuid.UUID(int=1), "claim_ends_at": NOW}, {"amount_paise": None, "amount_problem": "zero"},
+    {"amount_problem": "zero"}, {"amount_paise": None, "amount_problem": "odd", "status": "needs_check"},
+    {"customer_id": None}, {"gateway_response": None},
     {"gateway_response": "x" * 2001}, {"kind": "checkout"}, {"drop_off_stage": "x"}, CART | {"device_type": None},
     CART | {"failed_at": NOW}], ids=str)
 def test_the_database_refuses_a_bad_case(database, change):
@@ -336,7 +270,7 @@ def test_the_database_refuses_a_bad_case(database, change):
         db.execute(sa.insert(cases).values(**CASE | change))
 
 
-@pytest.mark.parametrize("step", [RAN, HELD, TOLD, RAN | {"cause": "x", "cause_from": "code"}])
+@pytest.mark.parametrize("step", [RAN, HELD, PLANNED, TOLD, RAN | {"cause": "x", "cause_from": "code"}])
 def test_the_database_takes_a_good_step(database, step):
     with database.begin() as db:
         case_id = db.scalar(sa.insert(cases).values(**CASE).returning(cases.c.id))
@@ -344,7 +278,8 @@ def test_the_database_takes_a_good_step(database, step):
 
 
 @pytest.mark.parametrize("step", [
-    RAN | {"outcome": "maybe"}, RAN | {"decided_by": "someone"}, RAN | {"decided_by": None}, RAN | {"result": None},
+    RAN | {"outcome": "maybe"}, PLANNED | {"due_at": None}, PLANNED | {"input": None}, PLANNED | {"started_at": NOW},
+    RAN | {"decided_by": "someone"}, RAN | {"decided_by": None}, RAN | {"result": None},
     RAN | {"started_at": None}, RAN | {"action_key": None}, RAN | {"action_key": ""}, HELD | {"action_key": "k-1"},
     RAN | {"input": None}, RAN | {"action": ""}, RAN | {"position": 0},
     RAN | {"cause": "x"}, RAN | {"cause_from": "code"}, RAN | {"cause": "x", "cause_from": "guess"},
@@ -689,7 +624,10 @@ if job == "new":
     case = make_payment_case(gateway_response=code, amount=1500.0)
     print(case_runner.run_payment(store, None, case, "tests"))
 else:
-    print(case_runner.work_on(store, None, int(job)))
+    steps = 0
+    while case_runner.work_on(store, None, int(job)):
+        steps += 1
+    print(steps > 0)
 """
 
 
@@ -826,7 +764,7 @@ def test_a_closed_or_unknown_case_is_never_worked_on(store):
 # ---- migrations ---------------------------------------------------------------------------------------------------
 
 def test_migrations_work_on_an_empty_database_and_can_be_undone_and_applied_again(database):
-    tables = {"cases", "case_steps", "alembic_version"}
+    tables = TABLES
     assert _tables(database) == tables
     _alembic(database, (command.downgrade, "base"))
     assert _tables(database) == {"alembic_version"}
@@ -883,39 +821,68 @@ def test_no_key_prompt_or_discount_code_is_saved(store, database, monkeypatch):
         assert not [line for line in str(prompt).splitlines() if len(line) > 30 and line in text]
 
 
-# ---- the agents decide as before ----------------------------------------------------------------------------------
+# ---- the agents decide as before, also through the queue ----------------------------------------------------------
+
+def _through_the_queue(database: sa.Engine, client: Any, case: Any) -> int:
+    """Saved first, then run as the worker does it, job by job. The clock jumps to the time of the next job."""
+    now = [NOW]
+    store = CaseStore(database, lambda: now[0])
+    case_id, _ = case_runner.receive(store, case, SOURCE)
+    while (due := store.still_open())[0]:
+        assert due[1] is not None
+        now[0] = max(now[0], due[1])
+        assert case_runner.run_next(store, client) is not None
+    return case_id
+
 
 def _without_times(case: Any) -> dict[str, Any]:
     found = dataclasses.asdict(case)
     return {**found, "trail": [{k: v for k, v in e.items() if k != "time"} for e in found["trail"]]}
 
 
-def test_the_payment_agent_gives_the_same_results_with_a_database_on_the_160_saved_cases(store):
+def test_the_payment_agent_gives_the_same_results_with_a_database_on_the_160_saved_cases(store, database):
     """Without a database it is compared with the tested version in test_payment_agent.py."""
     record = rf.read_freeze()
     assert record is not None
     test = rf.build(SAVED_DIR / CLAUDE, SAVED_DIR / CHATGPT)
     rows = score.reply_rows([json.loads(line) for line in (SAVED_DIR / "rules_first" / "replies.jsonl").read_text(
         encoding="utf-8").split("\n") if line])
+    waits = 0
     for case in test.cases:
         done = []
-        for saved in (False, True):
+        asked: list[int] = []
+        for way in ("no database", "at once", "queue"):
             replay = score.Replay(rows, score.unit_key(record["id"], "B", case.id))
+            calls: list[int] = []
+
+            def ask(client: Any, contents: Any, config: Any, *, replay: Any = replay, calls: list[int] = calls,
+                    **_: Any) -> Any:
+                calls.append(1)
+                return replay(client, contents, config)
+
             fresh = case.fresh()
-            with sim.seeded(rf.LUCK_SEED), patch.object(
-                    engine, "call_with_retry", lambda c, contents, config, replay=replay, **_: replay(
-                        c, contents, config)), \
+            with sim.seeded(rf.LUCK_SEED), patch.object(engine, "call_with_retry", ask), \
                     patch.object(agent, "execute_tool", rf.simulator(test.answers[case.id].cause)):
-                if saved:
+                if way == "queue":
+                    case_id = _through_the_queue(database, object(), fresh)
+                    fresh = store.load(case_id).case
+                    fresh.transaction.created_at = case.fresh().transaction.created_at      # (the same, in UTC)
+                    waits += sum(r["due_at"] is not None for r in _rows(database) if r["case_id"] == case_id)
+                elif way == "at once":
                     assert _same(store.load(_run_payment(store, object(), fresh)).case, fresh)
                 else:
                     payment_agent.run_case(object(), fresh)
             done.append(_without_times(fresh))
-        assert done[0] == done[1], case.id
-    assert len(test.cases) == 160
+            asked.append(len(calls))
+            if way == "at once":
+                with database.begin() as db:                            # so that the queue gets a new event
+                    db.execute(sa.text("TRUNCATE cases, case_steps RESTART IDENTITY"))
+        assert done[0] == done[1] == done[2] and asked[0] == asked[1] == asked[2], case.id
+    assert len(test.cases) == 160 and waits > 50
 
 
-def test_the_checkout_agent_gives_the_same_results_with_a_database_on_the_40_saved_cases(store):
+@pytest.mark.parametrize("queue", [False, True])
+def test_the_checkout_agent_gives_the_same_results_with_a_database_on_the_40_saved_cases(store, database, queue):
     """The saved proposals are given again, and the results must be those in checkout_results.json. That file leaves out
     the reason the model gave for closing a case, so a stand-in is used for it."""
     data = json.loads((HERE / "checkout_results.json").read_text(encoding="utf-8"))["cases"]
@@ -938,9 +905,10 @@ def test_the_checkout_agent_gives_the_same_results_with_a_database_on_the_40_sav
         case = CheckoutCase(CheckoutSession(old["session_id"], old["customer_id"], old["cart_value"],
                                             old["drop_off_stage"], "mobile", 5, old["session_signal"]))
         with patch.object(checkout_trigger, "execute_checkout_action", execute), _says(*answers, reply("", [])):
-            case_id = _run_checkout(store, object(), case)
+            case_id = (_through_the_queue(database, object(), case) if queue
+                       else _run_checkout(store, object(), case))
         loaded = store.load(case_id).case
-        assert _same(loaded, case) and results == []
+        assert (queue or _same(loaded, case)) and results == []
         assert loaded.status == old["status"] and loaded.approval_flags == old["approval_flags"]
         mine, theirs = ([(e["action"], e["input"], e["outcome"], e["result"]) for e in trail if e["kind"] == "action"]
                         for trail in (loaded.trail, old["trail"]))
@@ -953,7 +921,8 @@ def test_the_checkout_agent_gives_the_same_results_with_a_database_on_the_40_sav
 def test_the_agents_and_the_evaluation_tools_never_load_the_database_code():
     code = ("import attack_test, baselines, build_dashboard, evaluate, final_report, live_test, main, "
             "rebuild_attack_test, rebuild_rules_first, rules_first_test, api, sys; "
-            "print([m for m in ('sqlalchemy', 'psycopg', 'alembic', 'case_store', 'case_tables') if m in sys.modules])")
+            "print([m for m in ('sqlalchemy', 'psycopg', 'alembic', 'case_store', 'case_tables', 'worker') "
+            "if m in sys.modules])")
     env = {k: v for k, v in os.environ.items() if k not in ("DATABASE_URL", "TEST_DATABASE_URL")}
     done = subprocess.run([sys.executable, "-c", code], cwd=HERE, capture_output=True, text=True, env=env)
     assert done.stdout.strip() == "[]", done.stderr

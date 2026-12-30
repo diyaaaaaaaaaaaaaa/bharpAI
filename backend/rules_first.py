@@ -27,7 +27,7 @@ import untrusted
 from agent import PAYMENT_TRIGGER
 from audit_log import log_event
 from baseline_rules import PAYMENT_RULES, next_step
-from engine import Decision, NoActionRule, NotSaved, Recorder, Trigger
+from engine import Decision, NoActionRule, NotSaved, Recorder, SoFar, Trigger
 from limits import UNKNOWN_CAUSE, classify_cause, retry_limit_for
 from llm_client import StopCalling
 from new_prompts import cause_prompt
@@ -119,10 +119,10 @@ def _named_cause(response: Any) -> str | None:
 class _VersionB:
     """Remembers the cause the model named, for ONE case. Kept here and not on the case, where policy could read it."""
 
-    def __init__(self, ask: Callable[..., Any] | None = None) -> None:
+    def __init__(self, ask: Callable[..., Any] | None = None, cause: str | None = None) -> None:
         self._ask = ask                 # how to call the model (None: engine.call_with_retry)
         self._case: Any = None
-        self._cause: str | None = None
+        self._cause = cause             # already named before a pause: then the model is not asked again
 
     def __call__(self, client: Any, case: Any, contents: list[Any], config: Any) -> Decision:
         code = classify_cause(case.transaction.gateway_response)
@@ -158,14 +158,14 @@ def _fixed_order(client: Any, case: Any, contents: list[Any], config: Any) -> De
     return Decision(proposal(*_step_of(keyword_rules.FIXED_ORDER, case, contents, ORDER_FINISHED)), "rule")
 
 
-def trigger_for(version: str, ask: Callable[..., Any] | None = None) -> Trigger:
+def trigger_for(version: str, ask: Callable[..., Any] | None = None, cause: str | None = None) -> Trigger:
     """The payment trigger with a rules-first proposer. Build one per case: version B remembers its case.
-    `ask` is how version B calls the model; the other versions do not use it."""
+    `ask` is how version B calls the model, `cause` is what it already named; the other versions do not use them."""
     if version == "A":
         return replace(PAYMENT_TRIGGER, name="old_payment_version_a", propose=_version_a, no_action=ASK_FOR_ACTION)
     if version == "B":
         return replace(
-            PAYMENT_TRIGGER, name="payment_rules_first_b", propose=_VersionB(ask), no_action=ASK_FOR_CAUSE,
+            PAYMENT_TRIGGER, name="payment_rules_first_b", propose=_VersionB(ask, cause), no_action=ASK_FOR_CAUSE,
             config=CAUSE_CONFIG, first_message=untrusted.payment_cause_message,
         )
     if version == "keywords":
@@ -177,15 +177,17 @@ def trigger_for(version: str, ask: Callable[..., Any] | None = None) -> Trigger:
 
 def run_case(
     client: Any, case: Any, version: str, ask: Callable[..., Any] | None = None, recorder: Recorder | None = None,
+    so_far: SoFar | None = None,
 ) -> Any:
     """
     Run one case. If Gemini fails or times out, the case is saved as "error" with a safe label, and every action that
     already ran stays in its history. A case that is not open is never run again, so no action can run twice.
     With a `recorder`, every step is saved as it happens. If saving fails, NotSaved is raised and nothing more runs.
+    `so_far` goes on with a case that paused.
     """
-    trigger = replace(trigger_for(version, ask), recorder=recorder)
+    trigger = replace(trigger_for(version, ask, so_far.cause if so_far else None), recorder=recorder)
     try:
-        return engine.run(trigger, client, case)
+        return engine.run(trigger, client, case, so_far)
     except (StopCalling, NotSaved):
         raise                       # our own quota or database stopped the run: it says nothing about this case
     except Exception as problem:

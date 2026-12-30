@@ -25,6 +25,7 @@ import unicodedata
 from datetime import datetime, timezone
 from typing import Any
 
+import httpx
 from google.genai import errors as genai_errors
 
 from limits import MAX_REASON_LENGTH, MAX_REASONING_LENGTH, MAX_TRAIL_NAME_LENGTH
@@ -97,14 +98,14 @@ def safe_error_type(exc: BaseException) -> str:
     """
     if isinstance(exc, ModelNotSetUp):
         return "model_not_set_up"
-    if isinstance(exc, TimeoutError):
+    if isinstance(exc, (TimeoutError, httpx.TimeoutException)):
         return "timeout"
     if isinstance(exc, genai_errors.APIError):
         code = getattr(exc, "code", None)
         if isinstance(code, int) and not isinstance(code, bool) and 100 <= code <= 599:
             return f"model_api_error_{code}"
         return "model_api_error"
-    if isinstance(exc, (ConnectionError, OSError)):
+    if isinstance(exc, (ConnectionError, OSError, httpx.TransportError)):      # Google's library uses httpx
         return "network_error"
     return "unexpected_error"
 

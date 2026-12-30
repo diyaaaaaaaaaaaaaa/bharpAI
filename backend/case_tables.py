@@ -1,9 +1,13 @@
 """
-The two database tables, as the code uses them. The migrations in migrations/versions/ create them, and they also hold
+The database tables, as the code uses them. The migrations in migrations/versions/ create them, and they also hold
 the rules that make the database refuse bad data. A test checks that both describe the same columns.
 
   cases        one row per failed payment or abandoned checkout, with its status now
   case_steps   one row per step of a case, in order: what was suggested, who decided, and what happened
+  gemini_calls one row per request to Gemini, so that all workers together stay inside the free limit
+
+The queue has no table of its own: the next job of a case is a time in its row. So a result and the next job are always
+saved together, and a case can never have two jobs.
 
 Money is whole paise (BIGINT). Every time is a TIMESTAMPTZ, written and read in UTC.
 """
@@ -38,7 +42,8 @@ cases = Table(
     Column("source", Text, nullable=False),                 # who sent the event, such as a payment service
     Column("reference", Text, nullable=False),              # its outside id: the transaction id or the session id
     Column("customer_id", Text, nullable=False),
-    Column("amount_paise", BigInteger, nullable=False),     # the payment, or the value of the cart
+    Column("amount_paise", BigInteger),                     # the payment, or the value of the cart
+    Column("amount_problem", Text),                         # or why there is none that can be used
     Column("status", Text, nullable=False),
     Column("close_reason", Text, nullable=False),
     Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
@@ -47,6 +52,9 @@ cases = Table(
     # The one program that works on the case now, and until when. Both empty: nobody.
     Column("claimed_by", Uuid),
     Column("claim_ends_at", DateTime(timezone=True)),
+    # The next job. An open case has either a job or a program that works on it, never neither and never both.
+    Column("next_run_at", DateTime(timezone=True)),
+    Column("tries", Integer, nullable=False, server_default="0"),       # tries in a row in which no action was reached
     # payments only
     Column("gateway_response", Text),
     Column("customer_name", Text),
@@ -58,6 +66,8 @@ cases = Table(
     Column("minutes_since_dropoff", Integer),
     Column("session_signal", Text),
     UniqueConstraint("source", "kind", "reference", name="one_case_per_event"),
+    Index("cases_to_work_on", text("COALESCE(claim_ends_at, next_run_at)"),
+          postgresql_where=text("status = 'open'")),
     Index("cases_waiting_for_a_person", "created_at",
           postgresql_where=text("status IN ('pending_approval', 'escalated', 'needs_check')")),
 )
@@ -78,18 +88,27 @@ case_steps = Table(
     # actions
     Column("action", Text),
     Column("input", JSONB(none_as_null=True)),
-    Column("outcome", Text),                                # started, then executed; or blocked, pending_approval, ...
+    Column("outcome", Text),                                # planned, started, executed, blocked, pending_approval ...
     Column("reason", Text),
     Column("result", JSONB(none_as_null=True)),
     Column("cause", Text),
     Column("cause_from", Text),
     Column("held_paise", BigInteger),                       # the money that made an action wait for a person
     Column("started_at", DateTime(timezone=True)),          # saved before the action ran
+    Column("due_at", DateTime(timezone=True)),              # when a planned action may run
     Column("action_key", Text),                             # saved with it: one key, one action, once
     # errors
     Column("error_type", Text),
     UniqueConstraint("case_id", "position", name="one_step_per_position"),
     UniqueConstraint("action_key", name="one_step_per_action_key"),
-    # At most one action per case may have an unknown result. The database refuses a second one.
-    Index("one_unfinished_action_per_case", "case_id", unique=True, postgresql_where=text("outcome = 'started'")),
+    # At most one action per case may be planned or have an unknown result. The database refuses a second one.
+    Index("one_unfinished_action_per_case", "case_id", unique=True,
+          postgresql_where=text("outcome IN ('planned', 'started')")),
+)
+
+gemini_calls = Table(
+    "gemini_calls", metadata,
+    Column("id", BigInteger, Identity(always=True), primary_key=True),
+    Column("send_at", DateTime(timezone=True), nullable=False),
+    Index("gemini_calls_by_time", "send_at"),
 )

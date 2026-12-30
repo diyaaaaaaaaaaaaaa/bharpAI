@@ -1,74 +1,148 @@
 """
-Runs one case and saves it while it runs: the case first, then every step as it happens. The agents decide exactly as
-they do without a database. If saving fails, engine.NotSaved is raised and no further action runs.
+Runs saved cases. The agents decide exactly as they do without a database. If saving fails, engine.NotSaved is raised
+and no further action runs.
 
-  run_payment, run_checkout    a new event. The same event again returns its case and runs nothing
-  work_on                      a saved case that nobody works on, such as one whose program crashed
+  receive                      save a new event, with its first job. Nothing runs yet
+  run_next                     take one job from the queue and run it. The worker (worker.py) calls this
+  work_on                      the same, for one case
+  run_payment, run_checkout    save a new event and run it at once, WITHOUT waiting before a retry and without a worker.
+                               Only for tests and comparisons
 
-How duplicates are stopped is explained in case_store.py.
+A payment runs one action per job. A checkout runs in one job, because its model needs the whole conversation.
+How waits, crashes and duplicates are handled is explained in case_store.py.
 """
 from collections.abc import Callable
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from typing import Any
+
+from google.genai import types
 
 import engine
 import payment_agent
+import rules_first
 import trail
 from audit_log import log_event
-from case_store import CaseRecorder, CaseStore, DifferentContent, SameEvent
+from case_store import CaseRecorder, CaseStore, DifferentContent, Paused, SameEvent
 from checkout_trigger import CHECKOUT_TRIGGER, CheckoutCase
-from llm_client import StopCalling
+from gemini_limit import GeminiLimit
+from llm_client import ModelNotSetUp, StopCalling
 from models import RecoveryCase
 
 
-def run_payment(store: CaseStore, client: Any, case: RecoveryCase, source: str) -> int:
-    """
-    Returns the id of the saved case. `client` may be None: then only exact failure codes can be handled. If this event
-    was already saved with other content, DifferentContent is raised and nothing is changed.
-    """
-    return _run_new(store, client, case, source, case.transaction.transaction_id, _payment)
+@dataclass(frozen=True)
+class Done:
+    """One job that ended, and in plain words how."""
+
+    case_id: int
+    said: str
 
 
-def run_checkout(store: CaseStore, client: Any, case: CheckoutCase, source: str) -> int:
-    """The same for an abandoned checkout."""
-    return _run_new(store, client, case, source, case.session.session_id, _checkout)
+def receive(store: CaseStore, case: Any, source: str) -> tuple[int, bool]:
+    """
+    Save a new event. Returns (the id of its case, whether it is new). The same event again changes nothing. If it was
+    already saved with other content, DifferentContent is raised and nothing is changed.
+    """
+    return _logged(lambda: (store.receive(case, source), True), case, source)
+
+
+def run_next(store: CaseStore, client: Any) -> Done | None:
+    """Run the next job that is due. None: there is none now."""
+    recorder = store.claim_next()
+    return _work(client, recorder) if recorder is not None else None
 
 
 def work_on(store: CaseStore, client: Any, case_id: int) -> bool:
-    """
-    Run a saved case from the start, if nobody works on it and no action ever started on it. False: nothing was run.
-    A case that stopped during or after an action is given to a person instead (see CaseStore.claim).
-    """
+    """Run the next job of this case. False: it has none that is due, or another program holds it, or it is closed."""
     recorder = store.claim(case_id)
     if recorder is None:
         return False
-    (_payment if isinstance(recorder.case, RecoveryCase) else _checkout)(client, recorder)
+    _work(client, recorder)
     return True
 
 
-def _run_new(store: CaseStore, client: Any, case: Any, source: str, reference: Any,
-             run: Callable[[Any, CaseRecorder], None]) -> int:
-    try:
+def run_payment(store: CaseStore, client: Any, case: RecoveryCase, source: str) -> int:
+    """For tests and comparisons. `client` may be None: then only exact failure codes can be handled."""
+    return _run_at_once(store, client, case, source, _payment)
+
+
+def run_checkout(store: CaseStore, client: Any, case: CheckoutCase, source: str) -> int:
+    """For tests and comparisons."""
+    return _run_at_once(store, client, case, source, _checkout)
+
+
+def _run_at_once(store: CaseStore, client: Any, case: Any, source: str,
+                 run: Callable[[Any, CaseRecorder], None]) -> int:
+    def save_and_run() -> tuple[int, bool]:
         recorder = store.create(case, source)
+        run(client, recorder)
+        return recorder.case_id, True
+
+    return _logged(save_and_run, case, source)[0]
+
+
+def _logged(save: Callable[[], tuple[int, bool]], case: Any, source: str) -> tuple[int, bool]:
+    reference = case.transaction.transaction_id if isinstance(case, RecoveryCase) else case.session.session_id
+    try:
+        return save()
     except SameEvent as same:
         log_event(reference, "event_repeated", {"case": same.case_id, "source": source})
-        return same.case_id
+        return same.case_id, False
     except DifferentContent as other:
         log_event(reference, "event_refused", {"case": other.case_id, "source": source, "different": other.fields})
         raise
-    run(client, recorder)
-    return recorder.case_id
+
+
+def _work(client: Any, recorder: CaseRecorder) -> Done:
+    case = recorder.case
+    try:
+        (_payment if isinstance(case, RecoveryCase) else _checkout)(client, recorder)
+    except Paused as pause:
+        return Done(recorder.case_id, str(pause))
+    except GeminiLimit as limit:
+        recorder.postpone(case, limit.until)
+    return Done(recorder.case_id, "it runs again later" if case.status == "open" else case.status)
+
+
+def _so_far(recorder: CaseRecorder) -> engine.SoFar | None:
+    """
+    What the engine needs to go on with a payment: the replies to its earlier actions, and the cause that was named.
+    None: no action was planned, run or blocked yet, so the case starts at the beginning.
+    """
+    case, planned = recorder.case, recorder.planned
+    done = [e for e in case.trail if e["kind"] == "action" and e["outcome"] in ("executed", "blocked",
+                                                                               "message_not_sent")]
+    if planned is None and not done:
+        return None
+    results = [h["result"] for h in case.history]
+    contents: list[types.Content] = []
+    for entry in done:
+        if entry["outcome"] == "executed":
+            answer = results.pop(0)
+        else:
+            error = "action_blocked" if entry["outcome"] == "blocked" else "message_not_sent"
+            answer = {"error": error, "reason": entry["reason"]}
+        contents.append(rules_first.proposal(entry["action"], entry["input"]).candidates[0].content)
+        contents.append(types.Content(role="user", parts=[
+            types.Part.from_function_response(name=entry["action"], response=answer)]))
+    last = planned or done[-1]
+    return engine.SoFar(
+        turns=planned["turn"] - 1 if planned else last["turn"], contents=contents,
+        cause=last.get("cause") if last.get("cause_from") == "model" else None)
 
 
 def _payment(client: Any, recorder: CaseRecorder) -> None:
-    payment_agent.run_case(client, recorder.case, recorder)
+    payment_agent.run_case(client, recorder.case, recorder, _so_far(recorder))
     recorder.finish(recorder.case)      # an error and its close reason are added after the engine stopped
 
 
 def _checkout(client: Any, recorder: CaseRecorder) -> None:
     case = recorder.case
+    # The model of the evaluation, and no other: each other model would have a free limit of its own.
+    trigger = replace(CHECKOUT_TRIGGER, recorder=recorder, models=(payment_agent.MODEL,))
     try:
-        engine.run(replace(CHECKOUT_TRIGGER, recorder=recorder), client, case)
+        if client is None:
+            raise ModelNotSetUp("no Gemini key")
+        engine.run(trigger, client, case)
     except (StopCalling, engine.NotSaved):
         raise
     except Exception as problem:

@@ -1,5 +1,11 @@
 """
-Entry point. Runs the payment agent (payment_agent.py) on the sample batch.
+Entry point for the sample payments.
+
+    python main.py                       save them in the database as cases. The worker (worker.py) then runs them.
+                                         Saving the same samples again creates nothing new. Gemini is not called here
+    python main.py --without-database    the older way: run them all at once, without waiting before a retry
+
+The rest of this text is about the older way. It runs the payment agent (payment_agent.py) on the sample batch.
 Exact failure codes need no Gemini key. Messy messages need one: without
 it they end as "error", with the reason, and no action runs on them.
 Writes two output files:
@@ -7,12 +13,14 @@ Writes two output files:
   - results.json     -- final structured results, one entry per case,
                          used by api.py to serve the dashboard without
                          re-running any LLM calls
-
-Run it with:  python main.py
 """
+import argparse
 import json
 import os
+import sys
 from collections import defaultdict
+from collections.abc import Sequence
+from typing import Any
 
 from dotenv import load_dotenv
 from google import genai
@@ -81,7 +89,44 @@ def case_record(r: RecoveryCase) -> dict:
     }
 
 
-def main():
+def _samples() -> list[dict]:
+    with open(os.path.join(os.path.dirname(__file__), "data", "sample_transactions.json"), encoding="utf-8") as f:
+        return json.load(f)
+
+
+def save_samples(store, raw_transactions: list[dict]) -> dict[str, int]:
+    """Save each payment as a case. Returns how many were new, already there, or refused."""
+    from case_runner import receive  # here, so that the older way needs no database code
+    from case_store import CaseRefused, DifferentContent
+
+    counts = {"new": 0, "already saved": 0, "refused": 0}
+    for raw in raw_transactions:
+        fields: dict[str, Any] = {"amount": None, **raw}
+        try:
+            _, new = receive(store, RecoveryCase(Transaction(**fields)), "sample")
+            counts["new" if new else "already saved"] += 1
+        except (CaseRefused, DifferentContent) as problem:
+            counts["refused"] += 1
+            print(f"{raw.get('transaction_id')}: {problem}")
+    return counts
+
+
+def save_to_database() -> int:
+    from case_store import CaseStore, DatabaseNotSetUp, connect
+
+    try:
+        store = CaseStore(connect())
+        store.check()
+    except DatabaseNotSetUp as problem:
+        print(problem)
+        return 1
+    counts = save_samples(store, _samples())
+    print("Sample payments: " + ", ".join(f"{n} {name}" for name, n in counts.items()) + ".")
+    print("Now run: python worker.py")
+    return 0
+
+
+def run_without_database():
     api_key = os.getenv("GEMINI_API_KEY")
     if not api_key:
         print(
@@ -90,9 +135,7 @@ def main():
         )
     client = genai.Client(api_key=api_key) if api_key else None
 
-    data_path = os.path.join(os.path.dirname(__file__), "data", "sample_transactions.json")
-    with open(data_path) as f:
-        raw_transactions = json.load(f)
+    raw_transactions = _samples()
 
     results = []
     for raw in raw_transactions:
@@ -221,5 +264,15 @@ def main():
     print(f"\nWrote {results_path} for the dashboard/API to serve.")
 
 
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="The sample payments.")
+    parser.add_argument("--without-database", action="store_true",
+                        help="run them at once, and overwrite the saved dashboard results")
+    if parser.parse_args(argv).without_database:
+        run_without_database()
+        return 0
+    return save_to_database()
+
+
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

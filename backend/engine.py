@@ -15,7 +15,7 @@ proposed action goes through, live here and only here:
 - Only the first call of a turn is judged. Extra calls get a `skipped` reply (one action per turn).
 """
 import copy
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from types import SimpleNamespace
 from typing import Any, Protocol
@@ -63,6 +63,16 @@ class BadDecision(EngineError):
 
 class NotSaved(Exception):
     """A recorder could not save. The run stops here, so no further action runs. The case is left as it was."""
+
+
+@dataclass(frozen=True)
+class SoFar:
+    """What already happened on a case that goes on after a pause: the turns used, the conversation after the first
+    message, and the cause the model named (for the trigger; the engine does not read it)."""
+
+    turns: int
+    contents: Sequence[Any]
+    cause: str | None = None
 
 
 class Recorder(Protocol):
@@ -130,7 +140,7 @@ NEVER_NEEDS_APPROVAL = _NeverNeedsApproval()
 @dataclass(frozen=True)
 class Trigger:
     """
-    Everything a trigger source supplies. Every field is required except the last three, and
+    Everything a trigger source supplies. Every field is required except the last four, and
     `policy` and `approval` must be real: a missing one fails when the Trigger is built.
 
     name              label for error messages
@@ -148,6 +158,7 @@ class Trigger:
     propose           optional. (client, case, contents, config) -> Decision. None: ask the model
     no_action         optional NoActionRule. None: a turn with no action closes the case as unresolved
     recorder          optional Recorder, built for one case. None: nothing is saved while the case runs
+    models            optional: the only models to ask. None: the usual chain (llm_client.py)
     """
 
     name: str
@@ -165,6 +176,7 @@ class Trigger:
     propose: Callable[[Any, Any, list[Any], Any], Decision] | None = None
     no_action: NoActionRule | None = None
     recorder: Recorder | None = None
+    models: Sequence[str] | None = None
 
     def __post_init__(self) -> None:
         if not (isinstance(self.name, str) and self.name):
@@ -338,7 +350,9 @@ def _save(trigger: Trigger, case: Any, result: dict | None = None) -> None:
 def _next_turn(trigger: Trigger, client: Any, case: Any, contents: list[Any]) -> tuple[Any, dict[str, str]]:
     """The next proposed turn, and who decided it ({} for a trigger that does not say)."""
     if trigger.propose is None:
-        return call_with_retry(client, contents, trigger.config), {}
+        if trigger.models is None:
+            return call_with_retry(client, contents, trigger.config), {}
+        return call_with_retry(client, contents, trigger.config, models=trigger.models), {}
     decision = trigger.propose(client, case, contents, trigger.config)
     if not isinstance(decision, Decision):
         raise BadDecision(f"propose in trigger {trigger.name!r} did not return a Decision")
@@ -365,16 +379,19 @@ def _escalate_no_action(
     case.close_reason = "model_ended_turn_without_further_action" if case.status == "open" else "no_action_escalated"
 
 
-def run(trigger: Trigger, client: genai.Client, case: Any) -> Any:
+def run(trigger: Trigger, client: genai.Client, case: Any, so_far: SoFar | None = None) -> Any:
+    """`so_far`: go on with a case that paused. The turns it already used still count."""
     # A case that is already closed (or waiting for a human) is never touched again.
     if case.status != "open":
         return case
 
     case_id = trigger.case_id(case)
     contents = [types.Content(role="user", parts=[types.Part.from_text(text=trigger.first_message(case))])]
+    if so_far is not None:
+        contents += so_far.contents
 
     asked_again = False
-    for turn in range(1, MAX_LOOP_ITERATIONS + 1):
+    for turn in range(so_far.turns + 1 if so_far else 1, MAX_LOOP_ITERATIONS + 1):
         response, source = _next_turn(trigger, client, case, contents)
 
         if response.text:

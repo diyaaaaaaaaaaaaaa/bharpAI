@@ -3,8 +3,8 @@ Saves cases and their steps in PostgreSQL, and loads them again. It decides noth
 limits do not import this file, and they work the same without a database.
 
   store = CaseStore(connect())         reads DATABASE_URL
-  recorder = store.create(case, source)   a new case is saved, and claimed, before any work starts
-  recorder = store.claim(case_id)      take over a saved case that nobody works on, if that is safe
+  store.receive(case, source)          a new case is saved with its first job, before any work starts
+  recorder = store.claim_next()        take the next job that is due, or a case whose program crashed
   ...                                  the engine calls recorder.starting() before each action and recorder.save() after
   recorder.finish(case)                the last save. It gives the claim back
   store.load(case_id)                  the case with its full history
@@ -20,16 +20,24 @@ Duplicates are stopped by the database, not only by this code:
   two programs      a program claims a case for CLAIM_SECONDS. Every save locks the row, checks that the claim is still
                     its own, and extends it. A program that lost its claim can save nothing, so it can run nothing
 
-A claim that ran out can be taken over. If an action has no result, or some actions already ran, the case is not run
-again: it becomes `needs_check`, for a person. Only a case on which no action ever started runs again.
+The queue: an open case has either a next job (`next_run_at`) or a program that holds it, and the database checks that.
+  a planned wait    "retry in 5 minutes" is saved as a `planned` step with its time. The claim is given back, so nobody
+                    is blocked, and at that time any worker goes on from the saved history. All checks are made again
+  after an action   the result and the next job are saved in one transaction, and the claim is given back
+  a crash           the claim was NOT given back, and it ran out. That is how a crash is told apart from a wait. If an
+                    action has no result, or some action already ran, the case becomes `needs_check`, for a person. Only
+                    a case on which no action ever started runs again
+  a try             is counted when a case is taken, so a crash counts too. After MAX_TRIES in a row that reached no
+                    action, the case becomes `needs_check`
 
 Never saved: API keys, prompts, the messages sent to Gemini. Error messages never repeat what is in a row.
 """
 import copy
+import math
 import os
 import re
 import uuid
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
@@ -52,6 +60,10 @@ MAX_OUTSIDE_TEXT = 2_000          # longest field from outside; the database che
 CLAIM_SECONDS = 600
 NEEDS_CHECK = "needs_check"
 
+MAX_TRIES = 5
+WAIT_AFTER_TRY = (1, 4, 16, 64)     # minutes to wait after a failed try. After the fifth there is no other
+MAX_PAISE = 10 ** 15
+
 # Which counter of a case each action moves. They are counted from the steps, so the two can never disagree.
 _PAYMENT_COUNTERS = {"retry_payment": "attempts_made", "send_recovery_message": "messages_sent",
                      "offer_alt_method": "alt_method_offers"}
@@ -65,6 +77,10 @@ class DatabaseNotSetUp(Exception):
 
 class CaseRefused(ValueError):
     """The case cannot be saved exactly as it is, so it is not started. The message never repeats the bad value."""
+
+
+class Paused(NotSaved):
+    """Not a problem: the case gave its claim back and has a next job. The engine stops, as for every NotSaved."""
 
 
 class SameEvent(Exception):
@@ -120,6 +136,23 @@ def to_paise(rupees: object) -> int:
     return int(paise)
 
 
+def _amount(rupees: object) -> dict[str, Any]:
+    """The two amount columns: the paise, or what is wrong with the amount."""
+    paise: int | None
+    try:
+        paise = to_paise(rupees)
+        problem = "too_large" if paise > MAX_PAISE else None
+    except CaseRefused:
+        paise = None
+        if rupees is None:
+            problem = "missing"
+        elif isinstance(rupees, bool) or not isinstance(rupees, (int, float, Decimal)) or not math.isfinite(rupees):
+            problem = "not_a_number"
+        else:
+            problem = "zero" if rupees == 0 else "negative" if rupees < 0 else "too_many_decimals"
+    return {"amount_paise": None if problem else paise, "amount_problem": problem}
+
+
 def to_rupees(paise: int) -> float:
     """What the agents work with. Dividing by 100 gives the closest float, the same one the amount came in as."""
     return paise / PAISE
@@ -155,7 +188,7 @@ def _case_row(case: Any) -> dict[str, Any]:
         t = case.transaction
         return {
             "kind": "payment", "reference": _text("transaction_id", t.transaction_id),
-            "customer_id": _text("customer_id", t.customer_id), "amount_paise": to_paise(t.amount),
+            "customer_id": _text("customer_id", t.customer_id), **_amount(t.amount),
             "gateway_response": _text("gateway_response", t.gateway_response),
             "customer_name": _text("customer_name", t.customer_name),
             "payment_method": _text("payment_method", t.payment_method), "failed_at": _utc(t.created_at),
@@ -164,7 +197,7 @@ def _case_row(case: Any) -> dict[str, Any]:
         s = case.session
         return {
             "kind": "checkout", "reference": _text("session_id", s.session_id),
-            "customer_id": _text("customer_id", s.customer_id), "amount_paise": to_paise(s.cart_value),
+            "customer_id": _text("customer_id", s.customer_id), **_amount(s.cart_value),
             "drop_off_stage": _text("drop_off_stage", s.drop_off_stage),
             "device_type": _text("device_type", s.device_type), "minutes_since_dropoff": s.minutes_since_dropoff,
             "session_signal": _text("session_signal", s.session_signal),
@@ -173,12 +206,13 @@ def _case_row(case: Any) -> dict[str, Any]:
 
 
 def _new_case(row: sa.RowMapping) -> Any:
+    amount: Any = None if row["amount_paise"] is None else to_rupees(row["amount_paise"])
     if row["kind"] == "payment":
         return RecoveryCase(Transaction(
-            row["reference"], row["customer_id"], to_rupees(row["amount_paise"]), row["gateway_response"],
+            row["reference"], row["customer_id"], amount, row["gateway_response"],
             row["customer_name"], row["payment_method"], _iso(row["failed_at"])))
     return CheckoutCase(CheckoutSession(
-        row["reference"], row["customer_id"], to_rupees(row["amount_paise"]), row["drop_off_stage"],
+        row["reference"], row["customer_id"], amount, row["drop_off_stage"],
         row["device_type"], row["minutes_since_dropoff"], row["session_signal"]))
 
 
@@ -216,6 +250,8 @@ def _put_back(case: Any, row: sa.RowMapping) -> None:
     if row["cause"] is not None:
         source |= {"cause": row["cause"], "cause_from": row["cause_from"]}
     action, args, outcome = row["action"], row["input"], row["outcome"]
+    if outcome == "planned":
+        return
     if outcome in ("started", "executed"):
         # A started action may have run, so it counts against the limits.
         counter = (_PAYMENT_COUNTERS if payment else _CHECKOUT_COUNTERS).get(action)
@@ -243,55 +279,124 @@ def _put_back(case: Any, row: sa.RowMapping) -> None:
 @dataclass
 class CaseRecorder:
     """Saves ONE case while the engine runs it (see engine.Recorder). Each call is one transaction: all or nothing.
-    It holds the claim on the case: see the top of this file."""
+    It holds the claim on the case: see the top of this file. A case from the queue pauses for a planned wait and, if it
+    is a payment, after each action. Then Paused is raised, which stops the engine."""
 
     database: sa.Engine
     case_id: int
     case: Any
     _claim: uuid.UUID
     _key_base: uuid.UUID
+    _now: Callable[[], Any]
+    from_queue: bool = False
+    planned: dict[str, Any] | None = None       # the action that waited, now that its time has come
+    _tries: int = 1
     _trail_saved: int = 0               # entries of case.trail that are already in the database
     _last_position: int = 0             # position of the last saved step
     _started: int | None = None         # position of the action that is running now
-    _actions: int = 0                   # actions started so far. A case is only claimed when this is 0
+    _actions: int = 0                   # actions started so far
     _status: str = "open"               # the status in the database
     _running: str = ""                  # its name
     _stopped: bool = False
 
     def starting(self, case: Any, turn: int, action: str, args: dict, source: dict[str, str]) -> None:
+        wait = args.get("delay_minutes") if self.from_queue and self.planned is None else None
+
         def write(db: sa.Connection) -> None:
             if self._status != "open":
                 raise NotSaved("the saved case is not open, so no action may run")
             self._add_new_steps(db, case, None)
-            self._last_position += 1
-            self._actions += 1
             now = datetime.now(timezone.utc)
-            db.execute(sa.insert(case_steps).values(
-                case_id=self.case_id, position=self._last_position, kind="action", turn=turn, happened_at=now,
-                started_at=now, action_key=f"{self._key_base.hex}-{self._actions}",
-                action=action, input=args, outcome="started", reason="",
-                decided_by=source.get("decided_by", "model"), cause=source.get("cause"),
-                cause_from=source.get("cause_from")))
-            self._started, self._running = self._last_position, action
+            row = {"kind": "action", "turn": turn, "happened_at": now, "action": action, "input": args, "reason": "",
+                   "decided_by": source.get("decided_by", "model"), "cause": source.get("cause"),
+                   "cause_from": source.get("cause_from")}
+            if wait is not None:
+                due = self._now() + timedelta(minutes=wait)
+                self._put(db, row | {"outcome": "planned", "due_at": due})
+                self._give_back(db, due)
+                return
+            self._actions += 1
+            self._started = self._put(db, row | {
+                "outcome": "started", "started_at": now, "action_key": f"{self._key_base.hex}-{self._actions}"})
+            self._running = action
 
         self._write(case, write)
+        if wait is not None:
+            raise Paused(f"{action} waits for {wait} minutes")
 
     def save(self, case: Any, result: dict | None = None) -> None:
+        pause = (self.from_queue and result is not None and case.status == "open" and isinstance(case, RecoveryCase))
+
         def write(db: sa.Connection) -> None:
-            self._add_new_steps(db, case, result)
-            db.execute(sa.update(cases).where(cases.c.id == self.case_id).values(
-                status=case.status, close_reason=case.close_reason, updated_at=sa.func.now()))
-            self._status = case.status
+            self._save_case(db, case, result)
+            if pause:
+                self._give_back(db, self._now())
+
+        self._write(case, write)
+        if pause:
+            raise Paused("one action done, the next step is in the queue")
+
+    def finish(self, case: Any) -> None:
+        """
+        The last save of a run. An action that crashed has no result, so a person must check the case. A case from the
+        queue never just ends as an error, where nobody would see it: it is tried again later, or a person gets it.
+        """
+        again: timedelta | None = None
+        if self._started is not None:
+            case.status, case.close_reason = NEEDS_CHECK, _unknown_action(self._running)
+        elif self.from_queue and case.status == "error":
+            problem = next(e["error_type"] for e in reversed(case.trail) if e["kind"] == "error")
+            if _ran(case):
+                case.status, case.close_reason = NEEDS_CHECK, f"stopped_by_{problem}_after_an_action_ran"
+            elif not _is_temporary(problem):
+                case.status, case.close_reason = NEEDS_CHECK, case.close_reason or f"stopped_by_{problem}"
+            elif self._tries >= MAX_TRIES:
+                case.status, case.close_reason = NEEDS_CHECK, f"gemini_failed_{MAX_TRIES}_times_last_{problem}"
+            else:
+                case.status, case.close_reason = "open", ""
+                again = timedelta(minutes=WAIT_AFTER_TRY[self._tries - 1])
+
+        def write(db: sa.Connection) -> None:
+            self._save_case(db, case, None)
+            self._give_back(db, self._now() + again if again else None, tries=self._tries)
 
         self._write(case, write)
 
-    def finish(self, case: Any) -> None:
-        """The last save of a run. An action that crashed has no result, so a person must check the case."""
-        if self._started is not None:
-            case.status, case.close_reason = NEEDS_CHECK, _unknown_action(self._running)
-        self.save(case)
-        self._write(case, lambda db: db.execute(sa.update(cases).where(cases.c.id == self.case_id).values(
-            claimed_by=None, claim_ends_at=None)))
+    def postpone(self, case: Any, until: datetime) -> None:
+        """The Gemini limit is reached. That is not the fault of this case, so it does not count as a try."""
+        if _ran(case):
+            case.status, case.close_reason = NEEDS_CHECK, "stopped_by_the_gemini_limit_after_an_action_ran"
+
+        def write(db: sa.Connection) -> None:
+            self._save_case(db, case, None)
+            self._give_back(db, until if case.status == "open" else None, tries=self._tries - 1)
+
+        self._write(case, write)
+
+    def _save_case(self, db: sa.Connection, case: Any, result: dict | None) -> None:
+        self._add_new_steps(db, case, result)
+        db.execute(sa.update(cases).where(cases.c.id == self.case_id).values(
+            status=case.status, close_reason=case.close_reason, updated_at=sa.func.now()))
+        self._status = case.status
+
+    def _give_back(self, db: sa.Connection, next_run_at: Any, tries: int = 0) -> None:
+        """Give the claim back. In the same transaction, an open case gets its next job."""
+        db.execute(sa.update(cases).where(cases.c.id == self.case_id).values(
+            claimed_by=None, claim_ends_at=None, next_run_at=next_run_at, tries=tries))
+
+    def _put(self, db: sa.Connection, row: dict[str, Any]) -> int:
+        """Save one step, and return its position. An action that waited keeps the place it was planned in."""
+        if self.planned is not None and row["kind"] == "action":
+            position, self.planned = self.planned["position"], None
+            saved = db.execute(sa.update(case_steps).where(
+                case_steps.c.case_id == self.case_id, case_steps.c.position == position,
+                case_steps.c.outcome == "planned").values(**row))
+            if saved.rowcount != 1:
+                raise NotSaved("the planned action is not there any more")
+            return position
+        self._last_position += 1
+        db.execute(sa.insert(case_steps).values(case_id=self.case_id, position=self._last_position, **row))
+        return self._last_position
 
     def _add_new_steps(self, db: sa.Connection, case: Any, result: dict | None) -> None:
         for entry in case.trail[self._trail_saved:]:
@@ -306,8 +411,7 @@ class CaseRecorder:
                     raise NotSaved("the action that ran is not the one that was saved")
                 self._started = None
             else:
-                self._last_position += 1
-                db.execute(sa.insert(case_steps).values(case_id=self.case_id, position=self._last_position, **row))
+                self._put(db, row)
             self._trail_saved += 1
 
     def _write(self, case: Any, work: Any) -> None:
@@ -323,16 +427,26 @@ class CaseRecorder:
                     raise NotSaved("this program no longer holds the case, so nothing more may run")
                 if now.status != self._status:
                     raise NotSaved("the saved case was changed by somebody else, so nothing more may run")
-                db.execute(sa.update(cases).where(cases.c.id == self.case_id).values(claim_ends_at=_claim_end()))
+                db.execute(sa.update(cases).where(cases.c.id == self.case_id).values(
+                    claim_ends_at=_claim_end(self._now)))
                 work(db)
         except Exception as problem:
             self._stopped = True        # the counters above may be ahead of the database now
             raise _not_saved(problem) from None
 
 
-def _claim_end() -> Any:
-    """By the clock of the database, so the clocks of two computers do not matter."""
-    return sa.func.clock_timestamp() + timedelta(seconds=CLAIM_SECONDS)
+def _claim_end(now: Callable[[], Any]) -> Any:
+    return now() + timedelta(seconds=CLAIM_SECONDS)
+
+
+def _ran(case: Any) -> bool:
+    return any(entry.get("outcome") == "executed" for entry in case.trail)
+
+
+def _is_temporary(error_type: str) -> bool:
+    """Gemini is busy, down or too slow. A wrong key or a wrong request would only fail again."""
+    code = error_type.removeprefix("model_api_error_")
+    return error_type in ("timeout", "network_error") or code in ("408", "429") or (len(code) == 3 and code[0] == "5")
 
 
 def _unknown_action(action: str) -> str:
@@ -340,6 +454,7 @@ def _unknown_action(action: str) -> str:
 
 
 STOPPED_BETWEEN = "stopped_after_an_action_ran_so_check_what_is_left"
+STOPPED_TOO_OFTEN = f"stopped_{MAX_TRIES}_times_before_an_action"
 
 
 def _not_saved(problem: Exception) -> NotSaved:
@@ -353,16 +468,42 @@ def _not_saved(problem: Exception) -> NotSaved:
 
 @dataclass(frozen=True)
 class SavedCase:
-    """`unfinished` is an action that was started and has no saved result: it may or may not have run."""
+    """`unfinished` is an action that was started and has no saved result: it may or may not have run.
+    `planned` is an action that waits for its time: it has not run."""
 
     id: int
     case: Any
     unfinished: dict[str, Any] | None
+    planned: dict[str, Any] | None = None
 
 
 class CaseStore:
-    def __init__(self, database: sa.Engine) -> None:
-        self.database = database
+    def __init__(self, database: sa.Engine, clock: Callable[[], datetime] | None = None) -> None:
+        """Without `clock`, the clock of the database is used, so the clocks of two computers do not matter. Tests hand
+        over a clock of their own."""
+        self.database, self._clock = database, clock
+
+    def now(self) -> Any:
+        if self._clock is None:
+            return sa.func.clock_timestamp()
+        return sa.literal(self._clock(), sa.DateTime(timezone=True))
+
+    def check(self) -> None:
+        """Raises DatabaseNotSetUp, with what to do, if the database does not answer or is not up to date."""
+        try:
+            with self.database.begin() as db:
+                db.execute(sa.select(cases.c.next_run_at).limit(1))
+        except sa.exc.OperationalError:
+            raise DatabaseNotSetUp("PostgreSQL did not answer at DATABASE_URL. Is it running?") from None
+        except sa.exc.ProgrammingError:
+            raise DatabaseNotSetUp("The tables are missing or old. Run: python -m alembic upgrade head") from None
+
+    def receive(self, case: Any, source: str) -> int:
+        """
+        Save a NEW case with its first job. Raises like `create`. A case whose amount cannot be used is saved too, as
+        `needs_check`: no action ever runs on it.
+        """
+        return self._insert(case, source, None)[0]
 
     def create(self, case: Any, source: str) -> CaseRecorder:
         """
@@ -370,18 +511,32 @@ class CaseStore:
         the same source is the same event. Raises SameEvent, DifferentContent, CaseRefused or NotSaved: then nothing
         may run.
         """
+        claim = uuid.uuid4()
+        case_id, key_base = self._insert(case, source, claim)
+        return CaseRecorder(self.database, case_id, case, claim, key_base, self.now)
+
+    def _insert(self, case: Any, source: str, claim: uuid.UUID | None) -> tuple[int, uuid.UUID]:
+        """With a claim, the case is held. Without one, it gets its first job."""
         if not isinstance(source, str) or not re.fullmatch(r"[a-z0-9_]{1,50}", source):
             raise CaseRefused("the source must be a short name: small letters, digits and _")
         if case.status != "open" or case.trail or case.history:
             raise CaseRefused("only a new, open case can be started")
-        row, claim = _case_row(case) | {"source": source}, uuid.uuid4()
+        row = _case_row(case) | {"source": source}
+        problem = row["amount_problem"]
+        if problem and claim:
+            raise CaseRefused(f"the amount cannot be used: {problem}")
+        state: dict[str, Any] = {"status": "open", "close_reason": ""}
+        if problem:
+            state = {"status": NEEDS_CHECK, "close_reason": f"the_amount_is_{problem}_so_nothing_was_tried"}
+        elif claim:
+            state |= {"claimed_by": claim, "claim_ends_at": _claim_end(self.now), "tries": 1}
+        else:
+            state |= {"next_run_at": self.now()}
         try:
             with self.database.begin() as db:
                 # If another program is saving the same event now, this waits for it, and then adds nothing.
-                new = db.execute(insert(cases).values(
-                    status="open", close_reason="", claimed_by=claim, claim_ends_at=_claim_end(), **row,
-                ).on_conflict_do_nothing(constraint="one_case_per_event").returning(
-                    cases.c.id, cases.c.key_base)).one_or_none()
+                new = db.execute(insert(cases).values(**state, **row).on_conflict_do_nothing(
+                    constraint="one_case_per_event").returning(cases.c.id, cases.c.key_base)).one_or_none()
                 if new is None:
                     old = db.execute(sa.select(cases).where(
                         *(cases.c[name] == row[name] for name in ("source", "kind", "reference")))).mappings().one()
@@ -390,39 +545,60 @@ class CaseStore:
         if new is None:
             changed = [name for name, value in row.items() if old[name] != value]
             raise DifferentContent(old["id"], changed) if changed else SameEvent(old["id"])
-        return CaseRecorder(self.database, new.id, case, claim, new.key_base)
+        return new.id, new.key_base
 
     def claim(self, case_id: int) -> CaseRecorder | None:
         """
-        Take over a saved case, to run it from the start (`recorder.case`). None: there is nothing to run, because it is
-        closed, another program holds it, or it now needs a person. KeyError if there is no such case.
+        Take the job of this case (`recorder.case`). None: there is nothing to run, because it is closed, it is not due
+        yet, another program holds it, or it now needs a person. KeyError if there is no such case.
         """
+        with self.database.begin() as db:
+            if db.scalar(sa.select(cases.c.id).where(cases.c.id == case_id)) is None:
+                raise KeyError(case_id)
+        return self._take(cases.c.id == case_id)[1]
+
+    def claim_next(self) -> CaseRecorder | None:
+        """Take the job that is due the longest, or a case whose program crashed. None: there is none now."""
+        while True:
+            found, recorder = self._take(sa.true(), skip_locked=True)
+            if recorder is not None or not found:
+                return recorder             # (a case that was given to a person is not a job: look for the next one)
+
+    def _take(self, which: Any, skip_locked: bool = False) -> tuple[bool, CaseRecorder | None]:
+        """(was there a job, the claimed case). No recorder although there was a job: a person must look at the case."""
         claim = uuid.uuid4()
+        due = sa.func.coalesce(cases.c.claim_ends_at, cases.c.next_run_at)
         try:
             with self.database.begin() as db:
-                row = db.execute(sa.select(cases, (cases.c.claim_ends_at > sa.func.clock_timestamp()).label("held"))
-                                 .where(cases.c.id == case_id).with_for_update()).mappings().one_or_none()
+                # The row stays locked until the claim is saved. Another worker skips it and takes the next job.
+                row = db.execute(sa.select(cases).where(which, cases.c.status == sa.literal_column("'open'"),
+                                                        due <= self.now())
+                                 .order_by(due, cases.c.id).limit(1)
+                                 .with_for_update(skip_locked=skip_locked)).mappings().one_or_none()
                 if row is None:
-                    raise KeyError(case_id)
-                if row["status"] != "open" or row["held"]:
-                    return None
+                    return False, None
                 saved, steps = self._read(db, row)
+                crashed = row["claimed_by"] is not None         # a pause gives the claim back, a crash does not
                 reason = ""
                 if saved.unfinished is not None:
                     reason = _unknown_action(saved.unfinished["action"])
-                elif any(entry.get("outcome") == "executed" for entry in saved.case.trail):
+                elif crashed and _ran(saved.case):
                     reason = STOPPED_BETWEEN
+                elif row["tries"] >= MAX_TRIES:
+                    reason = STOPPED_TOO_OFTEN
                 change = ({"status": NEEDS_CHECK, "close_reason": reason, "claimed_by": None, "claim_ends_at": None}
-                          if reason else {"claimed_by": claim, "claim_ends_at": _claim_end()})
-                db.execute(sa.update(cases).where(cases.c.id == case_id).values(updated_at=sa.func.now(), **change))
-        except KeyError:
-            raise
+                          if reason else {"claimed_by": claim, "claim_ends_at": _claim_end(self.now),
+                                          "tries": row["tries"] + 1})
+                db.execute(sa.update(cases).where(cases.c.id == row["id"]).values(
+                    updated_at=sa.func.now(), next_run_at=None, **change))
         except Exception as problem:
             raise _not_saved(problem) from None
         if reason:
-            return None
-        return CaseRecorder(self.database, case_id, saved.case, claim, row["key_base"],
-                            _trail_saved=len(saved.case.trail), _last_position=steps)
+            return True, None
+        return True, CaseRecorder(
+            self.database, row["id"], saved.case, claim, row["key_base"], self.now, from_queue=True,
+            planned=saved.planned, _tries=row["tries"] + 1, _trail_saved=len(saved.case.trail),
+            _last_position=len(steps), _actions=sum(step["started_at"] is not None for step in steps))
 
     def load(self, case_id: int) -> SavedCase:
         """The case with its full history. KeyError if there is none."""
@@ -433,21 +609,54 @@ class CaseStore:
             return self._read(db, row)[0]
 
     @staticmethod
-    def _read(db: sa.Connection, row: sa.RowMapping) -> tuple[SavedCase, int]:
-        """(the case with its history, how many steps it has)."""
+    def _read(db: sa.Connection, row: sa.RowMapping) -> tuple[SavedCase, Sequence[sa.RowMapping]]:
+        """(the case with its history, its rows in case_steps)."""
         steps = db.execute(sa.select(case_steps).where(case_steps.c.case_id == row["id"])
                            .order_by(case_steps.c.position)).mappings().all()
-        case, unfinished = _new_case(row), None
+        case, unfinished, planned = _new_case(row), None, None
         for step in steps:
             _put_back(case, step)
             if step["outcome"] == "started":
                 unfinished = {"action": step["action"], "input": step["input"], "action_key": step["action_key"],
                               "started_at": _iso(step["started_at"])}
+            if step["outcome"] == "planned":
+                planned = {name: step[name] for name in ("action", "input", "position", "turn", "due_at", "cause",
+                                                         "cause_from")}
         case.status, case.close_reason = row["status"], row["close_reason"]
-        return SavedCase(row["id"], case, unfinished), len(steps)
+        return SavedCase(row["id"], case, unfinished, planned), steps
 
     def waiting_for_a_person(self) -> list[int]:
         """The ids of the cases that are held, escalated or need a check, oldest first."""
         with self.database.begin() as db:
             return list(db.scalars(sa.select(cases.c.id).where(cases.c.status.in_(
                 [sa.literal_column(f"'{s}'") for s in WAITING])).order_by(cases.c.created_at, cases.c.id)))
+
+    def waiting(self) -> list[dict[str, Any]]:
+        """The same cases, with what a person needs to know: id, kind, reference, amount, status and reason."""
+        place = sa.select(case_steps.c.case_id, sa.func.max(case_steps.c.position).label("position")).where(
+            case_steps.c.outcome.in_(("executed", "pending_approval"))).group_by(case_steps.c.case_id).subquery()
+        last = sa.select(case_steps.c.case_id, case_steps.c.action, case_steps.c.input).join(place, sa.and_(
+            place.c.case_id == case_steps.c.case_id, place.c.position == case_steps.c.position)).subquery()
+        with self.database.begin() as db:
+            rows = db.execute(sa.select(cases, last.c.action, last.c.input).outerjoin(
+                last, last.c.case_id == cases.c.id).where(cases.c.status.in_(
+                    [sa.literal_column(f"'{s}'") for s in WAITING])).order_by(
+                cases.c.created_at, cases.c.id)).mappings().all()
+        found = []
+        for row in rows:
+            reason = row["close_reason"].replace("_", " ")
+            if row["status"] == "pending_approval":
+                reason = f"{row['action']} {row['input']} is held and has not run"
+            elif row["status"] == "escalated" and row["input"]:
+                reason = row["input"].get("reason") or reason
+            found.append({"id": row["id"], "kind": row["kind"], "reference": row["reference"], "status": row["status"],
+                          "amount": None if row["amount_paise"] is None else to_rupees(row["amount_paise"]),
+                          "reason": reason})
+        return found
+
+    def still_open(self) -> tuple[int, datetime | None]:
+        """(how many cases are not finished, when the next one is due)."""
+        with self.database.begin() as db:
+            count, first = db.execute(sa.select(sa.func.count(), sa.func.min(cases.c.next_run_at)).where(
+                cases.c.status == "open")).one()
+        return count, first

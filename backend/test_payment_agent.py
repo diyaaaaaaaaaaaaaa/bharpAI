@@ -133,7 +133,7 @@ def test_the_whole_batch_runs_without_a_key(tmp_path, monkeypatch, capsys):
     (tmp_path / "data" / "sample_transactions.json").write_text(batch, encoding="utf-8")
     monkeypatch.setattr(main, "__file__", str(tmp_path / "main.py"))
     monkeypatch.setattr(main.genai, "Client", lambda **_: pytest.fail("a client was built without a key"))
-    main.main()
+    main.main(["--without-database"])
     cases = json.loads((tmp_path / "results.json").read_text(encoding="utf-8"))["cases"]
     assert len(cases) == len(json.loads(batch))
     messy = [c for c in cases if limits.classify_cause(c["gateway_response"]) == limits.UNKNOWN_CAUSE]

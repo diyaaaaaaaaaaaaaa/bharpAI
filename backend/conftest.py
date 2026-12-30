@@ -8,6 +8,8 @@ from collections.abc import Mapping
 
 import pytest
 
+pytest_plugins = ["case_fixtures"]          # the PostgreSQL fixtures: schema, database and store
+
 # checkout_trigger.py calls load_dotenv() when it is imported (during test collection).
 # This switch makes python-dotenv skip it, so backend/.env is never read.
 os.environ["PYTHON_DOTENV_DISABLED"] = "1"
