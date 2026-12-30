@@ -20,6 +20,7 @@ from sqlalchemy import (
     Table,
     Text,
     UniqueConstraint,
+    Uuid,
     func,
     text,
 )
@@ -28,19 +29,24 @@ from sqlalchemy.dialects.postgresql import JSONB
 metadata = MetaData()
 
 # The statuses in which a case waits for a person. The index below serves exactly this lookup.
-WAITING = ("pending_approval", "escalated")
+WAITING = ("pending_approval", "escalated", "needs_check")
 
 cases = Table(
     "cases", metadata,
     Column("id", BigInteger, Identity(always=True), primary_key=True),
     Column("kind", Text, nullable=False),                   # payment or checkout
-    Column("reference", Text, nullable=False),              # the transaction id or the session id
+    Column("source", Text, nullable=False),                 # who sent the event, such as a payment service
+    Column("reference", Text, nullable=False),              # its outside id: the transaction id or the session id
     Column("customer_id", Text, nullable=False),
     Column("amount_paise", BigInteger, nullable=False),     # the payment, or the value of the cart
     Column("status", Text, nullable=False),
     Column("close_reason", Text, nullable=False),
     Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
     Column("updated_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Column("key_base", Uuid, nullable=False, server_default=func.gen_random_uuid()),   # start of its action keys
+    # The one program that works on the case now, and until when. Both empty: nobody.
+    Column("claimed_by", Uuid),
+    Column("claim_ends_at", DateTime(timezone=True)),
     # payments only
     Column("gateway_response", Text),
     Column("customer_name", Text),
@@ -51,8 +57,9 @@ cases = Table(
     Column("device_type", Text),
     Column("minutes_since_dropoff", Integer),
     Column("session_signal", Text),
+    UniqueConstraint("source", "kind", "reference", name="one_case_per_event"),
     Index("cases_waiting_for_a_person", "created_at",
-          postgresql_where=text("status IN ('pending_approval', 'escalated')")),
+          postgresql_where=text("status IN ('pending_approval', 'escalated', 'needs_check')")),
 )
 
 case_steps = Table(
@@ -78,9 +85,11 @@ case_steps = Table(
     Column("cause_from", Text),
     Column("held_paise", BigInteger),                       # the money that made an action wait for a person
     Column("started_at", DateTime(timezone=True)),          # saved before the action ran
+    Column("action_key", Text),                             # saved with it: one key, one action, once
     # errors
     Column("error_type", Text),
     UniqueConstraint("case_id", "position", name="one_step_per_position"),
+    UniqueConstraint("action_key", name="one_step_per_action_key"),
     # At most one action per case may have an unknown result. The database refuses a second one.
     Index("one_unfinished_action_per_case", "case_id", unique=True, postgresql_where=text("outcome = 'started'")),
 )

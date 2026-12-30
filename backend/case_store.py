@@ -3,25 +3,40 @@ Saves cases and their steps in PostgreSQL, and loads them again. It decides noth
 limits do not import this file, and they work the same without a database.
 
   store = CaseStore(connect())         reads DATABASE_URL
-  recorder = store.create(case)        the case is saved before any work starts
+  recorder = store.create(case, source)   a new case is saved, and claimed, before any work starts
+  recorder = store.claim(case_id)      take over a saved case that nobody works on, if that is safe
   ...                                  the engine calls recorder.starting() before each action and recorder.save() after
+  recorder.finish(case)                the last save. It gives the claim back
   store.load(case_id)                  the case with its full history
 
 It fails closed. Every problem while saving raises engine.NotSaved, which stops the run, so no further action runs.
 An action is saved as `started` before it runs. If the program stops before the result is saved, it stays `started`:
 nobody knows whether it ran, and that is never read as a failure.
 
+Duplicates are stopped by the database, not only by this code:
+  the same event    a unique rule on (source, kind, outside id) allows one case
+  the same action   each action has a fixed key, <key_base>-<number>, saved before it runs. It is unique, and a case can
+                    have only one action without a result
+  two programs      a program claims a case for CLAIM_SECONDS. Every save locks the row, checks that the claim is still
+                    its own, and extends it. A program that lost its claim can save nothing, so it can run nothing
+
+A claim that ran out can be taken over. If an action has no result, or some actions already ran, the case is not run
+again: it becomes `needs_check`, for a person. Only a case on which no action ever started runs again.
+
 Never saved: API keys, prompts, the messages sent to Gemini. Error messages never repeat what is in a row.
 """
 import copy
 import os
+import re
+import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Any
 
 import sqlalchemy as sa
+from sqlalchemy.dialects.postgresql import insert
 
 from case_tables import WAITING, case_steps, cases
 from checkout_trigger import CheckoutCase, CheckoutSession
@@ -32,6 +47,10 @@ from models import RecoveryCase, Transaction
 PAISE = 100
 CONNECT_SECONDS, STATEMENT_MS, LOCK_MS = 5, 10_000, 5_000      # a stuck database must not hang a run
 MAX_OUTSIDE_TEXT = 2_000          # longest field from outside; the database checks it too
+
+# How long a claim lasts without a save. It only sets how soon a crashed case can be taken over, not what is safe.
+CLAIM_SECONDS = 600
+NEEDS_CHECK = "needs_check"
 
 # Which counter of a case each action moves. They are counted from the steps, so the two can never disagree.
 _PAYMENT_COUNTERS = {"retry_payment": "attempts_made", "send_recovery_message": "messages_sent",
@@ -46,6 +65,22 @@ class DatabaseNotSetUp(Exception):
 
 class CaseRefused(ValueError):
     """The case cannot be saved exactly as it is, so it is not started. The message never repeats the bad value."""
+
+
+class SameEvent(Exception):
+    """This event is already saved, with the same content. Nothing was changed. `case_id` is its case."""
+
+    def __init__(self, case_id: int) -> None:
+        super().__init__(f"this event is already saved as case {case_id}")
+        self.case_id = case_id
+
+
+class DifferentContent(Exception):
+    """This event is already saved, but with other content. Nothing was changed. Only field names are given."""
+
+    def __init__(self, case_id: int, fields: list[str]) -> None:
+        super().__init__(f"case {case_id} is already saved for this event, with a different {', '.join(fields)}")
+        self.case_id, self.fields = case_id, fields
 
 
 # ---- connection ---------------------------------------------------------------------------------------------------
@@ -207,30 +242,37 @@ def _put_back(case: Any, row: sa.RowMapping) -> None:
 
 @dataclass
 class CaseRecorder:
-    """Saves ONE case while the engine runs it (see engine.Recorder). Each call is one transaction: all or nothing."""
+    """Saves ONE case while the engine runs it (see engine.Recorder). Each call is one transaction: all or nothing.
+    It holds the claim on the case: see the top of this file."""
 
     database: sa.Engine
     case_id: int
-    _case: Any
+    case: Any
+    _claim: uuid.UUID
+    _key_base: uuid.UUID
     _trail_saved: int = 0               # entries of case.trail that are already in the database
     _last_position: int = 0             # position of the last saved step
     _started: int | None = None         # position of the action that is running now
+    _actions: int = 0                   # actions started so far. A case is only claimed when this is 0
+    _status: str = "open"               # the status in the database
+    _running: str = ""                  # its name
     _stopped: bool = False
 
     def starting(self, case: Any, turn: int, action: str, args: dict, source: dict[str, str]) -> None:
         def write(db: sa.Connection) -> None:
-            status = db.scalar(sa.select(cases.c.status).where(cases.c.id == self.case_id).with_for_update())
-            if status != "open":
+            if self._status != "open":
                 raise NotSaved("the saved case is not open, so no action may run")
             self._add_new_steps(db, case, None)
             self._last_position += 1
+            self._actions += 1
             now = datetime.now(timezone.utc)
             db.execute(sa.insert(case_steps).values(
                 case_id=self.case_id, position=self._last_position, kind="action", turn=turn, happened_at=now,
-                started_at=now, action=action, input=args, outcome="started", reason="",
+                started_at=now, action_key=f"{self._key_base.hex}-{self._actions}",
+                action=action, input=args, outcome="started", reason="",
                 decided_by=source.get("decided_by", "model"), cause=source.get("cause"),
                 cause_from=source.get("cause_from")))
-            self._started = self._last_position
+            self._started, self._running = self._last_position, action
 
         self._write(case, write)
 
@@ -239,8 +281,17 @@ class CaseRecorder:
             self._add_new_steps(db, case, result)
             db.execute(sa.update(cases).where(cases.c.id == self.case_id).values(
                 status=case.status, close_reason=case.close_reason, updated_at=sa.func.now()))
+            self._status = case.status
 
         self._write(case, write)
+
+    def finish(self, case: Any) -> None:
+        """The last save of a run. An action that crashed has no result, so a person must check the case."""
+        if self._started is not None:
+            case.status, case.close_reason = NEEDS_CHECK, _unknown_action(self._running)
+        self.save(case)
+        self._write(case, lambda db: db.execute(sa.update(cases).where(cases.c.id == self.case_id).values(
+            claimed_by=None, claim_ends_at=None)))
 
     def _add_new_steps(self, db: sa.Connection, case: Any, result: dict | None) -> None:
         for entry in case.trail[self._trail_saved:]:
@@ -248,8 +299,11 @@ class CaseRecorder:
             if entry["kind"] == "action" and entry["outcome"] == "executed":
                 if self._started is None:
                     raise NotSaved("an action ran that was not saved first")
-                db.execute(sa.update(case_steps).where(
-                    case_steps.c.case_id == self.case_id, case_steps.c.position == self._started).values(**row))
+                saved = db.execute(sa.update(case_steps).where(
+                    case_steps.c.case_id == self.case_id, case_steps.c.position == self._started,
+                    case_steps.c.outcome == "started").values(**row))
+                if saved.rowcount != 1:
+                    raise NotSaved("the action that ran is not the one that was saved")
                 self._started = None
             else:
                 self._last_position += 1
@@ -257,16 +311,35 @@ class CaseRecorder:
             self._trail_saved += 1
 
     def _write(self, case: Any, work: Any) -> None:
-        if case is not self._case:
+        if case is not self.case:
             raise NotSaved("a recorder saves one case: create a new one")
         if self._stopped:
             raise NotSaved("saving failed earlier in this run, so nothing more may run")
         try:
             with self.database.begin() as db:
+                now = db.execute(sa.select(cases.c.status, cases.c.claimed_by).where(
+                    cases.c.id == self.case_id).with_for_update()).one()        # locked until this is saved
+                if now.claimed_by != self._claim:
+                    raise NotSaved("this program no longer holds the case, so nothing more may run")
+                if now.status != self._status:
+                    raise NotSaved("the saved case was changed by somebody else, so nothing more may run")
+                db.execute(sa.update(cases).where(cases.c.id == self.case_id).values(claim_ends_at=_claim_end()))
                 work(db)
         except Exception as problem:
             self._stopped = True        # the counters above may be ahead of the database now
             raise _not_saved(problem) from None
+
+
+def _claim_end() -> Any:
+    """By the clock of the database, so the clocks of two computers do not matter."""
+    return sa.func.clock_timestamp() + timedelta(seconds=CLAIM_SECONDS)
+
+
+def _unknown_action(action: str) -> str:
+    return f"stopped_during_{action}_so_check_if_it_ran"
+
+
+STOPPED_BETWEEN = "stopped_after_an_action_ran_so_check_what_is_left"
 
 
 def _not_saved(problem: Exception) -> NotSaved:
@@ -291,18 +364,65 @@ class CaseStore:
     def __init__(self, database: sa.Engine) -> None:
         self.database = database
 
-    def create(self, case: Any) -> CaseRecorder:
-        """Save a NEW case, before any work on it. Raises CaseRefused or NotSaved, and then nothing may run."""
+    def create(self, case: Any, source: str) -> CaseRecorder:
+        """
+        Save a NEW case and claim it, before any work on it. `source` says who sent the event: the same outside id from
+        the same source is the same event. Raises SameEvent, DifferentContent, CaseRefused or NotSaved: then nothing
+        may run.
+        """
+        if not isinstance(source, str) or not re.fullmatch(r"[a-z0-9_]{1,50}", source):
+            raise CaseRefused("the source must be a short name: small letters, digits and _")
         if case.status != "open" or case.trail or case.history:
             raise CaseRefused("only a new, open case can be started")
-        row = _case_row(case)
+        row, claim = _case_row(case) | {"source": source}, uuid.uuid4()
         try:
             with self.database.begin() as db:
-                case_id = db.execute(sa.insert(cases).values(status="open", close_reason="", **row)
-                                     .returning(cases.c.id)).scalar_one()
+                # If another program is saving the same event now, this waits for it, and then adds nothing.
+                new = db.execute(insert(cases).values(
+                    status="open", close_reason="", claimed_by=claim, claim_ends_at=_claim_end(), **row,
+                ).on_conflict_do_nothing(constraint="one_case_per_event").returning(
+                    cases.c.id, cases.c.key_base)).one_or_none()
+                if new is None:
+                    old = db.execute(sa.select(cases).where(
+                        *(cases.c[name] == row[name] for name in ("source", "kind", "reference")))).mappings().one()
         except Exception as problem:
             raise _not_saved(problem) from None
-        return CaseRecorder(self.database, case_id, case)
+        if new is None:
+            changed = [name for name, value in row.items() if old[name] != value]
+            raise DifferentContent(old["id"], changed) if changed else SameEvent(old["id"])
+        return CaseRecorder(self.database, new.id, case, claim, new.key_base)
+
+    def claim(self, case_id: int) -> CaseRecorder | None:
+        """
+        Take over a saved case, to run it from the start (`recorder.case`). None: there is nothing to run, because it is
+        closed, another program holds it, or it now needs a person. KeyError if there is no such case.
+        """
+        claim = uuid.uuid4()
+        try:
+            with self.database.begin() as db:
+                row = db.execute(sa.select(cases, (cases.c.claim_ends_at > sa.func.clock_timestamp()).label("held"))
+                                 .where(cases.c.id == case_id).with_for_update()).mappings().one_or_none()
+                if row is None:
+                    raise KeyError(case_id)
+                if row["status"] != "open" or row["held"]:
+                    return None
+                saved, steps = self._read(db, row)
+                reason = ""
+                if saved.unfinished is not None:
+                    reason = _unknown_action(saved.unfinished["action"])
+                elif any(entry.get("outcome") == "executed" for entry in saved.case.trail):
+                    reason = STOPPED_BETWEEN
+                change = ({"status": NEEDS_CHECK, "close_reason": reason, "claimed_by": None, "claim_ends_at": None}
+                          if reason else {"claimed_by": claim, "claim_ends_at": _claim_end()})
+                db.execute(sa.update(cases).where(cases.c.id == case_id).values(updated_at=sa.func.now(), **change))
+        except KeyError:
+            raise
+        except Exception as problem:
+            raise _not_saved(problem) from None
+        if reason:
+            return None
+        return CaseRecorder(self.database, case_id, saved.case, claim, row["key_base"],
+                            _trail_saved=len(saved.case.trail), _last_position=steps)
 
     def load(self, case_id: int) -> SavedCase:
         """The case with its full history. KeyError if there is none."""
@@ -310,18 +430,24 @@ class CaseStore:
             row = db.execute(sa.select(cases).where(cases.c.id == case_id)).mappings().one_or_none()
             if row is None:
                 raise KeyError(case_id)
-            steps = db.execute(sa.select(case_steps).where(case_steps.c.case_id == case_id)
-                               .order_by(case_steps.c.position)).mappings().all()
+            return self._read(db, row)[0]
+
+    @staticmethod
+    def _read(db: sa.Connection, row: sa.RowMapping) -> tuple[SavedCase, int]:
+        """(the case with its history, how many steps it has)."""
+        steps = db.execute(sa.select(case_steps).where(case_steps.c.case_id == row["id"])
+                           .order_by(case_steps.c.position)).mappings().all()
         case, unfinished = _new_case(row), None
         for step in steps:
             _put_back(case, step)
             if step["outcome"] == "started":
-                unfinished = {"action": step["action"], "input": step["input"], "started_at": _iso(step["started_at"])}
+                unfinished = {"action": step["action"], "input": step["input"], "action_key": step["action_key"],
+                              "started_at": _iso(step["started_at"])}
         case.status, case.close_reason = row["status"], row["close_reason"]
-        return SavedCase(case_id, case, unfinished)
+        return SavedCase(row["id"], case, unfinished), len(steps)
 
     def waiting_for_a_person(self) -> list[int]:
-        """The ids of the held and escalated cases, oldest first."""
+        """The ids of the cases that are held, escalated or need a check, oldest first."""
         with self.database.begin() as db:
             return list(db.scalars(sa.select(cases.c.id).where(cases.c.status.in_(
                 [sa.literal_column(f"'{s}'") for s in WAITING])).order_by(cases.c.created_at, cases.c.id)))
