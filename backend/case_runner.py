@@ -19,6 +19,7 @@ from google.genai import types
 
 import engine
 import payment_agent
+import razorpay_events
 import rules_first
 import trail
 from audit_log import log_event
@@ -31,9 +32,9 @@ from models import RecoveryCase
 
 @dataclass(frozen=True)
 class Done:
-    """One job that ended, and in plain words how."""
+    """One job that ended, and in plain words how. Without a case: an event was handled."""
 
-    case_id: int
+    case_id: int | None
     said: str
 
 
@@ -46,7 +47,11 @@ def receive(store: CaseStore, case: Any, source: str) -> tuple[int, bool]:
 
 
 def run_next(store: CaseStore, client: Any) -> Done | None:
-    """Run the next job that is due. None: there is none now."""
+    """Handle the next saved event, or run the next job that is due. None: there is none now. Events go first, because
+    one may say that a payment was paid."""
+    handled = razorpay_events.handle_next(store)
+    if handled is not None:
+        return Done(None, handled)
     recorder = store.claim_next()
     return _work(client, recorder) if recorder is not None else None
 

@@ -55,7 +55,7 @@ def work(store: CaseStore, client: Any, stop: Stop) -> None:
         if done is None:
             stop.wait(IDLE_SECONDS)
         else:
-            print(f"[WORKER] case {done.case_id}: {done.said}")
+            print(f"[WORKER] {'event' if done.case_id is None else f'case {done.case_id}'}: {done.said}")
 
 
 def main() -> int:

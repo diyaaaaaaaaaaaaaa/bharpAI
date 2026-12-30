@@ -5,6 +5,7 @@ the rules that make the database refuse bad data. A test checks that both descri
   cases        one row per failed payment or abandoned checkout, with its status now
   case_steps   one row per step of a case, in order: what was suggested, who decided, and what happened
   gemini_calls one row per request to Gemini, so that all workers together stay inside the free limit
+  razorpay_events one row per event from Razorpay, with only the fields we need (see razorpay_events.py)
 
 The queue has no table of its own: the next job of a case is a time in its row. So a result and the next job are always
 saved together, and a case can never have two jobs.
@@ -104,6 +105,32 @@ case_steps = Table(
     # At most one action per case may be planned or have an unknown result. The database refuses a second one.
     Index("one_unfinished_action_per_case", "case_id", unique=True,
           postgresql_where=text("outcome IN ('planned', 'started')")),
+)
+
+razorpay_events = Table(
+    "razorpay_events", metadata,
+    Column("id", BigInteger, Identity(always=True), primary_key=True),
+    Column("event_id", Text, nullable=False),               # the header x-razorpay-event-id
+    Column("event_type", Text, nullable=False),
+    Column("payment_id", Text),
+    Column("order_id", Text),
+    Column("happened_at", DateTime(timezone=True)),
+    Column("received_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    # payment.failed only
+    Column("amount_paise", BigInteger),
+    Column("currency", Text),
+    Column("payment_method", Text),
+    Column("reason", Text),
+    Column("description", Text),                            # Razorpay's error text, without private data
+    Column("failed_at", DateTime(timezone=True)),
+    # what the worker did with it. Empty: not handled yet
+    Column("handled_at", DateTime(timezone=True)),
+    Column("outcome", Text),
+    UniqueConstraint("event_id", name="one_row_per_event_id"),
+    # A manual resend has a new event id, but the payment and the type stay the same.
+    UniqueConstraint("payment_id", "event_type", name="one_event_of_a_type_per_payment"),
+    Index("razorpay_events_by_order", "order_id"),
+    Index("razorpay_events_to_handle", "id", postgresql_where=text("handled_at IS NULL")),
 )
 
 gemini_calls = Table(
