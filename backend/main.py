@@ -1,6 +1,8 @@
 """
-Entry point. Run this file to process the sample batch and watch the
-agent's decisions print live. Writes two output files:
+Entry point. Runs the payment agent (payment_agent.py) on the sample batch.
+Exact failure codes need no Gemini key. Messy messages need one: without
+it they end as "error", with the reason, and no action runs on them.
+Writes two output files:
   - audit_log.jsonl  -- every decision, one line per event
   - results.json     -- final structured results, one entry per case,
                          used by api.py to serve the dashboard without
@@ -17,10 +19,10 @@ from google import genai
 
 import baselines
 import trail
-from agent import run_case
 from audit_log import log_event
 from limits import UNKNOWN_CAUSE, classify_cause, retry_limit_for
 from models import RecoveryCase, Transaction
+from payment_agent import run_case
 from policy_engine import APPROVAL_THRESHOLD_AMOUNT
 
 load_dotenv()
@@ -44,16 +46,15 @@ def run_one_case(client, case: RecoveryCase) -> None:
     """Run one case. If it fails, mark it "error" and save a SAFE error type, never the raw text."""
     try:
         run_case(client, case)
-        print(f"--- Final status: {case.status} ---")
+        print(f"--- Final status: {case.status}{f' ({case.close_reason})' if case.close_reason else ''} ---")
     except Exception as e:
-        # Every model in the fallback chain failed for this case.
-        # Don't let one bad case take down the whole batch -- log
-        # it honestly and move on. You'll want to know how many of
-        # these happened when you report your real numbers.
-        case.status = "error"
+        # run_case already saves a Gemini failure on the case. This is for anything else:
+        # one bad case must not take down the whole batch -- log it honestly and move on.
+        if case.status == "open":       # (a recovered or held case keeps its status)
+            case.status = "error"
         error_type = trail.add_error(case, e)
         log_event(case.transaction.transaction_id, "case_error", {"error_type": error_type})
-        print(f"--- FAILED after all retries/fallbacks: {error_type} ---")
+        print(f"--- FAILED: {error_type} ---")
 
 
 def case_record(r: RecoveryCase) -> dict:
@@ -67,6 +68,7 @@ def case_record(r: RecoveryCase) -> dict:
         "amount": r.transaction.amount,
         "gateway_response": r.transaction.gateway_response,
         "status": r.status,
+        "close_reason": r.close_reason,
         "attempts_made": r.attempts_made,
         "messages_sent": r.messages_sent,
         # How many retries this case's cause allows (limits.py). The dashboard shows attempts/limit.
@@ -82,12 +84,11 @@ def case_record(r: RecoveryCase) -> dict:
 def main():
     api_key = os.getenv("GEMINI_API_KEY")
     if not api_key:
-        raise RuntimeError(
-            "GEMINI_API_KEY not found. Copy .env.example to .env "
-            "and paste your real key into it."
+        print(
+            "No GEMINI_API_KEY found. Exact failure codes still run on rules. "
+            "Messy messages cannot be read: they end as an error and no action runs on them."
         )
-
-    client = genai.Client(api_key=api_key)
+    client = genai.Client(api_key=api_key) if api_key else None
 
     data_path = os.path.join(os.path.dirname(__file__), "data", "sample_transactions.json")
     with open(data_path) as f:
@@ -131,7 +132,7 @@ def main():
     if pending_approval:
         print(f"Awaiting approval: {pending_approval} ({pending_approval/total:.0%}) -- stopped before running")
     if errored:
-        print(f"API errors:       {errored} ({errored/total:.0%}) -- these never got a real answer, investigate")
+        print(f"API errors:       {errored} ({errored/total:.0%}) -- the reason is saved on each case")
     print(f"Guardrail blocks: {guardrail_activations} (across {cases_with_a_block} case(s))")
     print(
         f"Approval flags:   {approval_activations} "

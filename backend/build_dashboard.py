@@ -1,7 +1,7 @@
 """
 Builds the dashboard data from the full run in saved_runs/ (`full-new-1`), with no key, no network and no model call.
 
-  results.json            the 70 payment cases
+  results.json            the 70 payment cases, run with the OLD agent (agent.run_old_agent), not payment_agent.py
   checkout_results.json   the 40 checkout cases
 
 Both have {"summary", "cases"}. `summary.strategies` is the agent next to every baseline, from the same code that

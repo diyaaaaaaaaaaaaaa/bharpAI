@@ -29,7 +29,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0          # the tests read the tag phase2-results (the tested version)
+          fetch-depth: 0          # also fetches the tags: tests read phase2-results and rules-first-results
 
       - uses: actions/setup-python@v7
         with:

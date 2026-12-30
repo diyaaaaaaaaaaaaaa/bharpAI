@@ -1,5 +1,6 @@
 """
-The live test tool: the only place that sends real calls to Gemini, and only when the OWNER runs it.
+The live test tool for the OLD payment agent (Gemini chose every action) and the checkout agent. It sends real calls to
+Gemini only when the OWNER runs it. The rules-first payment agent was tested with rules_first_test.py.
 
     python live_test.py plan [--stage NAME] [--all]     the dry run: every stage, every call, the totals (no key)
     python live_test.py status                          calls used and left (today and in total)

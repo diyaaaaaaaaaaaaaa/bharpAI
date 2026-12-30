@@ -28,6 +28,7 @@ from typing import Any
 from google.genai import errors as genai_errors
 
 from limits import MAX_REASON_LENGTH, MAX_REASONING_LENGTH, MAX_TRAIL_NAME_LENGTH
+from llm_client import ModelNotSetUp
 
 OUTCOMES = ("executed", "blocked", "pending_approval", "invalid", "skipped", "message_not_sent", "asked_again")
 
@@ -94,6 +95,8 @@ def safe_error_type(exc: BaseException) -> str:
     A short, safe label for why a case ended in status "error". Chosen from a fixed list, never built
     from the exception text, which can hold private data (card or contact details, URLs, keys).
     """
+    if isinstance(exc, ModelNotSetUp):
+        return "model_not_set_up"
     if isinstance(exc, TimeoutError):
         return "timeout"
     if isinstance(exc, genai_errors.APIError):

@@ -153,7 +153,7 @@ def test_a_sends_exactly_what_the_current_agent_sends(sim_outcome):
     _run("A", new, _messy())
     with patch.object(engine, "call_with_retry", old):
         no_client: Any = None
-        agent.run_case(no_client, _messy())
+        agent.run_old_agent(no_client, _messy())
     assert new.calls_made == old.calls_made == 2
     for (new_contents, new_config), (old_contents, old_config) in zip(new.seen, old.seen, strict=True):
         assert [c.model_dump() for c in new_contents] == [c.model_dump() for c in old_contents]

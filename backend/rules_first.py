@@ -2,8 +2,9 @@
 The rules-first payment agent. It chooses who proposes the next action; it never decides what may run.
 
   exact failure code   -> the rule for that cause (baseline_rules, "rule_per_cause"). No model call.
-  anything else        -> version A: the model handles the whole case, as the current agent does
-                          version B: the model only names the cause, and the rule for that cause acts
+  anything else        -> version B: the model only names the cause, and the rule for that cause acts.
+                                     This is the agent in use (payment_agent.py).
+                          version A: OLD, for comparison only. The model handles the whole case, as the old agent does
                           "keywords": as B, but keyword_rules.py names the cause. No model call.
                           "fixed_order": the same steps whatever the cause. No model call.
 
@@ -12,6 +13,7 @@ raw gateway text and never sees a cause the model named, so a named cause can ne
 
 If the model gives no usable answer it is asked once more, then the engine hands the case to a person.
 """
+from collections.abc import Callable
 from dataclasses import replace
 from types import SimpleNamespace
 from typing import Any
@@ -31,7 +33,7 @@ from llm_client import StopCalling
 from new_prompts import cause_prompt
 from schemas import CAUSE_FUNCTION, CAUSE_LABELS, InvalidArguments, cause_label, validate_action
 
-VERSIONS = ("A", "B")                           # these use the model for messy text
+VERSIONS = ("A", "B")            # these use the model for messy text. B is in use; A is old, for comparison only
 NO_MODEL_VERSIONS = ("keywords", "fixed_order")  # what the model is compared with
 _RULES = PAYMENT_RULES["rule_per_cause"]
 
@@ -94,6 +96,7 @@ def _by_rule(case: Any, contents: list[Any], cause: str, cause_from: str, text: 
 
 
 def _version_a(client: Any, case: Any, contents: list[Any], config: Any) -> Decision:
+    """OLD, for comparison only."""
     code = classify_cause(case.transaction.gateway_response)
     if code != UNKNOWN_CAUSE:
         return _by_rule(case, contents, code, "code")
@@ -116,7 +119,8 @@ def _named_cause(response: Any) -> str | None:
 class _VersionB:
     """Remembers the cause the model named, for ONE case. Kept here and not on the case, where policy could read it."""
 
-    def __init__(self) -> None:
+    def __init__(self, ask: Callable[..., Any] | None = None) -> None:
+        self._ask = ask                 # how to call the model (None: engine.call_with_retry)
         self._case: Any = None
         self._cause: str | None = None
 
@@ -129,7 +133,7 @@ class _VersionB:
         self._case = case
         said = ""
         if self._cause is None:
-            response = engine.call_with_retry(client, contents, config)
+            response = (self._ask or engine.call_with_retry)(client, contents, config)
             self._cause = _named_cause(response)
             if self._cause is None:
                 # Passed on with no call and no model turn: a function call that never gets a reply cannot be sent back.
@@ -154,13 +158,14 @@ def _fixed_order(client: Any, case: Any, contents: list[Any], config: Any) -> De
     return Decision(proposal(*_step_of(keyword_rules.FIXED_ORDER, case, contents, ORDER_FINISHED)), "rule")
 
 
-def trigger_for(version: str) -> Trigger:
-    """The payment trigger with a rules-first proposer. Build one per case: version B remembers its case."""
+def trigger_for(version: str, ask: Callable[..., Any] | None = None) -> Trigger:
+    """The payment trigger with a rules-first proposer. Build one per case: version B remembers its case.
+    `ask` is how version B calls the model; the other versions do not use it."""
     if version == "A":
-        return replace(PAYMENT_TRIGGER, name="payment_rules_first_a", propose=_version_a, no_action=ASK_FOR_ACTION)
+        return replace(PAYMENT_TRIGGER, name="old_payment_version_a", propose=_version_a, no_action=ASK_FOR_ACTION)
     if version == "B":
         return replace(
-            PAYMENT_TRIGGER, name="payment_rules_first_b", propose=_VersionB(), no_action=ASK_FOR_CAUSE,
+            PAYMENT_TRIGGER, name="payment_rules_first_b", propose=_VersionB(ask), no_action=ASK_FOR_CAUSE,
             config=CAUSE_CONFIG, first_message=untrusted.payment_cause_message,
         )
     if version == "keywords":
@@ -170,12 +175,12 @@ def trigger_for(version: str) -> Trigger:
     raise ValueError(f"the version must be one of {', '.join((*VERSIONS, *NO_MODEL_VERSIONS))}")
 
 
-def run_case(client: Any, case: Any, version: str) -> Any:
+def run_case(client: Any, case: Any, version: str, ask: Callable[..., Any] | None = None) -> Any:
     """
     Run one case. If Gemini fails or times out, the case is saved as "error" with a safe label, and every action that
     already ran stays in its history. A case that is not open is never run again, so no action can run twice.
     """
-    trigger = trigger_for(version)
+    trigger = trigger_for(version, ask)
     try:
         return engine.run(trigger, client, case)
     except StopCalling:

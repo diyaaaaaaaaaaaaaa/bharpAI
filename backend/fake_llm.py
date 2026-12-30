@@ -125,13 +125,13 @@ def checkout_spy() -> ExecutorSpy:
 
 
 def run_payment(llm: FakeLLM, case: RecoveryCase, spy: ExecutorSpy | None = None) -> RecoveryCase:
-    """Run the payment loop against the fake model (no real client is needed)."""
+    """Run the payment loop, with the old agent that lets the model choose, against the fake model (no real client)."""
     no_client: Any = None
     with patch.object(engine, "call_with_retry", llm):
         if spy is None:
-            return agent.run_case(no_client, case)
+            return agent.run_old_agent(no_client, case)
         with patch.object(agent, "execute_tool", spy):
-            return agent.run_case(no_client, case)
+            return agent.run_old_agent(no_client, case)
 
 
 def run_checkout(llm: FakeLLM, case: CheckoutCase, spy: ExecutorSpy | None = None) -> CheckoutCase:

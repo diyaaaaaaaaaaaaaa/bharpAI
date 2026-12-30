@@ -59,6 +59,10 @@ class StopCalling(Exception):
     """A signal to stop making calls. It is never retried, never waited out and never wrapped."""
 
 
+class ModelNotSetUp(Exception):
+    """There is no API key, so nothing can be asked. No request was sent."""
+
+
 class DailyLimitReached(StopCalling):
     """Google says the daily quota is used up. Retrying or switching models would not help."""
 

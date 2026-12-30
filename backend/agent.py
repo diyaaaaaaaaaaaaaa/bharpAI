@@ -1,4 +1,8 @@
 """
+The OLD payment agent, where Gemini chose every action, kept for comparison only (run_old_agent). The payment agent in
+use is payment_agent.py. PAYMENT_TRIGGER is still the base of both: the new agent takes its policy, approval rule,
+executor and case updates from here, and replaces who proposes the action.
+
 The payment-recovery trigger: its tools, prompt, policy, approval rule, executor and
 first message. The loop itself (observe -> reason -> act -> update -> repeat, and the
 order every action goes through) lives in engine.py and is shared with checkout_trigger.py.
@@ -63,7 +67,8 @@ PAYMENT_TRIGGER = Trigger(
 )
 
 
-def run_case(client: genai.Client, case: RecoveryCase):
+def run_old_agent(client: genai.Client, case: RecoveryCase):
+    """The old agent. For comparison only: the agent in use is payment_agent.run_case."""
     return run(PAYMENT_TRIGGER, client, case)
 
 

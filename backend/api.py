@@ -2,7 +2,8 @@
 Minimal API serving BharpAI's results to a dashboard. Deliberately
 does NOT call the LLM live -- it reads results.json (payments) and
 checkout_results.json (checkouts). The committed files are the saved
-evaluation run, written by build_dashboard.py; main.py and
+evaluation run, written by build_dashboard.py (for payments, that run used
+the OLD agent, where Gemini chose every action); main.py and
 checkout_trigger.py overwrite them after a live batch run. This keeps the dashboard fast,
 free, and reproducible instead of depending on live API latency and
 quota.

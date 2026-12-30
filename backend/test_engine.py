@@ -222,7 +222,7 @@ def test_run_case_and_run_checkout_case_both_go_through_engine_run():
         return case
 
     with patch.object(agent, "run", fake_run), patch.object(checkout_trigger, "run", fake_run):
-        agent.run_case(None, make_payment_case())      # type: ignore[arg-type]
+        agent.run_old_agent(None, make_payment_case())      # type: ignore[arg-type]
         checkout_trigger.run_checkout_case(None, make_checkout_case())      # type: ignore[arg-type]
     assert seen == [agent.PAYMENT_TRIGGER, checkout_trigger.CHECKOUT_TRIGGER]
 
