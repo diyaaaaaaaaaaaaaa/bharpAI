@@ -27,7 +27,7 @@ import untrusted
 from agent import PAYMENT_TRIGGER
 from audit_log import log_event
 from baseline_rules import PAYMENT_RULES, next_step
-from engine import Decision, NoActionRule, Trigger
+from engine import Decision, NoActionRule, NotSaved, Recorder, Trigger
 from limits import UNKNOWN_CAUSE, classify_cause, retry_limit_for
 from llm_client import StopCalling
 from new_prompts import cause_prompt
@@ -175,16 +175,19 @@ def trigger_for(version: str, ask: Callable[..., Any] | None = None) -> Trigger:
     raise ValueError(f"the version must be one of {', '.join((*VERSIONS, *NO_MODEL_VERSIONS))}")
 
 
-def run_case(client: Any, case: Any, version: str, ask: Callable[..., Any] | None = None) -> Any:
+def run_case(
+    client: Any, case: Any, version: str, ask: Callable[..., Any] | None = None, recorder: Recorder | None = None,
+) -> Any:
     """
     Run one case. If Gemini fails or times out, the case is saved as "error" with a safe label, and every action that
     already ran stays in its history. A case that is not open is never run again, so no action can run twice.
+    With a `recorder`, every step is saved as it happens. If saving fails, NotSaved is raised and nothing more runs.
     """
-    trigger = trigger_for(version, ask)
+    trigger = replace(trigger_for(version, ask), recorder=recorder)
     try:
         return engine.run(trigger, client, case)
-    except StopCalling:
-        raise                       # our own quota stop: it says nothing about this case
+    except (StopCalling, NotSaved):
+        raise                       # our own quota or database stopped the run: it says nothing about this case
     except Exception as problem:
         if case.status == "open":   # (a recovered or held case keeps its status)
             case.status = "error"

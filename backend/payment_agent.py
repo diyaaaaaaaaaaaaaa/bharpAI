@@ -27,8 +27,9 @@ _REASONS = {
 }
 
 
-def run_case(client: Any, case: Any) -> Any:
-    """Run one payment case. `client` may be None: then only exact failure codes can be handled."""
+def run_case(client: Any, case: Any, recorder: engine.Recorder | None = None) -> Any:
+    """Run one payment case. `client` may be None: then only exact failure codes can be handled.
+    `recorder` saves each step as it happens (see case_runner.py). Without one, nothing is saved."""
     gemini_failed = False
 
     def ask(client: Any, contents: Any, config: Any) -> Any:
@@ -41,7 +42,7 @@ def run_case(client: Any, case: Any) -> Any:
             gemini_failed = True
             raise
 
-    rules_first.run_case(client, case, "B", ask)
+    rules_first.run_case(client, case, "B", ask, recorder)
     if gemini_failed and case.status == "error":
         case.close_reason = _REASONS.get(case.trail[-1]["error_type"], f"gemini_call_failed_{_NOT_READ}")
     return case

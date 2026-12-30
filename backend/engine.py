@@ -18,7 +18,7 @@ import copy
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, Protocol
 
 from google import genai
 from google.genai import types
@@ -59,6 +59,23 @@ class PrepareChangedArguments(EngineError):
 
 class BadDecision(EngineError):
     """A trigger's `propose` did not return a Decision."""
+
+
+class NotSaved(Exception):
+    """A recorder could not save. The run stops here, so no further action runs. The case is left as it was."""
+
+
+class Recorder(Protocol):
+    """
+    Saves a case while it runs (see case_store.py). The engine knows nothing else about storage, and nothing here can
+    change a decision: both methods return nothing. If either one fails it raises NotSaved, and the run stops.
+    """
+
+    def starting(self, case: Any, turn: int, action: str, args: dict, source: dict[str, str]) -> None:
+        """Called right before an action runs. If this raises, the action does not run."""
+
+    def save(self, case: Any, result: dict | None = None) -> None:
+        """Save what is new. `result` is the full result of the action that just ran, if one did."""
 
 
 @dataclass(frozen=True)
@@ -113,7 +130,7 @@ NEVER_NEEDS_APPROVAL = _NeverNeedsApproval()
 @dataclass(frozen=True)
 class Trigger:
     """
-    Everything a trigger source supplies. Every field is required except the last two, and
+    Everything a trigger source supplies. Every field is required except the last three, and
     `policy` and `approval` must be real: a missing one fails when the Trigger is built.
 
     name              label for error messages
@@ -130,6 +147,7 @@ class Trigger:
     update_state      (case, name, result) -> None: counters, status and history after a run
     propose           optional. (client, case, contents, config) -> Decision. None: ask the model
     no_action         optional NoActionRule. None: a turn with no action closes the case as unresolved
+    recorder          optional Recorder, built for one case. None: nothing is saved while the case runs
     """
 
     name: str
@@ -146,6 +164,7 @@ class Trigger:
     update_state: Callable[[Any, str, dict], None]
     propose: Callable[[Any, Any, list[Any], Any], Decision] | None = None
     no_action: NoActionRule | None = None
+    recorder: Recorder | None = None
 
     def __post_init__(self) -> None:
         if not (isinstance(self.name, str) and self.name):
@@ -296,7 +315,9 @@ def _judge_and_run(
     ):
         raise PrepareChangedArguments(f"prepare in trigger {trigger.name!r} changed or removed a validated argument")
 
-    # 5. execute
+    # 5. execute. With a recorder, the action is saved as started first: if that fails, it does not run.
+    if trigger.recorder is not None:
+        trigger.recorder.starting(case, turn, call.name, clean_args, source)
     result = trigger.execute(call.name, run_args, case)
     result = mask_codes(result)      # the real code is never saved, logged or shown to the model
     trail.add_action(case, turn, call.name, clean_args, "executed", "", result.get("status"), source=source)
@@ -305,7 +326,13 @@ def _judge_and_run(
         {"action": call.name, "input": dict(run_args), "result": result, **source},
     )
     trigger.update_state(case, call.name, result)
+    _save(trigger, case, result)
     return result
+
+
+def _save(trigger: Trigger, case: Any, result: dict | None = None) -> None:
+    if trigger.recorder is not None:
+        trigger.recorder.save(case, result)
 
 
 def _next_turn(trigger: Trigger, client: Any, case: Any, contents: list[Any]) -> tuple[Any, dict[str, str]]:
@@ -354,6 +381,7 @@ def run(trigger: Trigger, client: genai.Client, case: Any) -> Any:
             _log(trigger, case_id, "reasoning", {"text": response.text})
             # (reasoning is always the model's own text, even when a rule then chose the action)
             trail.add_reasoning(case, turn, response.text, {"decided_by": "model"} if source else None)
+            _save(trigger, case)
 
         function_calls = response.function_calls or []
         if not function_calls and trigger.no_action is not None:
@@ -365,6 +393,7 @@ def run(trigger: Trigger, client: genai.Client, case: Any) -> Any:
             why = "The model gave no usable answer, so it was asked once more."
             trail.add_action(case, turn, "", None, "asked_again", why, source=by_system)
             _log(trigger, case_id, "asked_again", {"turn": turn, **by_system})
+            _save(trigger, case)
             contents += _model_turn(response)
             contents.append(
                 types.Content(role="user", parts=[types.Part.from_text(text=trigger.no_action.ask_again)])
@@ -406,6 +435,7 @@ def run(trigger: Trigger, client: genai.Client, case: Any) -> Any:
             _log(trigger, case_id, "action_skipped_more", {"count": more, **source})
 
         contents.append(types.Content(role="user", parts=response_parts))
+        _save(trigger, case)
 
         if case.status != "open":
             break
@@ -419,4 +449,5 @@ def run(trigger: Trigger, client: genai.Client, case: Any) -> Any:
             {"status": "unresolved", "reason": case.close_reason or "max_iterations_reached"},
         )
 
+    _save(trigger, case)
     return case

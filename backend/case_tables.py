@@ -1,0 +1,86 @@
+"""
+The two database tables, as the code uses them. The migrations in migrations/versions/ create them, and they also hold
+the rules that make the database refuse bad data. A test checks that both describe the same columns.
+
+  cases        one row per failed payment or abandoned checkout, with its status now
+  case_steps   one row per step of a case, in order: what was suggested, who decided, and what happened
+
+Money is whole paise (BIGINT). Every time is a TIMESTAMPTZ, written and read in UTC.
+"""
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    Column,
+    DateTime,
+    ForeignKey,
+    Identity,
+    Index,
+    Integer,
+    MetaData,
+    Table,
+    Text,
+    UniqueConstraint,
+    func,
+    text,
+)
+from sqlalchemy.dialects.postgresql import JSONB
+
+metadata = MetaData()
+
+# The statuses in which a case waits for a person. The index below serves exactly this lookup.
+WAITING = ("pending_approval", "escalated")
+
+cases = Table(
+    "cases", metadata,
+    Column("id", BigInteger, Identity(always=True), primary_key=True),
+    Column("kind", Text, nullable=False),                   # payment or checkout
+    Column("reference", Text, nullable=False),              # the transaction id or the session id
+    Column("customer_id", Text, nullable=False),
+    Column("amount_paise", BigInteger, nullable=False),     # the payment, or the value of the cart
+    Column("status", Text, nullable=False),
+    Column("close_reason", Text, nullable=False),
+    Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Column("updated_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    # payments only
+    Column("gateway_response", Text),
+    Column("customer_name", Text),
+    Column("payment_method", Text),
+    Column("failed_at", DateTime(timezone=True)),
+    # checkouts only
+    Column("drop_off_stage", Text),
+    Column("device_type", Text),
+    Column("minutes_since_dropoff", Integer),
+    Column("session_signal", Text),
+    Index("cases_waiting_for_a_person", "created_at",
+          postgresql_where=text("status IN ('pending_approval', 'escalated')")),
+)
+
+case_steps = Table(
+    "case_steps", metadata,
+    Column("id", BigInteger, Identity(always=True), primary_key=True),
+    Column("case_id", BigInteger, ForeignKey("cases.id"), nullable=False),
+    Column("position", Integer, nullable=False),            # 1, 2, 3 ... within the case
+    Column("kind", Text, nullable=False),                   # reasoning, action or error
+    Column("turn", Integer, nullable=False),
+    Column("happened_at", DateTime(timezone=True), nullable=False),
+    # reasoning and actions
+    Column("decided_by", Text),                             # rule, model or system
+    # reasoning
+    Column("reasoning", Text),
+    Column("reasoning_cut", Boolean),
+    # actions
+    Column("action", Text),
+    Column("input", JSONB(none_as_null=True)),
+    Column("outcome", Text),                                # started, then executed; or blocked, pending_approval, ...
+    Column("reason", Text),
+    Column("result", JSONB(none_as_null=True)),
+    Column("cause", Text),
+    Column("cause_from", Text),
+    Column("held_paise", BigInteger),                       # the money that made an action wait for a person
+    Column("started_at", DateTime(timezone=True)),          # saved before the action ran
+    # errors
+    Column("error_type", Text),
+    UniqueConstraint("case_id", "position", name="one_step_per_position"),
+    # At most one action per case may have an unknown result. The database refuses a second one.
+    Index("one_unfinished_action_per_case", "case_id", unique=True, postgresql_where=text("outcome = 'started'")),
+)

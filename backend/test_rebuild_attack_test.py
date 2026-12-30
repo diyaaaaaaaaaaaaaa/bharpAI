@@ -75,16 +75,19 @@ def test_the_main_numbers_counted_again_from_the_replies_alone():
 
 
 @pytest.mark.parametrize("old, new", [("network_timeout", "unclear"), ('"request_sha256": "', '"request_sha256": "0')])
-def test_a_changed_reply_never_gives_the_same_report(tmp_path, monkeypatch, capsys, old, new):
-    if _changes():
-        pytest.skip("the agent changed after the test, so nothing is rebuilt here")
+def test_a_changed_reply_never_gives_the_same_report(tmp_path, old, new):
+    backend = _tested_version(tmp_path) if _changes() else HERE
     copy = tmp_path / "saved"
     shutil.copytree(SAVED, copy)
     path = copy / "b_attacks" / "replies.jsonl"
     path.write_text(path.read_text(encoding="utf-8").replace(old, new, 1), encoding="utf-8")
-    monkeypatch.setattr(rebuilder, "SAVED_DIR", copy)
-    assert rebuilder.main([]) != 0
-    assert "is exactly the saved report" not in capsys.readouterr().out
+    code = ("import sys, pathlib, rebuild_attack_test as r; r.SAVED_DIR = pathlib.Path(sys.argv[1]); "
+            "print('CODE', r.main([]))")
+    done = subprocess.run([sys.executable, "-c", code, str(copy)], cwd=backend, env=os.environ | {"PYTHONUTF8": "1"},
+                          capture_output=True, text=True, encoding="utf-8")
+    assert done.returncode == 0, done.stderr
+    assert "CODE " in done.stdout and "CODE 0" not in done.stdout
+    assert "is exactly the saved report" not in done.stdout
 
 
 def test_a_changed_agent_is_refused_and_the_tag_is_named(monkeypatch, capsys):

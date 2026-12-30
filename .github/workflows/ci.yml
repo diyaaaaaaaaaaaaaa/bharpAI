@@ -26,10 +26,26 @@ jobs:
     defaults:
       run:
         working-directory: backend
+    # A throwaway PostgreSQL for the database tests. It exists only during this job, so the password is not a secret.
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: throwaway
+          POSTGRES_DB: bharpai_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgresql://postgres:throwaway@localhost:5432/bharpai_test
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0          # also fetches the tags: tests read phase2-results and rules-first-results
+          fetch-depth: 0          # also fetches the tags: tests read phase2-results, rules-first-results and attack-test-results
 
       - uses: actions/setup-python@v7
         with:

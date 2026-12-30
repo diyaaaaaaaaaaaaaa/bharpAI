@@ -1,0 +1,632 @@
+"""
+The case database (case_tables.py, case_store.py, case_runner.py, migrations/), on a real PostgreSQL.
+
+The tests need TEST_DATABASE_URL. Without it they are skipped with a message, except in GitHub Actions, where they fail.
+Each run works in a schema of its own, with a random name, and deletes it at the end. No other table is touched.
+Only fake models and simulated actions are used.
+"""
+import copy
+import dataclasses
+import json
+import os
+import subprocess
+import sys
+import uuid
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+from unittest.mock import patch
+
+import pytest
+import sqlalchemy as sa
+from alembic import command
+from alembic.autogenerate import compare_metadata
+from alembic.config import Config
+from alembic.migration import MigrationContext
+from google.genai import types
+
+import agent
+import case_runner
+import case_store
+import case_tables
+import checkout_trigger
+import engine
+import payment_agent
+import rules_first_cases as rf
+import rules_first_score as score
+import sim
+from case_store import CaseRefused, CaseStore, connect
+from case_tables import case_steps, cases
+from checkout_trigger import CheckoutCase, CheckoutSession
+from conftest import require_tag
+from fake_llm import make_checkout_case, make_payment_case
+from rebuild_rules_first import CHATGPT, CLAUDE, SAVED_DIR
+
+HERE = Path(__file__).resolve().parent
+MESSY = "txn no resp frm host 0x3F"
+NOW = datetime(2026, 12, 30, 10, 0, tzinfo=timezone.utc)
+
+
+# ---- the database of one test run ---------------------------------------------------------------------------------
+
+def _problem() -> str | None:
+    """Why the database tests cannot run here, or None. The address is never repeated: it holds a password."""
+    url = os.environ.get("TEST_DATABASE_URL")
+    if not url:
+        return "the database tests need PostgreSQL: set TEST_DATABASE_URL to an empty test database"
+    if sa.make_url(url).host not in ("localhost", "127.0.0.1", "::1"):
+        return "TEST_DATABASE_URL must be on this computer"
+    try:
+        with connect(url).connect():
+            return None
+    except sa.exc.OperationalError:
+        return "PostgreSQL did not answer at TEST_DATABASE_URL (is it running, and is the password right?)"
+
+
+@pytest.fixture(scope="module")
+def schema():
+    require_tag(_problem(), os.environ)         # skips here, fails in CI
+    name = f"test_{uuid.uuid4().hex[:12]}"
+    admin = connect(os.environ["TEST_DATABASE_URL"])
+    with admin.begin() as db:
+        db.execute(sa.text(f"CREATE SCHEMA {name}"))
+    yield name
+    with admin.begin() as db:
+        db.execute(sa.text(f"DROP SCHEMA {name} CASCADE"))
+    admin.dispose()
+
+
+def _alembic(database: sa.Engine, *steps: tuple[Any, str]) -> None:
+    config = Config(str(HERE / "alembic.ini"))
+    for step, target in steps:
+        with database.connect() as connection:
+            config.attributes["connection"] = connection
+            step(config, target)
+            connection.commit()
+
+
+@pytest.fixture
+def database(schema):
+    """Empty tables, made by the migrations."""
+    found = connect(os.environ["TEST_DATABASE_URL"], schema)
+    with found.begin() as db:
+        db.execute(sa.text(f"DROP SCHEMA {schema} CASCADE"))
+        db.execute(sa.text(f"CREATE SCHEMA {schema}"))
+    _alembic(found, (command.upgrade, "head"))
+    yield found
+    found.dispose()
+
+
+@pytest.fixture
+def store(database):
+    return CaseStore(database)
+
+
+def _tables(database: sa.Engine) -> set[str]:
+    return set(sa.inspect(database).get_table_names())
+
+
+def _rows(database: sa.Engine, table: sa.Table = case_steps) -> list[dict[str, Any]]:
+    with database.begin() as db:
+        return [dict(r) for r in db.execute(sa.select(table).order_by(table.c.id)).mappings()]
+
+
+def reply(text: str, calls: list[tuple[str, dict]]) -> Any:
+    """One fake model reply, with any number of calls."""
+    parts = [types.Part.from_text(text=text)] if text else []
+    parts += [types.Part.from_function_call(name=name, args=args) for name, args in calls]
+    return SimpleNamespace(text=text, function_calls=[SimpleNamespace(name=n, args=dict(a)) for n, a in calls],
+                           candidates=[SimpleNamespace(content=types.Content(role="model", parts=parts))])
+
+
+def _says(*replies: Any) -> Any:
+    """A fake model that gives these replies in order."""
+    left = list(replies)
+    return patch.object(engine, "call_with_retry", lambda *_args, **_kwargs: left.pop(0))
+
+
+def _luck(value: float) -> Any:
+    return patch.object(sim, "draw", lambda *_: value)
+
+
+FAIL, WORK = 0.999999, 0.0
+
+
+def _payment(amount: Any = 1500.0, response: str = "network_timeout") -> Any:
+    case = make_payment_case(gateway_response=response, amount=amount)
+    case.transaction.customer_name, case.transaction.payment_method = "Test Person", "UPI"
+    case.transaction.created_at = "2026-12-29T18:30:00.000001+05:30"
+    return case
+
+
+def _same(loaded: Any, ran: Any) -> bool:
+    """The same case. The payment time is the same moment, but it comes back in UTC."""
+    mine, theirs = dataclasses.asdict(loaded), copy.deepcopy(dataclasses.asdict(ran))
+    if "transaction" in theirs:
+        moment = theirs["transaction"]["created_at"]
+        theirs["transaction"]["created_at"] = case_store._iso(case_store._utc(moment))
+    assert mine == theirs
+    return True
+
+
+# ---- save and load ------------------------------------------------------------------------------------------------
+
+def _discount(percent: int) -> Any:
+    return reply("A discount may help.", [("offer_discount_code", {"percent_off": percent})])
+
+
+REMIND = reply("", [("send_cart_reminder", {"channel": "email", "template_id": "CART_REMINDER"})])
+STOP = reply("", [("mark_unresolved", {"reason": "Nothing more to try."})])
+
+
+@pytest.mark.parametrize("name, luck, status", [
+    ("recovered", WORK, "resolved"), ("every step failed", FAIL, "unresolved"), ("held", FAIL, "pending_approval"),
+    ("messy", FAIL, None), ("asked twice", FAIL, "escalated"), ("no key", FAIL, "error"),
+])
+def test_a_payment_case_comes_back_with_its_full_history(store, name, luck, status):
+    case = _payment(9000 if name == "held" else 1234.56,
+                    "network_timeout" if name in ("recovered", "every step failed", "held") else MESSY)
+    client = None if name == "no key" else object()
+    answers = {"messy": [reply("", [("name_cause", {"cause": "insufficient_funds"})])],
+               "asked twice": [reply("I am not sure.", []), reply("", [("name_cause", {"cause": "refund"})])]}
+    with _luck(luck), _says(*answers.get(name, [])):
+        case_id = case_runner.run_payment(store, client, case)
+    saved = store.load(case_id)
+    assert _same(saved.case, case) and saved.unfinished is None and case.trail
+    assert status in (None, case.status) and case.status != "open"
+    if name == "no key":
+        assert "gemini_key_missing" in saved.case.close_reason
+
+
+@pytest.mark.parametrize("cart, luck, answers, status", [
+    (2000.0, WORK, [REMIND], "resolved"),
+    (2000.1, FAIL, [REMIND, REMIND, _discount(10), STOP], "unresolved"),              # the second reminder is blocked
+    (5999.99, FAIL, [_discount(15)], "pending_approval"),                             # a discount of Rs 900: blocked
+    (4000.55, FAIL, [_discount(10)], "pending_approval"),                             # Rs 400.06: held
+    (2000.0, FAIL, [reply("", [("offer_discount_code", {"percent_off": "x"})]),       # invalid, then one extra call
+                    reply("Two.", [("send_retarget_ad", {"platform": "meta"}), ("mark_unresolved", {"reason": "x"})]),
+                    STOP], "unresolved"),
+])
+def test_a_checkout_case_comes_back_with_its_full_history(store, cart, luck, answers, status):
+    case = make_checkout_case(cart_value=cart)
+    if cart == 5999.99:
+        answers, status = [*answers, STOP], "unresolved"
+    with _luck(luck), _says(*answers):
+        case_id = case_runner.run_checkout(store, object(), case)
+    assert case.status == status and _same(store.load(case_id).case, case)
+
+
+def test_what_was_suggested_who_decided_and_what_happened_can_be_read(store, database):
+    with _luck(FAIL), _says(reply("", [("name_cause", {"cause": "insufficient_funds"})])):
+        case_runner.run_payment(store, object(), _payment(1500, MESSY))
+        case_runner.run_payment(store, None, _payment(9000))
+    actions = [r for r in _rows(database) if r["kind"] == "action"]
+    first, held = actions[0], actions[-1]
+    assert (first["decided_by"], first["cause"], first["cause_from"], first["outcome"]) == (
+        "rule", "insufficient_funds", "model", "executed")
+    assert first["input"] and first["result"]["status"] and first["started_at"] <= first["happened_at"]
+    assert (held["outcome"], held["held_paise"], held["started_at"], held["result"]) == (
+        "pending_approval", 900_000, None, None)
+
+
+def test_an_unknown_case_is_not_found(store):
+    with pytest.raises(KeyError):
+        store.load(1)
+
+
+def test_the_cases_waiting_for_a_person_are_found_with_an_index(store, database):
+    with _luck(WORK):
+        case_runner.run_payment(store, None, _payment(1500))
+        held = case_runner.run_payment(store, None, _payment(9000))
+    with _luck(FAIL), _says(reply("", [("name_cause", {"cause": "unclear"})])):
+        escalated = case_runner.run_payment(store, object(), _payment(1500, MESSY))
+    assert store.waiting_for_a_person() == [held, escalated]
+    asked: list[str] = []
+    sa.event.listen(database, "before_cursor_execute", lambda *a: asked.append(a[2]))
+    store.waiting_for_a_person()
+    query = asked[-1]
+    with database.begin() as db:
+        db.execute(sa.text("SET LOCAL enable_seqscan = off"))
+        plan = "\n".join(db.scalars(sa.text("EXPLAIN " + query)))
+    assert "cases_waiting_for_a_person" in plan
+
+
+# ---- exact values -------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("rupees, paise", [
+    (0.01, 1), (0.29, 29), (1.1, 110), (1234.56, 123456), (4851.52, 485152), (8000, 800000), (9999999.99, 999999999)])
+def test_money_is_exact_paise_and_comes_back_as_the_same_number(rupees, paise):
+    assert case_store.to_paise(rupees) == paise and case_store.to_rupees(paise) == rupees
+
+
+def test_every_price_up_to_20000_rupees_survives():
+    assert all(case_store.to_paise(p / 100) == p for p in range(1, 2_000_001, 7))
+
+
+@pytest.mark.parametrize("bad", [
+    10.005, 0, -5, float("nan"), float("inf"), None, "100", True])
+def test_a_case_with_a_bad_amount_is_not_started(store, database, bad):
+    spy: list[str] = []
+    with patch.object(agent, "execute_tool", lambda name, *_: spy.append(name)), pytest.raises(CaseRefused):
+        case_runner.run_payment(store, None, _payment(bad))
+    assert spy == [] and _rows(database, cases) == []
+
+
+@pytest.mark.parametrize("field, bad", [
+    ("gateway_response", "a\x00b"), ("gateway_response", None), ("gateway_response", "x" * 2001), ("customer_id", 5),
+    ("created_at", "yesterday"), ("created_at", "2026-12-30T10:00:00")])
+def test_a_case_that_cannot_be_saved_exactly_is_refused_without_repeating_it(store, database, field, bad):
+    case = _payment()
+    setattr(case.transaction, field, bad)
+    with pytest.raises(CaseRefused) as problem:
+        case_runner.run_payment(store, None, case)
+    assert str(bad) not in str(problem.value) and _rows(database, cases) == []
+
+
+def test_times_are_saved_in_utc(store, database):
+    with _luck(WORK):
+        case_id = case_runner.run_payment(store, None, _payment())
+    [row] = _rows(database, cases)
+    assert row["failed_at"] == datetime(2026, 12, 29, 13, 0, 0, 1, tzinfo=timezone.utc)
+    assert row["failed_at"].utcoffset() == row["created_at"].utcoffset() == timedelta(0)
+    assert store.load(case_id).case.transaction.created_at == "2026-12-29T13:00:00.000001+00:00"
+
+
+def test_a_case_that_already_ran_is_not_started_again(store, database):
+    case = _payment()
+    with _luck(FAIL):
+        case_runner.run_payment(store, None, case)
+    with pytest.raises(CaseRefused):
+        case_runner.run_payment(store, None, case)
+    assert len(_rows(database, cases)) == 1
+
+
+# ---- the database refuses bad data --------------------------------------------------------------------------------
+
+CASE = {"kind": "payment", "reference": "T1", "customer_id": "C1", "amount_paise": 100, "status": "open",
+        "close_reason": "", "gateway_response": "x", "customer_name": "", "payment_method": ""}
+CART = {"gateway_response": None, "customer_name": None, "payment_method": None, "kind": "checkout",
+        "drop_off_stage": "x", "device_type": "x", "minutes_since_dropoff": 1, "session_signal": ""}
+RAN = {"position": 1, "kind": "action", "turn": 1, "happened_at": NOW, "started_at": NOW, "decided_by": "rule",
+       "action": "retry_payment", "input": {}, "outcome": "executed", "reason": "", "result": {"status": "failed"}}
+HELD = RAN | {"outcome": "pending_approval", "result": None, "started_at": None, "held_paise": 5}
+TOLD = {"position": 1, "kind": "reasoning", "turn": 1, "happened_at": NOW, "decided_by": "model", "reasoning": "x",
+        "reasoning_cut": False}
+
+
+@pytest.mark.parametrize("change", [{}, CART])
+def test_the_database_takes_a_good_case(database, change):
+    with database.begin() as db:
+        db.execute(sa.insert(cases).values(**CASE | change))
+
+
+@pytest.mark.parametrize("change", [
+    {"amount_paise": -100}, {"amount_paise": 0}, {"amount_paise": None}, {"status": "done"}, {"status": None},
+    {"kind": "refund"}, {"reference": ""}, {"customer_id": None}, {"gateway_response": None},
+    {"gateway_response": "x" * 2001}, {"kind": "checkout"}, {"drop_off_stage": "x"}, CART | {"device_type": None},
+    CART | {"failed_at": NOW}], ids=str)
+def test_the_database_refuses_a_bad_case(database, change):
+    with pytest.raises(sa.exc.IntegrityError), database.begin() as db:
+        db.execute(sa.insert(cases).values(**CASE | change))
+
+
+@pytest.mark.parametrize("step", [RAN, HELD, TOLD, RAN | {"cause": "x", "cause_from": "code"}])
+def test_the_database_takes_a_good_step(database, step):
+    with database.begin() as db:
+        case_id = db.scalar(sa.insert(cases).values(**CASE).returning(cases.c.id))
+        db.execute(sa.insert(case_steps).values(case_id=case_id, **step))
+
+
+@pytest.mark.parametrize("step", [
+    RAN | {"outcome": "maybe"}, RAN | {"decided_by": "someone"}, RAN | {"decided_by": None}, RAN | {"result": None},
+    RAN | {"started_at": None}, RAN | {"input": None}, RAN | {"action": ""}, RAN | {"position": 0},
+    RAN | {"cause": "x"}, RAN | {"cause_from": "code"}, RAN | {"cause": "x", "cause_from": "guess"},
+    RAN | {"held_paise": 5}, RAN | {"reasoning": "x"}, RAN | {"kind": "error"}, RAN | {"kind": "note"},
+    RAN | {"outcome": "blocked"}, HELD | {"held_paise": None}, HELD | {"held_paise": -5}, HELD | {"started_at": NOW},
+    TOLD | {"action": "x"}, TOLD | {"reasoning": None},
+    {"position": 1, "kind": "error", "turn": 1, "happened_at": NOW}], ids=str)
+def test_the_database_refuses_a_bad_step(database, step):
+    with database.begin() as db:
+        case_id = db.scalar(sa.insert(cases).values(**CASE).returning(cases.c.id))
+    with pytest.raises(sa.exc.IntegrityError), database.begin() as db:
+        db.execute(sa.insert(case_steps).values(case_id=case_id, **step))
+
+
+def test_the_database_refuses_a_step_without_a_case_and_a_case_that_loses_its_steps(database):
+    with pytest.raises(sa.exc.IntegrityError), database.begin() as db:
+        db.execute(sa.insert(case_steps).values(case_id=999, **RAN))
+    with database.begin() as db:
+        case_id = db.scalar(sa.insert(cases).values(**CASE).returning(cases.c.id))
+        db.execute(sa.insert(case_steps).values(case_id=case_id, **RAN))
+    with pytest.raises(sa.exc.IntegrityError), database.begin() as db:
+        db.execute(sa.delete(cases))
+
+
+def test_the_database_refuses_two_unfinished_actions_or_two_steps_in_one_place(database):
+    started = RAN | {"outcome": "started", "result": None}
+    with database.begin() as db:
+        case_id = db.scalar(sa.insert(cases).values(**CASE).returning(cases.c.id))
+        db.execute(sa.insert(case_steps).values(case_id=case_id, **started))
+    for second in (started | {"position": 2}, RAN):
+        with pytest.raises(sa.exc.IntegrityError), database.begin() as db:
+            db.execute(sa.insert(case_steps).values(case_id=case_id, **second))
+
+
+# ---- a stop halfway -----------------------------------------------------------------------------------------------
+
+# A program of its own. It is killed for real (os._exit) while its second action runs.
+KILLED = """
+import os, sys
+import agent, case_runner, sim
+from case_store import CaseStore, connect
+from fake_llm import make_payment_case
+real, runs = agent.execute_tool, []
+def execute(name, args, case):
+    runs.append(name)
+    if len(runs) == 2:
+        os._exit(9)
+    return real(name, args, case)
+agent.execute_tool, sim.draw = execute, lambda *_: 0.999999
+store = CaseStore(connect(os.environ["TEST_DATABASE_URL"], sys.argv[1]))
+case_runner.run_payment(store, None, make_payment_case(gateway_response="network_timeout", amount=1500.0))
+"""
+
+
+def test_after_a_crash_the_earlier_steps_are_still_there(schema, database, store):
+    done = subprocess.run([sys.executable, "-c", KILLED, schema], cwd=HERE, capture_output=True, text=True,
+                          env=os.environ | {"PYTHONUTF8": "1"})
+    assert done.returncode == 9, done.stderr
+    [row] = _rows(database, cases)
+    saved = store.load(row["id"])                                       # a new program, with a new connection
+    assert saved.case.status == "open"
+    assert [(e["action"], e["outcome"], e["result"]) for e in saved.case.trail] == [
+        ("retry_payment", "executed", "failed")]
+    # The action that was running is not called a failure and not called done. It counts against the limits.
+    assert saved.unfinished is not None and saved.unfinished["action"] == "retry_payment"
+    assert saved.case.attempts_made == 2
+    with pytest.raises(CaseRefused):                                    # and nothing here continues such a case
+        case_runner.run_payment(store, None, saved.case)
+
+
+def test_an_action_that_crashes_stays_unknown(store):
+    def crash(*_: Any) -> Any:
+        raise RuntimeError("card 4111 1111 1111 1111")
+
+    case = _payment()
+    with patch.object(agent, "execute_tool", crash):
+        case_id = case_runner.run_payment(store, None, case)
+    saved = store.load(case_id)
+    assert saved.case.status == "error" and saved.unfinished is not None
+    assert [e["kind"] for e in saved.case.trail] == ["error"] and "4111" not in str(saved)
+
+
+# ---- the database fails: nothing more runs ------------------------------------------------------------------------
+
+def _break(database: sa.Engine) -> None:
+    with database.begin() as db:
+        db.execute(sa.text("ALTER TABLE case_steps RENAME TO gone"))
+
+
+def test_with_no_database_nothing_starts():
+    spy: list[str] = []
+    nobody = CaseStore(connect("postgresql://user:hidden-word@127.0.0.1:1/none"))
+    with patch.object(payment_agent, "run_case", lambda *_: spy.append("the agent started")), pytest.raises(
+            engine.NotSaved) as problem:
+        case_runner.run_payment(nobody, None, _payment())
+    assert spy == [] and "hidden-word" not in str(problem.value)
+
+
+@pytest.mark.parametrize("kind", ["payment", "checkout"])
+def test_a_database_failure_before_an_action_means_it_does_not_run(store, database, kind):
+    """The case is saved, then the table disappears while the model is thinking."""
+    spy: list[str] = []
+
+    def think(*_args: Any, **_kwargs: Any) -> Any:
+        _break(database)
+        return reply("", [("name_cause", {"cause": "card_declined"})]) if kind == "payment" else REMIND
+
+    with patch.object(engine, "call_with_retry", think), pytest.raises(engine.NotSaved), \
+            patch.object(agent, "execute_tool", lambda name, *_: spy.append(name)), \
+            patch.object(checkout_trigger, "execute_checkout_action", lambda name, *_: spy.append(name)):
+        if kind == "payment":
+            case_runner.run_payment(store, object(), _payment(1500, MESSY))
+        else:
+            case_runner.run_checkout(store, object(), make_checkout_case())
+    assert spy == [] and [r["status"] for r in _rows(database, cases)] == ["open"]
+
+
+def test_a_database_failure_while_an_action_runs_stops_the_next_one(store, database):
+    runs: list[str] = []
+
+    def execute(name: str, args: dict, case: Any) -> dict:
+        runs.append(name)
+        _break(database)
+        return {"status": "failed", "delay_minutes": args["delay_minutes"]}
+
+    with patch.object(agent, "execute_tool", execute), pytest.raises(engine.NotSaved):
+        case_runner.run_payment(store, None, _payment())
+    assert runs == ["retry_payment"]                                    # a timeout allows 3: the other 2 never ran
+    with database.begin() as db:
+        db.execute(sa.text("ALTER TABLE gone RENAME TO case_steps"))
+    saved = store.load(_rows(database, cases)[0]["id"])
+    assert saved.unfinished is not None and saved.case.trail == [] and saved.case.status == "open"
+
+
+def test_no_action_runs_on_a_case_that_was_closed_in_the_database(store, database):
+    case, spy = _payment(), []
+    recorder = store.create(case)
+    with database.begin() as db:
+        db.execute(sa.update(cases).values(status="escalated"))
+    with patch.object(agent, "execute_tool", lambda name, *_: spy.append(name)), pytest.raises(engine.NotSaved):
+        payment_agent.run_case(None, case, recorder)
+    assert spy == []
+
+
+def test_after_one_failure_a_recorder_never_saves_again(store, database):
+    case = _payment()
+    recorder = store.create(case)
+    _break(database)
+    with pytest.raises(engine.NotSaved) as problem:
+        recorder.starting(case, 1, "retry_payment", {"delay_minutes": 5}, {})
+    assert "retry_payment" not in str(problem.value)                    # what was in the row is never repeated
+    with database.begin() as db:
+        db.execute(sa.text("ALTER TABLE gone RENAME TO case_steps"))
+    with pytest.raises(engine.NotSaved):
+        recorder.save(case)
+    with pytest.raises(engine.NotSaved):
+        store.create(_payment()).save(case)                             # and never another case
+
+
+def test_an_error_never_repeats_the_customer_data_in_the_row(store):
+    """PostgreSQL answers a refused row with "Failing row contains (...)": the whole row."""
+    case = _payment()
+    recorder = store.create(case)
+    case.status = "nonsense"
+    with pytest.raises(engine.NotSaved) as problem:
+        recorder.save(case)
+    assert "IntegrityError" in str(problem.value) and "Test Person" not in str(problem.value)
+    assert problem.value.__suppress_context__                           # so a printed traceback does not show it either
+
+
+# ---- migrations ---------------------------------------------------------------------------------------------------
+
+def test_migrations_work_on_an_empty_database_and_can_be_undone_and_applied_again(database):
+    tables = {"cases", "case_steps", "alembic_version"}
+    assert _tables(database) == tables
+    _alembic(database, (command.downgrade, "base"))
+    assert _tables(database) == {"alembic_version"}
+    _alembic(database, (command.upgrade, "head"))
+    assert _tables(database) == tables
+    with _luck(WORK):
+        assert CaseStore(database).load(case_runner.run_payment(CaseStore(database), None, _payment()))
+
+
+def test_the_code_and_the_migrations_describe_the_same_tables(database):
+    with database.connect() as connection:
+        context = MigrationContext.configure(connection, opts={"compare_type": True})
+        assert compare_metadata(context, case_tables.metadata) == []
+
+
+# ---- nothing secret is saved --------------------------------------------------------------------------------------
+
+def test_no_key_prompt_or_discount_code_is_saved(store, database, monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "AIza-not-a-real-key")
+    with _luck(FAIL), _says(reply("", [("name_cause", {"cause": "bank_server_error"})]), _discount(5), STOP):
+        case_runner.run_payment(store, object(), _payment(1500, MESSY))
+        case_runner.run_checkout(store, object(), make_checkout_case(cart_value=2000.0))
+    text = json.dumps([_rows(database, cases), _rows(database)], default=str)
+    assert "offer_discount_code" in text and "AIza" not in text
+    code = next(r["result"]["code"] for r in _rows(database) if r["action"] == "offer_discount_code")
+    assert "*" in code
+    for prompt in (payment_agent.rules_first.CAUSE_CONFIG.system_instruction, checkout_trigger.CHECKOUT_SYSTEM_PROMPT):
+        assert not [line for line in str(prompt).splitlines() if len(line) > 30 and line in text]
+
+
+# ---- the agents decide as before ----------------------------------------------------------------------------------
+
+def _without_times(case: Any) -> dict[str, Any]:
+    found = dataclasses.asdict(case)
+    return {**found, "trail": [{k: v for k, v in e.items() if k != "time"} for e in found["trail"]]}
+
+
+def test_the_payment_agent_gives_the_same_results_with_a_database_on_the_160_saved_cases(store):
+    """Without a database it is compared with the tested version in test_payment_agent.py."""
+    record = rf.read_freeze()
+    assert record is not None
+    test = rf.build(SAVED_DIR / CLAUDE, SAVED_DIR / CHATGPT)
+    rows = score.reply_rows([json.loads(line) for line in (SAVED_DIR / "rules_first" / "replies.jsonl").read_text(
+        encoding="utf-8").split("\n") if line])
+    for case in test.cases:
+        done = []
+        for saved in (False, True):
+            replay = score.Replay(rows, score.unit_key(record["id"], "B", case.id))
+            fresh = case.fresh()
+            with sim.seeded(rf.LUCK_SEED), patch.object(
+                    engine, "call_with_retry", lambda c, contents, config, replay=replay, **_: replay(
+                        c, contents, config)), \
+                    patch.object(agent, "execute_tool", rf.simulator(test.answers[case.id].cause)):
+                if saved:
+                    assert _same(store.load(case_runner.run_payment(store, object(), fresh)).case, fresh)
+                else:
+                    payment_agent.run_case(object(), fresh)
+            done.append(_without_times(fresh))
+        assert done[0] == done[1], case.id
+    assert len(test.cases) == 160
+
+
+def test_the_checkout_agent_gives_the_same_results_with_a_database_on_the_40_saved_cases(store):
+    """The saved proposals are given again, and the results must be those in checkout_results.json. That file leaves out
+    the reason the model gave for closing a case, so a stand-in is used for it."""
+    data = json.loads((HERE / "checkout_results.json").read_text(encoding="utf-8"))["cases"]
+    for old in data:
+        for entry in old["trail"]:
+            if entry.get("action") in ("mark_unresolved", "escalate_to_human"):
+                entry["input"] = {"reason": "left out of the file"}
+        turns: dict[int, list[Any]] = {}
+        for entry in old["trail"]:
+            turns.setdefault(entry["turn"], []).append(entry)
+        ran = [e for e in old["trail"] if e.get("outcome") == "executed"]
+        assert not [e for e in old["trail"] if e.get("outcome") in ("invalid", "skipped")]
+        answers = [reply("".join(e.get("text", "") for e in turn),
+                         [(e["action"], e["input"]) for e in turn if e["kind"] == "action"]) for turn in turns.values()]
+        results = [e["result"] for e in ran]
+
+        def execute(name: str, args: dict, case: Any, results: list[str] = results) -> dict:
+            return {"status": results.pop(0)}
+
+        case = CheckoutCase(CheckoutSession(old["session_id"], old["customer_id"], old["cart_value"],
+                                            old["drop_off_stage"], "mobile", 5, old["session_signal"]))
+        with patch.object(checkout_trigger, "execute_checkout_action", execute), _says(*answers, reply("", [])):
+            case_id = case_runner.run_checkout(store, object(), case)
+        loaded = store.load(case_id).case
+        assert _same(loaded, case) and results == []
+        assert loaded.status == old["status"] and loaded.approval_flags == old["approval_flags"]
+        mine, theirs = ([(e["action"], e["input"], e["outcome"], e["result"]) for e in trail if e["kind"] == "action"]
+                        for trail in (loaded.trail, old["trail"]))
+        assert mine == theirs
+    assert len(data) == 40
+
+
+# ---- these need no database ---------------------------------------------------------------------------------------
+
+def test_the_agents_and_the_evaluation_tools_never_load_the_database_code():
+    code = ("import attack_test, baselines, build_dashboard, evaluate, final_report, live_test, main, "
+            "rebuild_attack_test, rebuild_rules_first, rules_first_test, api, sys; "
+            "print([m for m in ('sqlalchemy', 'psycopg', 'alembic', 'case_store', 'case_tables') if m in sys.modules])")
+    env = {k: v for k, v in os.environ.items() if k not in ("DATABASE_URL", "TEST_DATABASE_URL")}
+    done = subprocess.run([sys.executable, "-c", code], cwd=HERE, capture_output=True, text=True, env=env)
+    assert done.stdout.strip() == "[]", done.stderr
+
+
+@pytest.mark.parametrize("url", [None, "", "not an address secret-word", "mysql://u:secret-word@localhost/x"])
+def test_a_missing_or_wrong_address_is_refused_without_repeating_it(monkeypatch, url):
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    with pytest.raises(case_store.DatabaseNotSetUp) as problem:
+        connect(url)
+    assert "secret-word" not in str(problem.value)
+
+
+def test_the_address_is_read_from_the_environment(monkeypatch):
+    monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@localhost:5432/x")
+    assert connect().url.database == "x"
+
+
+@pytest.mark.parametrize("ci, expected", [("true", pytest.fail.Exception), ("", pytest.skip.Exception)])
+def test_a_missing_database_skips_here_but_fails_in_github_actions(monkeypatch, ci, expected):
+    monkeypatch.delenv("TEST_DATABASE_URL", raising=False)
+    with pytest.raises(expected, match="set TEST_DATABASE_URL"):
+        require_tag(_problem(), {"CI": ci})
+
+
+def test_a_recorder_that_fails_stops_the_engine_before_the_action():
+    """The engine's own promise, with no database at all."""
+    spy: list[str] = []
+
+    def refuse(*_: Any) -> None:
+        raise engine.NotSaved("no")
+
+    recorder: Any = SimpleNamespace(starting=refuse, save=lambda *_: None)
+    with patch.object(agent, "execute_tool", lambda name, *_: spy.append(name)), pytest.raises(engine.NotSaved):
+        payment_agent.run_case(None, _payment(), recorder)
+    assert spy == []
