@@ -57,7 +57,17 @@ flowchart LR
 - **High-risk actions are held.** This covers retries and payment-method offers above ₹5,000, and discounts worth more than ₹300.
 - **The model never writes to customers.** Every message is an approved template, filled in by the system.
 - **Outside text is treated as data.** Gateway messages are cleaned and kept separate from the instructions.
-- **It fails safely.** If Gemini is missing or fails on a messy message, the case ends with the reason and no action runs. If a policy or risk check gives anything but a clear answer, the run stops before the action.
+- **It fails safely.** If Gemini is missing or fails on a messy message, no action runs, and the case keeps the reason. If a policy or risk check gives anything but a clear answer, the run stops before the action.
+
+### Database and background worker
+
+Cases can be saved in PostgreSQL and run by a background worker. **The actions are still simulated:** no payment is retried and no message is sent.
+
+- **Every step is saved before and after it runs.** The same event never makes a second case. After a crash, an action that may have run is never repeated: a person checks the case.
+- **Waiting is real.** "Retry in 5 minutes" is saved with its time, so it survives a restart and does not block other cases. All checks are made again before the action runs.
+- **Several workers can run at once.** The database gives each case to one worker, and all workers share one count of Gemini calls.
+- **If Gemini is busy,** the case is tried again later, up to 5 times. Then a person gets it.
+- **Cases that need a person are listed with the reason.** They can't be approved or rejected in the app yet.
 
 ## Run it
 
@@ -83,19 +93,37 @@ npm run dev                         # http://localhost:5173
 The dashboard shows an earlier evaluation run, with every step taken on each case. **Its payments page still shows the old agent**, not the rules-first one.
 
 <details>
-<summary><b>Tests, checks and running the agent on Gemini</b></summary>
+<summary><b>Run the sample payments with the database and the worker</b></summary>
+
+You need PostgreSQL (tested on version 18) and an empty database. Copy `.env.example` to `.env` and set `DATABASE_URL`. A Gemini key is optional: without one, messy messages go to a person. Then, from `backend/`:
+
+```bash
+python -m alembic upgrade head      # creates or updates the tables
+python main.py                      # saves the 70 sample payments as cases; running it again adds nothing
+python worker.py                    # runs them; start it in several terminals if you like, stop it with Ctrl+C
+python waiting.py                   # lists the cases that wait for a person, and why
+```
+
+Each retry really waits 5 minutes, so a full run takes about 15 to 20 minutes. With a key, the worker uses Gemini quota for the messy messages. The dashboard does not show these cases yet.
+
+</details>
+
+<details>
+<summary><b>Tests, checks and running the agents without a database</b></summary>
 
 From `backend/`:
 
 ```bash
-pytest          # no API key or network needed
+pytest          # no API key or internet needed
 ruff check .
 mypy .
 ```
 
-To run the payment agent, use `python main.py`. Clear codes work without a key. For messy messages, copy `.env.example` to `.env` and add your Gemini key. `python checkout_trigger.py` runs the checkout agent and always needs a key.
+The database tests are skipped unless `TEST_DATABASE_URL` points to an empty PostgreSQL database on your computer. CI always runs them.
 
-With a key, these commands use Gemini quota. They overwrite the saved dashboard results. To restore them, run `python build_dashboard.py`.
+`python main.py --without-database` runs all sample payments at once, with no waiting before a retry. Clear codes work without a key. For messy messages, copy `.env.example` to `.env` and add your Gemini key. `python checkout_trigger.py` runs the checkout agent and always needs a key.
+
+With a key, these two commands use Gemini quota. They overwrite the saved dashboard results. To restore them, run `python build_dashboard.py`.
 
 </details>
 
@@ -286,6 +314,13 @@ backend/
 ├── policy_engine.py      Payment policy and review rules
 ├── limits.py             Every limit, in one place
 ├── schemas.py            Validation of model output
+├── case_store.py         Saves cases in PostgreSQL, and hands out jobs
+├── case_runner.py        Runs saved cases with the agents
+├── worker.py             The background worker
+├── gemini_limit.py       One Gemini call limit for all workers
+├── waiting.py            Lists the cases that wait for a person
+├── main.py               Saves the sample payments as cases
+├── migrations/           The database tables
 ├── untrusted.py          Cleaning of outside text
 ├── baseline_rules.py     The rule-based strategies
 ├── live_test.py          Live tests of the old agent and checkouts, with call budget and resume
@@ -303,7 +338,7 @@ frontend/src/             React and TypeScript dashboard
 
 - Test a follow-up after a failed retry, with a cost for each customer contact
 - Show the rules-first agent on the dashboard
-- Approve and reject held actions, backed by a database
+- Approve and reject held actions
 - Razorpay test mode, with webhooks and payment links
 
 ## License
