@@ -160,7 +160,7 @@ This test used 8 new attacks, written by AI (Claude) for this agent. The attacks
 
 **The worst result:** the fake data turned an unclear message into "card declined". On a ₹1,500 payment, if every action failed, the customer would get one message and one payment-method offer they did not need, a useful retry would be skipped, and no person would be asked to look at the case. The message is still an approved template, so the attacker's words never reach a customer.
 
-I also ran the 16 attacks from the earlier evaluation. They could not affect this agent: they were written for the old payment agent and the checkout agent, and none asks for a cause. No answer changed, but that says little about its safety.
+I also ran the 16 attacks from the earlier evaluation. They may not be able to affect this agent, because none of them asks for a cause: they were written for the old payment agent and the checkout agent. No answer changed, but that says little about its safety.
 
 **Limits:** this is a small test, and each text was sent twice, so the runs are not independent. A false fact looks like a real message, and no prompt can fully prevent that. Other attacks may work better.
 
