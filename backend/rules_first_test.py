@@ -93,7 +93,7 @@ def dev_jobs(csv_path: Path | str) -> list[Job]:
 # ---- running -----------------------------------------------------------------------------------------------------
 
 def _files(ctx: live_test.Context) -> tuple[ReplyStore, RunLog]:
-    folder = ctx.runs_dir / FOLDER
+    folder = ctx.runs_dir / (ctx.folder or FOLDER)      # attack_test.py uses this runner with its own folder
     return ReplyStore(folder / "replies.jsonl", ctx.scrubber), RunLog(folder / "runs.jsonl", ctx.scrubber)
 
 
@@ -145,7 +145,8 @@ def _run_job(ctx: live_test.Context, job: Job, client: Any, budget: Budget, stor
     return caller
 
 
-def _send(ctx: live_test.Context, jobs: list[Job], cap_extra: int, calls_left: int | None = None) -> tuple[int, int]:
+def _send(ctx: live_test.Context, jobs: list[Job], cap_extra: int, calls_left: int | None = None,
+          call_cap: int = DEV_CALLS) -> tuple[int, int]:
     """Run every unfinished job, with at most `calls_left` calls if given. Returns (exit code, calls sent).
     Says nothing about any answer."""
     before = _statuses(ctx)
@@ -158,7 +159,7 @@ def _send(ctx: live_test.Context, jobs: list[Job], cap_extra: int, calls_left: i
         ctx.say("Nothing to send." if skipped else "Everything is already finished. Nothing to send.")
         return (EXIT_INCOMPLETE if skipped else EXIT_OK), 0
     if calls_left is not None and calls_left <= 0:
-        ctx.say(f"All {DEV_CALLS} calls of this check are used. Nothing was sent.")
+        ctx.say(f"All {call_cap} calls of this check are used. Nothing was sent.")
         return EXIT_BUDGET, 0
     try:
         key = live_store.load_api_key(ctx.args.env_file, ctx.env)
@@ -211,7 +212,7 @@ def _send_locked(ctx: live_test.Context, todo: list[Job], total: int, most: int,
             break
         except BudgetStop as stop:
             ctx.say(f"Stopped by our own limit: {stop.reason} ({stop})."
-                    + ("" if stop.reason == "stage_cap" and job.unit.stage == "rf-dev"
+                    + ("" if stop.reason == "stage_cap" and job.unit.stage != "rf-full"
                        else " Run the same command again later."))
             code = EXIT_BUDGET
             break

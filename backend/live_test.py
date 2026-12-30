@@ -105,6 +105,7 @@ class Context:
         self.env = env
         self.runs_dir = Path(args.runs_dir)
         self.scrubber = Scrubber(None)
+        self.folder = ""            # where a tool built on this one keeps its replies, inside runs_dir
 
     def say(self, text: str = "") -> None:
         print(self.scrubber.text(text))
