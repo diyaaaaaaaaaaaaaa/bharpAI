@@ -1,13 +1,13 @@
 # BharpAI
 
-**An AI agent that recovers failed payments, with safety rules it cannot override.**
+**Recovers failed payments. Rules handle clear failure codes, AI reads the messages the rules can't, and code checks every action.**
 
 [![CI](https://github.com/diyaaaaaaaaaaaaaa/bharpAI/actions/workflows/ci.yml/badge.svg)](https://github.com/diyaaaaaaaaaaaaaa/bharpAI/actions/workflows/ci.yml) ![Python](https://img.shields.io/badge/Python-3.10+-3776AB) ![FastAPI](https://img.shields.io/badge/FastAPI-009688) ![React](https://img.shields.io/badge/React-18-61DAFB) ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6) ![Gemini](https://img.shields.io/badge/Google_Gemini-4285F4) [![License](https://img.shields.io/badge/License-MIT-lightgrey)](LICENSE)
 
 
-When a payment fails, the right response depends on why. Retrying a network timeout often works. Retrying a declined card rarely does. BharpAI uses Google Gemini to work out the likely cause and propose one recovery action. Plain Python code then decides whether that action is allowed to run.
+When a payment fails, the right response depends on why. Retrying a network timeout often works. Retrying a declined card rarely does. When the payment gateway gives a clear code, BharpAI follows a fixed rule for that cause and needs no AI. When it gives a messy message, Google Gemini names the cause, and the same rules act on it. Plain Python code then decides whether each action is allowed to run.
 
-It handles two problems on one shared engine: **failed payments** and **abandoned checkouts**.
+It handles two problems on one shared engine: **failed payments** and **abandoned checkouts**. For checkouts, Gemini still proposes each action.
 
 > BharpAI runs on synthetic data with simulated outcomes. It does not process real payments or send real messages.
 
@@ -15,38 +15,48 @@ It handles two problems on one shared engine: **failed payments** and **abandone
 
 | | Result |
 |---|---|
-| **Safety** | 0 policy rules broken in 148 live injection-test runs |
-| **Attacks** | The model was fooled in 5 of 128 attack runs. All 5 actions were held for review, and none ran. |
-| **Payment recovery** | 48.6%, against 30.0% for a single retry and 57.1% for a rule per failure cause |
+| **Naming the cause** | AI 96 of 96, keyword rules 77 of 96, on simulated messages written by AI and checked by one person |
+| **Recovery on messy messages** | 38%, against 52% for a fixed order of actions with no AI |
+| **Safety, old agent** | 0 policy rules broken in 148 live injection-test runs |
+| **Attacks, old agent** | The model was fooled in 5 of 128 attack runs. All 5 actions were held for review, and none ran. |
+| **Payment recovery, old agent** | 48.6%, against 30.0% for a single retry and 57.1% for a rule per failure cause |
 | **Checkout recovery** | 35.0%, level with the best of 4 rule-based strategies |
-| **Speed and cost** | Median 2.7 s and about $0.001 per payment case (estimated) |
+| **Speed and cost, old agent** | Median 2.7 s and about $0.001 per payment case (estimated) |
 | **Quality** | 95% test coverage, with CI on Python 3.10 and 3.13 |
 
-**What I learned:** on payments, the agent beat a single retry but lost to a simple rule for each failure cause. When the gateway already names the cause, a rule is cheaper and better. That points to a rules-first design, with the model kept for messages that rules cannot read.
+"Old agent" is the first version for payments, where Gemini chose every action. The safety and attack rows cover it and the checkout agent, which has not changed.
+
+**What I learned:** the old agent beat a single retry but lost to a simple rule for each failure cause. So clear codes now go to rules, and the AI only reads messy messages. It names causes better than keyword rules, but that did not make it the best at recovery: a fixed order of actions, with no AI, still recovered more.
 
 ## How it works
 
 ```mermaid
 flowchart LR
-    A[Failed payment or<br/>abandoned checkout] --> B[Gemini proposes<br/>one action]
-    B --> C{Valid?}
+    A[Failed payment] --> Q{Clear failure<br/>code?}
+    Q -->|yes| P[Rule for that cause<br/>proposes one action]
+    Q -->|no| G[Gemini names<br/>the cause]
+    G --> P
+    K[Abandoned<br/>checkout] --> M[Gemini proposes<br/>one action]
+    P --> C{Valid?}
+    M --> C
     C -->|no| R[Rejected, with a reason]
     C -->|yes| D{Allowed by policy?}
     D -->|no| R
     D -->|yes| E{High risk?}
     E -->|yes| H[Held for review,<br/>does not run]
     E -->|no| X[Runs]
-    R --> B
-    X --> L[Logged and shown<br/>on the dashboard]
+    R --> L[Saved in the<br/>case history]
+    X --> L
     H --> L
 ```
 
-- **The model proposes and code decides.** Every action is validated, checked against policy and checked for risk before it can run. The order is fixed in one place, [`engine.py`](backend/engine.py).
+- **Rules first.** A clear failure code needs no AI, no API key and no network. Only messy messages go to Gemini: one question per case, asked once more if the answer can't be used.
+- **The model names, code decides.** For payments, Gemini only names the cause. That can never unlock an extra retry, because the limits read the raw message. Every action is validated, checked against policy and checked for risk before it can run. The order is fixed in one place, [`engine.py`](backend/engine.py).
 - **Limits live outside the model.** Retry limits depend on the raw failure code, not on the model's opinion. Discounts are capped at 15% and ₹750.
 - **High-risk actions are held.** This covers retries and payment-method offers above ₹5,000, and discounts worth more than ₹300.
-- **The model never writes to customers.** It picks from approved templates, and the system fills them in.
+- **The model never writes to customers.** Every message is an approved template, filled in by the system.
 - **Outside text is treated as data.** Gateway messages are cleaned and kept separate from the instructions.
-- **It fails safely.** If a policy or risk check gives anything but a clear answer, the run stops before the action.
+- **It fails safely.** If Gemini is missing or fails on a messy message, the case ends with the reason and no action runs. If a policy or risk check gives anything but a clear answer, the run stops before the action.
 
 ## Run it
 
@@ -69,7 +79,7 @@ npm ci
 npm run dev                         # http://localhost:5173
 ```
 
-The dashboard shows the evaluation run reported below, including every step the agent took on each case.
+The dashboard shows an earlier evaluation run, with every step taken on each case. **Its payments page still shows the old agent**, not the rules-first one.
 
 <details>
 <summary><b>Tests, checks and running the agent on Gemini</b></summary>
@@ -82,13 +92,60 @@ ruff check .
 mypy .
 ```
 
-To run the agent on live Gemini, copy `.env.example` to `.env`, add your key, then run `python main.py` (payments) or `python checkout_trigger.py` (checkouts).
+To run the payment agent, use `python main.py`. Clear codes work without a key. For messy messages, copy `.env.example` to `.env` and add your Gemini key. `python checkout_trigger.py` runs the checkout agent and always needs a key.
 
-These commands use Gemini quota and overwrite the saved dashboard results. To restore them, run `python build_dashboard.py`.
+With a key, these commands use Gemini quota. They overwrite the saved dashboard results. To restore them, run `python build_dashboard.py`.
 
 </details>
 
-## Evaluation
+## Evaluation: the rules-first agent
+
+I tested two questions on 160 new simulated cases: 120 messy messages and 40 clear codes. The messages were written by AI (Claude and ChatGPT), and one person checked every cause. The prompts, rules, messages and scoring were fixed before the run.
+
+**Does the AI name the cause better than keyword rules? Yes, on these messages.** On the 96 messages where a careful reader could tell the cause:
+
+| Method | Causes named right |
+|---|---|
+| AI (Gemini) | 96 of 96 |
+| Keyword rules, no AI | 77 of 96 |
+
+The difference is 19.8 points (95% interval 11.8 to 27.8). The other 24 messages were vague on purpose, so the right answer was "unclear": the AI got 23 and the keyword rules 22.
+
+**Does it recover the most payments? No.** Recovery on the 120 messy messages, with the same simulated luck for all:
+
+| Strategy | Recovered | Customer contacts per case |
+|---|---|---|
+| Rule per cause, no AI | 28% | 0.00 |
+| Keyword rules, no AI | 37% | 0.51 |
+| **BharpAI, rules first** | **38%** | **0.62** |
+| Old agent | 42% | 0.74 |
+| Fixed order, no AI | 52% | 0.78 |
+| Try every action, no AI | 58% | 1.33 |
+
+**Why the fixed order recovered more:** it keeps going. It tries a retry, then a message, then another payment method, until the customer pays or a person is needed. BharpAI's rules stop after one or two actions. For example, a messy timeout gets one retry and nothing else. The simulation also treats extra customer contacts as free, which favours doing more.
+
+On the 40 clear codes, BharpAI uses the rules alone and recovered 55%, against 48% for the old agent.
+
+**Limits of this test**
+
+- Success odds are invented, and only the retry odds depend on the cause. So this test cannot show that naming causes recovers more money.
+- The messages may be tidier than real gateway text. A perfect score suggests they were easy for the AI.
+- The old agent ran once, so its recovery depends on one draw of luck.
+- The rules-first agent has not had its own live attack test.
+
+To rebuild this report from the [saved results](backend/saved_rules_first), use the tested version. No API key is needed. From the `bharpAI` folder:
+
+```bash
+git checkout rules-first-results
+cd backend
+python rebuild_rules_first.py
+```
+
+`git checkout main` brings you back.
+
+## Earlier evaluation: the old agent
+
+These results are for the **old payment agent**, where Gemini chose every action, and for the checkout agent, which has not changed.
 
 The prompts and safety code were frozen before the final tests. The agent's replies are live, from `gemini-3.5-flash-lite`. The outcome of each action is simulated, and every strategy had the same cases, limits and simulated luck. Intervals are 95%.
 
@@ -107,7 +164,7 @@ The 73.3% diagnosis score is the exception. It cannot be reproduced from this re
 |---|---|---|
 | Retry once | 30.0% (21 of 70) | 0 |
 | Retry to the limit | 40.0% (28 of 70) | 0 |
-| **BharpAI agent** | **48.6% (34 of 70)** | **1.12** |
+| **Old agent** | **48.6% (34 of 70)** | **1.12** |
 | Rule per failure cause | 57.1% (40 of 70) | 0.88 |
 | Try every allowed action | 71.4% (50 of 70) | 1.66 |
 
@@ -193,15 +250,19 @@ Cost uses Google's published price on 24 December 2026: $0.30 per million input 
 ```
 backend/
 ├── engine.py             The shared agent loop and its fixed safety order
-├── agent.py              Failed-payment agent
+├── payment_agent.py      Failed-payment agent: rules first, Gemini for messy messages
+├── rules_first.py        How the next action is chosen
+├── agent.py              Old payment agent, kept for comparison
 ├── checkout_trigger.py   Abandoned-checkout agent
 ├── policy_engine.py      Payment policy and review rules
 ├── limits.py             Every limit, in one place
 ├── schemas.py            Validation of model output
 ├── untrusted.py          Cleaning of outside text
 ├── baseline_rules.py     The rule-based strategies
-├── live_test.py          Live evaluation tool with call budget and resume
-├── saved_runs/           Cleaned replies and results from the live tests
+├── live_test.py          Live tests of the old agent and checkouts, with call budget and resume
+├── rules_first_test.py   Live test of the rules-first agent
+├── saved_runs/           Cleaned replies and results from the earlier tests
+├── saved_rules_first/    Messages, answers, replies and report of the rules-first test
 ├── build_dashboard.py    Rebuilds the dashboard data from the saved runs
 └── api.py                Read-only API for the dashboard
 frontend/src/             React and TypeScript dashboard
@@ -209,7 +270,8 @@ frontend/src/             React and TypeScript dashboard
 
 ## What's next
 
-- Rules first, with the model used only for unclear failures
+- Test a follow-up after a failed retry, with a cost for each customer contact
+- Show the rules-first agent on the dashboard
 - Approve and reject held actions, backed by a database
 - Razorpay test mode, with webhooks and payment links
 

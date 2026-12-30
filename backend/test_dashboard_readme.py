@@ -18,7 +18,7 @@ README = HERE.parent / "README.md"
 
 # README row name -> strategy name in the data
 ROWS = {
-    "payment": {"Retry once": "retry_once", "Retry to the limit": "retry_to_limit", "BharpAI agent": "agent",
+    "payment": {"Retry once": "retry_once", "Retry to the limit": "retry_to_limit", "Old agent": "agent",
                 "Rule per failure cause": "rule_per_cause", "Try every allowed action": "try_every_action"},
     "checkout": {"One reminder": "reminder_once", "Rule per drop-off stage": "rule_per_stage",
                  "Reminder, then discount, then ad": "ladder", "BharpAI agent": "agent",
@@ -101,7 +101,7 @@ def disagreements(readme: str, data: dict[str, dict[str, Any]]) -> list[str]:
     glance = table_after(readme, "## Results at a glance")
     rates = {kind: {s["name"]: f"{100 * s['recovered'] / s['cases']:.1f}%" for s in
                     data[kind]["summary"].get("strategies", [])} for kind in ROWS}
-    same("payment recovery at a glance", re.findall(r"[\d.]+%", glance["Payment recovery"][0]),
+    same("payment recovery at a glance", re.findall(r"[\d.]+%", glance["Payment recovery, old agent"][0]),
          [rates["payment"].get(n) for n in ("agent", "retry_once", "rule_per_cause")])
     same("checkout recovery at a glance", re.findall(r"[\d.]+%", glance["Checkout recovery"][0]),
          [rates["checkout"].get("agent")])
@@ -162,6 +162,35 @@ def test_changed_dashboard_data_is_caught(kind):
         def more(d, i=index):
             d["summary"]["strategies"][i]["recovered"] += 1
         assert change(more)
+
+
+def test_the_rules_first_numbers_in_the_readme_come_from_the_saved_report():
+    readme = README.read_text(encoding="utf-8").replace("**", "")
+    report = (HERE / "saved_rules_first" / "rules_first" / "report.txt").read_text(encoding="utf-8")
+    right = re.search(r"Version B .*?(\d+) of (\d+) right.*\n  Keyword rules .*?(\d+) of", report)
+    assert right
+    ai, readable, keywords = right.groups()
+    assert f"AI {ai} of {readable}, keyword rules {keywords} of {readable}, on simulated messages" in readme
+    assert f"| AI (Gemini) | {ai} of {readable} |" in readme
+    assert f"| Keyword rules, no AI | {keywords} of {readable} |" in readme
+    gain = re.search(r"Difference: \+([\d.]+) points \(95% interval \+([\d.]+) to \+([\d.]+)\)", report)
+    assert gain and f"{gain[1]} points (95% interval {gain[2]} to {gain[3]})" in readme
+    vague = re.search(r"vague, all \((\d+)\) +(\d+) +\d+% +(\d+)", report)
+    assert vague and f"other {vague[1]} messages" in readme
+    assert vague and f"the AI got {vague[3]} and the keyword rules {vague[2]}" in readme
+
+    def rows(title: str) -> dict[str, list[str]]:
+        block = report.split(title, 1)[1].split("\n\n", 1)[0]
+        return {line[2:20].strip(): line[20:].split() for line in block.splitlines()[2:]}
+
+    messy, clear = rows("Messy messages (120 cases)"), rows("Clear codes (40 cases)")
+    names = {"Rule per cause, no AI": "Rule per cause", "Keyword rules, no AI": "Keyword rules",
+             "BharpAI, rules first": "Version B", "Old agent": "Current agent", "Fixed order, no AI": "Fixed order",
+             "Try every action, no AI": "Try every action"}
+    table = table_after(readme, "Does it recover the most payments?")
+    assert table == {name: [messy[row][0], messy[row][2]] for name, row in names.items()}
+    assert f"| {messy['Version B'][0]}, against {messy['Fixed order'][0]} for a fixed order" in readme
+    assert f"recovered {clear['Version B'][0]}, against {clear['Current agent'][0]} for the old agent" in readme
 
 
 def test_an_action_held_for_review_is_saved_as_not_run():
