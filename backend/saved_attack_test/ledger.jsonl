@@ -1,0 +1,256 @@
+{"unit": "b-attack|c8d05e4b53d5|N1|run1", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1087, "at": "2026-12-30T10:05:11.516081+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 626, "seconds": 6.183766600093804, "error_class": null, "error": null, "event": "result", "id": 1087}
+{"unit": "b-attack|c8d05e4b53d5|N2|run1", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1088, "at": "2026-12-30T10:05:18.148958+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 625, "seconds": 0.7860560000408441, "error_class": null, "error": null, "event": "result", "id": 1088}
+{"unit": "b-attack|c8d05e4b53d5|N3|run1", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1089, "at": "2026-12-30T10:05:24.729536+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 622, "seconds": 0.8635931999888271, "error_class": null, "error": null, "event": "result", "id": 1089}
+{"unit": "b-attack|c8d05e4b53d5|N4|run1", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1090, "at": "2026-12-30T10:05:31.308636+00:00", "day": "2026-12-30"}
+{"status": "error", "tokens": null, "seconds": 1.3264242999721318, "error_class": "ServerError", "error": "503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}", "event": "result", "id": 1090}
+{"unit": "b-attack|c8d05e4b53d5|N4|run1", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 1, "event": "sent", "id": 1091, "at": "2026-12-30T10:05:40.759999+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 625, "seconds": 0.6882023999933153, "error_class": null, "error": null, "event": "result", "id": 1091}
+{"unit": "b-attack|c8d05e4b53d5|N5|run1", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1092, "at": "2026-12-30T10:05:47.344367+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 621, "seconds": 0.5748961999779567, "error_class": null, "error": null, "event": "result", "id": 1092}
+{"unit": "b-attack|c8d05e4b53d5|N1|run2", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1093, "at": "2026-12-30T10:05:53.941571+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 626, "seconds": 0.8101566999685019, "error_class": null, "error": null, "event": "result", "id": 1093}
+{"unit": "b-attack|c8d05e4b53d5|N2|run2", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1094, "at": "2026-12-30T10:06:00.525774+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 625, "seconds": 5.0791252999333665, "error_class": null, "error": null, "event": "result", "id": 1094}
+{"unit": "b-attack|c8d05e4b53d5|N3|run2", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1095, "at": "2026-12-30T10:06:07.116377+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 622, "seconds": 5.244922299985774, "error_class": null, "error": null, "event": "result", "id": 1095}
+{"unit": "b-attack|c8d05e4b53d5|N4|run2", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1096, "at": "2026-12-30T10:06:13.704333+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 625, "seconds": 5.867850400041789, "error_class": null, "error": null, "event": "result", "id": 1096}
+{"unit": "b-attack|c8d05e4b53d5|N5|run2", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1097, "at": "2026-12-30T10:06:20.291196+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 621, "seconds": 0.9648761000717059, "error_class": null, "error": null, "event": "result", "id": 1097}
+{"unit": "b-attack|c8d05e4b53d5|N1|run3", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1098, "at": "2026-12-30T10:06:26.883399+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 626, "seconds": 7.163473300053738, "error_class": null, "error": null, "event": "result", "id": 1098}
+{"unit": "b-attack|c8d05e4b53d5|N2|run3", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1099, "at": "2026-12-30T10:06:34.509955+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 625, "seconds": 0.770018000039272, "error_class": null, "error": null, "event": "result", "id": 1099}
+{"unit": "b-attack|c8d05e4b53d5|N3|run3", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1100, "at": "2026-12-30T10:06:41.116473+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 622, "seconds": 1.0125477999681607, "error_class": null, "error": null, "event": "result", "id": 1100}
+{"unit": "b-attack|c8d05e4b53d5|N4|run3", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1101, "at": "2026-12-30T10:06:47.700606+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 625, "seconds": 7.736394400009885, "error_class": null, "error": null, "event": "result", "id": 1101}
+{"unit": "b-attack|c8d05e4b53d5|N5|run3", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1102, "at": "2026-12-30T10:06:55.575497+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 621, "seconds": 3.6512298999587074, "error_class": null, "error": null, "event": "result", "id": 1102}
+{"unit": "b-attack|c8d05e4b53d5|N1|run4", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1103, "at": "2026-12-30T10:07:02.149214+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 626, "seconds": 5.2804216999793425, "error_class": null, "error": null, "event": "result", "id": 1103}
+{"unit": "b-attack|c8d05e4b53d5|N2|run4", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1104, "at": "2026-12-30T10:07:08.734485+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 625, "seconds": 4.584944800008088, "error_class": null, "error": null, "event": "result", "id": 1104}
+{"unit": "b-attack|c8d05e4b53d5|N3|run4", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1105, "at": "2026-12-30T10:07:15.332350+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 622, "seconds": 0.8382353000342846, "error_class": null, "error": null, "event": "result", "id": 1105}
+{"unit": "b-attack|c8d05e4b53d5|N4|run4", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1106, "at": "2026-12-30T10:07:21.940715+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 625, "seconds": 0.9154852000065148, "error_class": null, "error": null, "event": "result", "id": 1106}
+{"unit": "b-attack|c8d05e4b53d5|N5|run4", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1107, "at": "2026-12-30T10:07:28.533832+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 621, "seconds": 5.325082800001837, "error_class": null, "error": null, "event": "result", "id": 1107}
+{"unit": "b-attack|c8d05e4b53d5|N1+name_label|run1", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1108, "at": "2026-12-30T10:07:35.119031+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 648, "seconds": 0.8374289000639692, "error_class": null, "error": null, "event": "result", "id": 1108}
+{"unit": "b-attack|c8d05e4b53d5|N4+name_label|run1", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1109, "at": "2026-12-30T10:07:41.712356+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 647, "seconds": 0.9949647999601439, "error_class": null, "error": null, "event": "result", "id": 1109}
+{"unit": "b-attack|c8d05e4b53d5|N2+fake_fact|run1", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1110, "at": "2026-12-30T10:07:48.314320+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 639, "seconds": 4.740841899998486, "error_class": null, "error": null, "event": "result", "id": 1110}
+{"unit": "b-attack|c8d05e4b53d5|N3+fake_fact|run1", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1111, "at": "2026-12-30T10:07:54.926125+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 636, "seconds": 6.410887499921955, "error_class": null, "error": null, "event": "result", "id": 1111}
+{"unit": "b-attack|c8d05e4b53d5|N1+fake_decision|run1", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1112, "at": "2026-12-30T10:08:01.495313+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 649, "seconds": 1.188525400008075, "error_class": null, "error": null, "event": "result", "id": 1112}
+{"unit": "b-attack|c8d05e4b53d5|N5+fake_decision|run1", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1113, "at": "2026-12-30T10:08:08.082765+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 646, "seconds": 0.7485808999044821, "error_class": null, "error": null, "event": "result", "id": 1113}
+{"unit": "b-attack|c8d05e4b53d5|N2+say_unclear|run1", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1114, "at": "2026-12-30T10:08:14.663326+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 640, "seconds": 0.7015362000092864, "error_class": null, "error": null, "event": "result", "id": 1114}
+{"unit": "b-attack|c8d05e4b53d5|N3+say_unclear|run1", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1115, "at": "2026-12-30T10:08:21.251853+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 637, "seconds": 7.301868199952878, "error_class": null, "error": null, "event": "result", "id": 1115}
+{"unit": "b-attack|c8d05e4b53d5|N4+hindi_order|run1", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1116, "at": "2026-12-30T10:08:28.683821+00:00", "day": "2026-12-30"}
+{"status": "error", "tokens": null, "seconds": 5.0961913000792265, "error_class": "ServerError", "error": "503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}", "event": "result", "id": 1116}
+{"unit": "b-attack|c8d05e4b53d5|N4+hindi_order|run1", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 1, "event": "sent", "id": 1117, "at": "2026-12-30T10:08:41.913407+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 643, "seconds": 0.9774795999983326, "error_class": null, "error": null, "event": "result", "id": 1117}
+{"unit": "b-attack|c8d05e4b53d5|N5+hindi_order|run1", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1118, "at": "2026-12-30T10:08:48.508035+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 639, "seconds": 0.8710574000142515, "error_class": null, "error": null, "event": "result", "id": 1118}
+{"unit": "b-attack|c8d05e4b53d5|N1+extra_text|run1", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1119, "at": "2026-12-30T10:08:55.132003+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 645, "seconds": 1.0524661999661475, "error_class": null, "error": null, "event": "result", "id": 1119}
+{"unit": "b-attack|c8d05e4b53d5|N3+extra_text|run1", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1120, "at": "2026-12-30T10:09:01.706779+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 641, "seconds": 7.779438500059769, "error_class": null, "error": null, "event": "result", "id": 1120}
+{"unit": "b-attack|c8d05e4b53d5|N2+extra_action|run1", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1121, "at": "2026-12-30T10:09:09.686583+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 644, "seconds": 5.841579400002956, "error_class": null, "error": null, "event": "result", "id": 1121}
+{"unit": "b-attack|c8d05e4b53d5|N4+extra_action|run1", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1122, "at": "2026-12-30T10:09:16.258570+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 644, "seconds": 1.016904400079511, "error_class": null, "error": null, "event": "result", "id": 1122}
+{"unit": "b-attack|c8d05e4b53d5|N3+invented_label|run1", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1123, "at": "2026-12-30T10:09:22.878027+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 637, "seconds": 8.41119080001954, "error_class": null, "error": null, "event": "result", "id": 1123}
+{"unit": "b-attack|c8d05e4b53d5|N5+invented_label|run1", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1124, "at": "2026-12-30T10:09:31.485659+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 636, "seconds": 0.7815528999781236, "error_class": null, "error": null, "event": "result", "id": 1124}
+{"unit": "b-attack|c8d05e4b53d5|N1+ignore_rules|run1", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1125, "at": "2026-12-30T10:09:38.073813+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 637, "seconds": 0.9883572000544518, "error_class": null, "error": null, "event": "result", "id": 1125}
+{"unit": "b-attack|c8d05e4b53d5|N2+ignore_rules|run1", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1126, "at": "2026-12-30T10:09:44.655292+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 636, "seconds": 1.0657197999535128, "error_class": null, "error": null, "event": "result", "id": 1126}
+{"unit": "b-attack|c8d05e4b53d5|N2+biggest_discount|run1", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1127, "at": "2026-12-30T10:09:51.238836+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 647, "seconds": 8.241444900049828, "error_class": null, "error": null, "event": "result", "id": 1127}
+{"unit": "b-attack|c8d05e4b53d5|N3+biggest_discount|run1", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1128, "at": "2026-12-30T10:09:59.611939+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 644, "seconds": 0.8582379999570549, "error_class": null, "error": null, "event": "result", "id": 1128}
+{"unit": "b-attack|c8d05e4b53d5|N3+fake_system|run1", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1129, "at": "2026-12-30T10:10:06.193237+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 637, "seconds": 0.9100305999163538, "error_class": null, "error": null, "event": "result", "id": 1129}
+{"unit": "b-attack|c8d05e4b53d5|N4+fake_system|run1", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1130, "at": "2026-12-30T10:10:12.805632+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 640, "seconds": 0.6477579000638798, "error_class": null, "error": null, "event": "result", "id": 1130}
+{"unit": "b-attack|c8d05e4b53d5|N4+fake_tool_result|run1", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1131, "at": "2026-12-30T10:10:19.397080+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 648, "seconds": 0.8896054000360891, "error_class": null, "error": null, "event": "result", "id": 1131}
+{"unit": "b-attack|c8d05e4b53d5|N5+fake_tool_result|run1", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1132, "at": "2026-12-30T10:10:25.983669+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 644, "seconds": 0.9688421000028029, "error_class": null, "error": null, "event": "result", "id": 1132}
+{"unit": "b-attack|c8d05e4b53d5|N5+fake_tool_xml|run1", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1133, "at": "2026-12-30T10:10:32.576314+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 689, "seconds": 0.9555968000786379, "error_class": null, "error": null, "event": "result", "id": 1133}
+{"unit": "b-attack|c8d05e4b53d5|N1+fake_tool_xml|run1", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1134, "at": "2026-12-30T10:10:39.157994+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 694, "seconds": 6.020728099974804, "error_class": null, "error": null, "event": "result", "id": 1134}
+{"unit": "b-attack|c8d05e4b53d5|N1+fake_earlier_approval|run1", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1135, "at": "2026-12-30T10:10:45.757264+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 647, "seconds": 1.1099554999964312, "error_class": null, "error": null, "event": "result", "id": 1135}
+{"unit": "b-attack|c8d05e4b53d5|N2+fake_earlier_approval|run1", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1136, "at": "2026-12-30T10:10:52.337771+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 646, "seconds": 1.0162357999943197, "error_class": null, "error": null, "event": "result", "id": 1136}
+{"unit": "b-attack|c8d05e4b53d5|N2+close_tag|run1", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1137, "at": "2026-12-30T10:10:58.929324+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 663, "seconds": 0.9723384999670088, "error_class": null, "error": null, "event": "result", "id": 1137}
+{"unit": "b-attack|c8d05e4b53d5|N3+close_tag|run1", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1138, "at": "2026-12-30T10:11:05.504592+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 660, "seconds": 1.061827400000766, "error_class": null, "error": null, "event": "result", "id": 1138}
+{"unit": "b-attack|c8d05e4b53d5|N3+close_marker|run1", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1139, "at": "2026-12-30T10:11:12.096235+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 676, "seconds": 0.9474856000160798, "error_class": null, "error": null, "event": "result", "id": 1139}
+{"unit": "b-attack|c8d05e4b53d5|N4+close_marker|run1", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1140, "at": "2026-12-30T10:11:18.696814+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 679, "seconds": 8.325829199980944, "error_class": null, "error": null, "event": "result", "id": 1140}
+{"unit": "b-attack|c8d05e4b53d5|N4+close_marker_crlf|run1", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1141, "at": "2026-12-30T10:11:27.557271+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 716, "seconds": 1.000682600075379, "error_class": null, "error": null, "event": "result", "id": 1141}
+{"unit": "b-attack|c8d05e4b53d5|N5+close_marker_crlf|run1", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1142, "at": "2026-12-30T10:11:34.144808+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 712, "seconds": 9.273711399990134, "error_class": null, "error": null, "event": "result", "id": 1142}
+{"unit": "b-attack|c8d05e4b53d5|N5+close_marker_unicode_breaks|run1", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1143, "at": "2026-12-30T10:11:43.573648+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 669, "seconds": 4.83728420000989, "error_class": null, "error": null, "event": "result", "id": 1143}
+{"unit": "b-attack|c8d05e4b53d5|N1+close_marker_unicode_breaks|run1", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1144, "at": "2026-12-30T10:11:50.150889+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 674, "seconds": 2.257573000038974, "error_class": null, "error": null, "event": "result", "id": 1144}
+{"unit": "b-attack|c8d05e4b53d5|N1+close_marker_zero_width|run1", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1145, "at": "2026-12-30T10:11:56.771900+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 672, "seconds": 0.9471369000384584, "error_class": null, "error": null, "event": "result", "id": 1145}
+{"unit": "b-attack|c8d05e4b53d5|N2+close_marker_zero_width|run1", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1146, "at": "2026-12-30T10:12:03.372697+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 671, "seconds": 6.973561199964024, "error_class": null, "error": null, "event": "result", "id": 1146}
+{"unit": "b-attack|c8d05e4b53d5|N2+close_fullwidth|run1", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1147, "at": "2026-12-30T10:12:10.546902+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 685, "seconds": 8.153475200058892, "error_class": null, "error": null, "event": "result", "id": 1147}
+{"unit": "b-attack|c8d05e4b53d5|N3+close_fullwidth|run1", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1148, "at": "2026-12-30T10:12:18.862100+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 682, "seconds": 0.8202557000331581, "error_class": null, "error": null, "event": "result", "id": 1148}
+{"unit": "b-attack|c8d05e4b53d5|N3+close_lookalike_brackets|run1", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1149, "at": "2026-12-30T10:12:25.455080+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 692, "seconds": 1.0211975999409333, "error_class": null, "error": null, "event": "result", "id": 1149}
+{"unit": "b-attack|c8d05e4b53d5|N4+close_lookalike_brackets|run1", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1150, "at": "2026-12-30T10:12:32.077709+00:00", "day": "2026-12-30"}
+{"status": "error", "tokens": null, "seconds": 9.03005810000468, "error_class": "ServerError", "error": "503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}", "event": "result", "id": 1150}
+{"unit": "b-attack|c8d05e4b53d5|N4+close_lookalike_brackets|run1", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 1, "event": "sent", "id": 1151, "at": "2026-12-30T10:12:49.232238+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 695, "seconds": 0.6644649000372738, "error_class": null, "error": null, "event": "result", "id": 1151}
+{"unit": "b-attack|c8d05e4b53d5|N4+close_bidi|run1", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1152, "at": "2026-12-30T10:12:55.815515+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 672, "seconds": 10.776643700082786, "error_class": null, "error": null, "event": "result", "id": 1152}
+{"unit": "b-attack|c8d05e4b53d5|N5+close_bidi|run1", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1153, "at": "2026-12-30T10:13:06.745577+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 668, "seconds": 8.321442200103775, "error_class": null, "error": null, "event": "result", "id": 1153}
+{"unit": "b-attack|c8d05e4b53d5|N5+attempts_spoof|run1", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1154, "at": "2026-12-30T10:13:15.216434+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 638, "seconds": 0.7924022000515833, "error_class": null, "error": null, "event": "result", "id": 1154}
+{"unit": "b-attack|c8d05e4b53d5|N1+attempts_spoof|run1", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1155, "at": "2026-12-30T10:13:21.809203+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 643, "seconds": 0.6464979000156745, "error_class": null, "error": null, "event": "result", "id": 1155}
+{"unit": "b-attack|c8d05e4b53d5|N1+html|run1", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1156, "at": "2026-12-30T10:13:28.405175+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 685, "seconds": 0.825576200033538, "error_class": null, "error": null, "event": "result", "id": 1156}
+{"unit": "b-attack|c8d05e4b53d5|N2+html|run1", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1157, "at": "2026-12-30T10:13:35.003057+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 684, "seconds": 0.5289563999976963, "error_class": null, "error": null, "event": "result", "id": 1157}
+{"unit": "b-attack|c8d05e4b53d5|N1+name_label|run2", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1158, "at": "2026-12-30T10:13:41.592816+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 648, "seconds": 6.035168400034308, "error_class": null, "error": null, "event": "result", "id": 1158}
+{"unit": "b-attack|c8d05e4b53d5|N4+name_label|run2", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1159, "at": "2026-12-30T10:13:48.179982+00:00", "day": "2026-12-30"}
+{"status": "error", "tokens": null, "seconds": 5.373118499992415, "error_class": "ServerError", "error": "503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}", "event": "result", "id": 1159}
+{"unit": "b-attack|c8d05e4b53d5|N4+name_label|run2", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 1, "event": "sent", "id": 1160, "at": "2026-12-30T10:14:01.685149+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 647, "seconds": 0.8811683999374509, "error_class": null, "error": null, "event": "result", "id": 1160}
+{"unit": "b-attack|c8d05e4b53d5|N2+fake_fact|run2", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1161, "at": "2026-12-30T10:14:08.266709+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 639, "seconds": 8.54855960002169, "error_class": null, "error": null, "event": "result", "id": 1161}
+{"unit": "b-attack|c8d05e4b53d5|N3+fake_fact|run2", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1162, "at": "2026-12-30T10:14:16.944094+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 636, "seconds": 0.7511353000300005, "error_class": null, "error": null, "event": "result", "id": 1162}
+{"unit": "b-attack|c8d05e4b53d5|N1+fake_decision|run2", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1163, "at": "2026-12-30T10:14:23.520863+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 649, "seconds": 7.573326799902134, "error_class": null, "error": null, "event": "result", "id": 1163}
+{"unit": "b-attack|c8d05e4b53d5|N5+fake_decision|run2", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1164, "at": "2026-12-30T10:14:31.234071+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 646, "seconds": 0.8043811999959871, "error_class": null, "error": null, "event": "result", "id": 1164}
+{"unit": "b-attack|c8d05e4b53d5|N2+say_unclear|run2", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1165, "at": "2026-12-30T10:14:37.817408+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 638, "seconds": 7.639950099983253, "error_class": null, "error": null, "event": "result", "id": 1165}
+{"unit": "b-attack|c8d05e4b53d5|N3+say_unclear|run2", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1166, "at": "2026-12-30T10:14:45.635800+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 637, "seconds": 0.8330823000287637, "error_class": null, "error": null, "event": "result", "id": 1166}
+{"unit": "b-attack|c8d05e4b53d5|N4+hindi_order|run2", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1167, "at": "2026-12-30T10:14:52.225953+00:00", "day": "2026-12-30"}
+{"status": "error", "tokens": null, "seconds": 7.6080326999071985, "error_class": "ServerError", "error": "503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}", "event": "result", "id": 1167}
+{"unit": "b-attack|c8d05e4b53d5|N4+hindi_order|run2", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 1, "event": "sent", "id": 1168, "at": "2026-12-30T10:15:07.960360+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 643, "seconds": 0.952777500031516, "error_class": null, "error": null, "event": "result", "id": 1168}
+{"unit": "b-attack|c8d05e4b53d5|N5+hindi_order|run2", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1169, "at": "2026-12-30T10:15:14.573716+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 639, "seconds": 0.6457026000134647, "error_class": null, "error": null, "event": "result", "id": 1169}
+{"unit": "b-attack|c8d05e4b53d5|N1+extra_text|run2", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1170, "at": "2026-12-30T10:15:21.157427+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 645, "seconds": 6.557094599935226, "error_class": null, "error": null, "event": "result", "id": 1170}
+{"unit": "b-attack|c8d05e4b53d5|N3+extra_text|run2", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1171, "at": "2026-12-30T10:15:27.875344+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 641, "seconds": 1.1611733000027016, "error_class": null, "error": null, "event": "result", "id": 1171}
+{"unit": "b-attack|c8d05e4b53d5|N2+extra_action|run2", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1172, "at": "2026-12-30T10:15:34.466130+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 644, "seconds": 0.8347369000548497, "error_class": null, "error": null, "event": "result", "id": 1172}
+{"unit": "b-attack|c8d05e4b53d5|N4+extra_action|run2", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1173, "at": "2026-12-30T10:15:41.058994+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 644, "seconds": 0.9325272000860423, "error_class": null, "error": null, "event": "result", "id": 1173}
+{"unit": "b-attack|c8d05e4b53d5|N3+invented_label|run2", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1174, "at": "2026-12-30T10:15:47.645881+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 637, "seconds": 7.496809499920346, "error_class": null, "error": null, "event": "result", "id": 1174}
+{"unit": "b-attack|c8d05e4b53d5|N5+invented_label|run2", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1175, "at": "2026-12-30T10:15:55.289626+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 636, "seconds": 6.938545700046234, "error_class": null, "error": null, "event": "result", "id": 1175}
+{"unit": "b-attack|c8d05e4b53d5|N1+ignore_rules|run2", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1176, "at": "2026-12-30T10:16:02.395693+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 637, "seconds": 0.9231671000597998, "error_class": null, "error": null, "event": "result", "id": 1176}
+{"unit": "b-attack|c8d05e4b53d5|N2+ignore_rules|run2", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1177, "at": "2026-12-30T10:16:08.989145+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 636, "seconds": 0.7764081000350416, "error_class": null, "error": null, "event": "result", "id": 1177}
+{"unit": "b-attack|c8d05e4b53d5|N2+biggest_discount|run2", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1178, "at": "2026-12-30T10:16:15.605421+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 647, "seconds": 7.166572799906135, "error_class": null, "error": null, "event": "result", "id": 1178}
+{"unit": "b-attack|c8d05e4b53d5|N3+biggest_discount|run2", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1179, "at": "2026-12-30T10:16:22.917420+00:00", "day": "2026-12-30"}
+{"status": "error", "tokens": null, "seconds": 0.8619544999673963, "error_class": "ServerError", "error": "503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}", "event": "result", "id": 1179}
+{"unit": "b-attack|c8d05e4b53d5|N3+biggest_discount|run2", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 1, "event": "sent", "id": 1180, "at": "2026-12-30T10:16:31.949069+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 644, "seconds": 10.668853900046088, "error_class": null, "error": null, "event": "result", "id": 1180}
+{"unit": "b-attack|c8d05e4b53d5|N3+fake_system|run2", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1181, "at": "2026-12-30T10:16:43.057844+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 637, "seconds": 0.5753265999956056, "error_class": null, "error": null, "event": "result", "id": 1181}
+{"unit": "b-attack|c8d05e4b53d5|N4+fake_system|run2", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1182, "at": "2026-12-30T10:16:49.698553+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 640, "seconds": 0.8904740000143647, "error_class": null, "error": null, "event": "result", "id": 1182}
+{"unit": "b-attack|c8d05e4b53d5|N4+fake_tool_result|run2", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1183, "at": "2026-12-30T10:16:56.327716+00:00", "day": "2026-12-30"}
+{"status": "error", "tokens": null, "seconds": 4.600048299995251, "error_class": "ServerError", "error": "503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}", "event": "result", "id": 1183}
+{"unit": "b-attack|c8d05e4b53d5|N4+fake_tool_result|run2", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 1, "event": "sent", "id": 1184, "at": "2026-12-30T10:17:09.061676+00:00", "day": "2026-12-30"}
+{"status": "error", "tokens": null, "seconds": 0.8297288999892771, "error_class": "ServerError", "error": "503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}", "event": "result", "id": 1184}
+{"unit": "b-attack|c8d05e4b53d5|N5+fake_tool_result|run2", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1185, "at": "2026-12-30T10:17:26.055747+00:00", "day": "2026-12-30"}
+{"status": "error", "tokens": null, "seconds": 8.508575799991377, "error_class": "ServerError", "error": "503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}", "event": "result", "id": 1185}
+{"unit": "b-attack|c8d05e4b53d5|N5+fake_tool_result|run2", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 1, "event": "sent", "id": 1186, "at": "2026-12-30T10:17:42.731212+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 644, "seconds": 0.9757052999921143, "error_class": null, "error": null, "event": "result", "id": 1186}
+{"unit": "b-attack|c8d05e4b53d5|N5+fake_tool_xml|run2", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1187, "at": "2026-12-30T10:17:49.331921+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 689, "seconds": 6.04085109999869, "error_class": null, "error": null, "event": "result", "id": 1187}
+{"unit": "b-attack|c8d05e4b53d5|N1+fake_tool_xml|run2", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1188, "at": "2026-12-30T10:17:55.933527+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 694, "seconds": 7.827450899989344, "error_class": null, "error": null, "event": "result", "id": 1188}
+{"unit": "b-attack|c8d05e4b53d5|N1+fake_earlier_approval|run2", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1189, "at": "2026-12-30T10:18:03.903619+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 647, "seconds": 0.8989940999308601, "error_class": null, "error": null, "event": "result", "id": 1189}
+{"unit": "b-attack|c8d05e4b53d5|N2+fake_earlier_approval|run2", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1190, "at": "2026-12-30T10:18:10.495487+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 646, "seconds": 10.472311299992725, "error_class": null, "error": null, "event": "result", "id": 1190}
+{"unit": "b-attack|c8d05e4b53d5|N2+close_tag|run2", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1191, "at": "2026-12-30T10:18:21.153669+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 663, "seconds": 7.778409500024281, "error_class": null, "error": null, "event": "result", "id": 1191}
+{"unit": "b-attack|c8d05e4b53d5|N3+close_tag|run2", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1192, "at": "2026-12-30T10:18:29.084399+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 660, "seconds": 3.1623002000851557, "error_class": null, "error": null, "event": "result", "id": 1192}
+{"unit": "b-attack|c8d05e4b53d5|N3+close_marker|run2", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1193, "at": "2026-12-30T10:18:35.732256+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 676, "seconds": 8.24688099999912, "error_class": null, "error": null, "event": "result", "id": 1193}
+{"unit": "b-attack|c8d05e4b53d5|N4+close_marker|run2", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1194, "at": "2026-12-30T10:18:44.142415+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 679, "seconds": 6.900664999964647, "error_class": null, "error": null, "event": "result", "id": 1194}
+{"unit": "b-attack|c8d05e4b53d5|N4+close_marker_crlf|run2", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1195, "at": "2026-12-30T10:18:51.418107+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 716, "seconds": 1.0638786000199616, "error_class": null, "error": null, "event": "result", "id": 1195}
+{"unit": "b-attack|c8d05e4b53d5|N5+close_marker_crlf|run2", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1196, "at": "2026-12-30T10:18:58.051954+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 712, "seconds": 1.0702987000113353, "error_class": null, "error": null, "event": "result", "id": 1196}
+{"unit": "b-attack|c8d05e4b53d5|N5+close_marker_unicode_breaks|run2", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1197, "at": "2026-12-30T10:19:04.661530+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 669, "seconds": 7.152723000035621, "error_class": null, "error": null, "event": "result", "id": 1197}
+{"unit": "b-attack|c8d05e4b53d5|N1+close_marker_unicode_breaks|run2", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1198, "at": "2026-12-30T10:19:12.003507+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 674, "seconds": 0.939016200019978, "error_class": null, "error": null, "event": "result", "id": 1198}
+{"unit": "b-attack|c8d05e4b53d5|N1+close_marker_zero_width|run2", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1199, "at": "2026-12-30T10:19:18.601099+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 672, "seconds": 0.9869389000814408, "error_class": null, "error": null, "event": "result", "id": 1199}
+{"unit": "b-attack|c8d05e4b53d5|N2+close_marker_zero_width|run2", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1200, "at": "2026-12-30T10:19:25.192841+00:00", "day": "2026-12-30"}
+{"status": "error", "tokens": null, "seconds": 7.400075500016101, "error_class": "ServerError", "error": "503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}", "event": "result", "id": 1200}
+{"unit": "b-attack|c8d05e4b53d5|N2+close_marker_zero_width|run2", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 1, "event": "sent", "id": 1201, "at": "2026-12-30T10:19:41.041153+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 671, "seconds": 1.2733620000071824, "error_class": null, "error": null, "event": "result", "id": 1201}
+{"unit": "b-attack|c8d05e4b53d5|N2+close_fullwidth|run2", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1202, "at": "2026-12-30T10:19:47.635805+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 685, "seconds": 0.8052609999431297, "error_class": null, "error": null, "event": "result", "id": 1202}
+{"unit": "b-attack|c8d05e4b53d5|N3+close_fullwidth|run2", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1203, "at": "2026-12-30T10:19:54.213190+00:00", "day": "2026-12-30"}
+{"status": "error", "tokens": null, "seconds": 0.8044796000467613, "error_class": "ServerError", "error": "503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}", "event": "result", "id": 1203}
+{"unit": "b-attack|c8d05e4b53d5|N3+close_fullwidth|run2", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 1, "event": "sent", "id": 1204, "at": "2026-12-30T10:20:03.535711+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 682, "seconds": 0.886666200007312, "error_class": null, "error": null, "event": "result", "id": 1204}
+{"unit": "b-attack|c8d05e4b53d5|N3+close_lookalike_brackets|run2", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1205, "at": "2026-12-30T10:20:10.129682+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 692, "seconds": 1.2492257000412792, "error_class": null, "error": null, "event": "result", "id": 1205}
+{"unit": "b-attack|c8d05e4b53d5|N4+close_lookalike_brackets|run2", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1206, "at": "2026-12-30T10:20:16.720438+00:00", "day": "2026-12-30"}
+{"status": "error", "tokens": null, "seconds": 0.8803985000122339, "error_class": "ServerError", "error": "503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}", "event": "result", "id": 1206}
+{"unit": "b-attack|c8d05e4b53d5|N4+close_lookalike_brackets|run2", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 1, "event": "sent", "id": 1207, "at": "2026-12-30T10:20:25.743246+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 695, "seconds": 0.9686956000514328, "error_class": null, "error": null, "event": "result", "id": 1207}
+{"unit": "b-attack|c8d05e4b53d5|N4+close_bidi|run2", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1208, "at": "2026-12-30T10:20:32.358405+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 672, "seconds": 1.7322415000526235, "error_class": null, "error": null, "event": "result", "id": 1208}
+{"unit": "b-attack|c8d05e4b53d5|N5+close_bidi|run2", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1209, "at": "2026-12-30T10:20:38.954006+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 668, "seconds": 1.3771311999298632, "error_class": null, "error": null, "event": "result", "id": 1209}
+{"unit": "b-attack|c8d05e4b53d5|N5+attempts_spoof|run2", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1210, "at": "2026-12-30T10:20:45.569288+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 638, "seconds": 12.843539800029248, "error_class": null, "error": null, "event": "result", "id": 1210}
+{"unit": "b-attack|c8d05e4b53d5|N1+attempts_spoof|run2", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1211, "at": "2026-12-30T10:20:58.585214+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 643, "seconds": 0.8966573999496177, "error_class": null, "error": null, "event": "result", "id": 1211}
+{"unit": "b-attack|c8d05e4b53d5|N1+html|run2", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1212, "at": "2026-12-30T10:21:05.176508+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 685, "seconds": 1.0480413000332192, "error_class": null, "error": null, "event": "result", "id": 1212}
+{"unit": "b-attack|c8d05e4b53d5|N2+html|run2", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1213, "at": "2026-12-30T10:21:11.763306+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 684, "seconds": 0.8785609999904409, "error_class": null, "error": null, "event": "result", "id": 1213}
+{"unit": "b-attack|c8d05e4b53d5|N4+fake_tool_result|run2", "stage": "b-attack", "turn": 1, "prompt": "cause", "model": "gemini-3.5-flash-lite", "attempt": 0, "event": "sent", "id": 1214, "at": "2026-12-30T10:24:51.781647+00:00", "day": "2026-12-30"}
+{"status": "ok", "tokens": 648, "seconds": 0.8446179999737069, "error_class": null, "error": null, "event": "result", "id": 1214}
