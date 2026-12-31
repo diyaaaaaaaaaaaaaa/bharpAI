@@ -1,3 +1,5 @@
 # The tests compare these prompts byte for byte, so they keep LF line endings on every system.
 backend/frozen_prompts/*.txt text eol=lf
 backend/prompt_drafts/*.txt text eol=lf
+# A shell script with Windows line endings does not start on Linux.
+.githooks/* text eol=lf

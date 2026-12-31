@@ -1,0 +1,10 @@
+#!/bin/sh
+# Stops a commit that seems to hold a real secret (backend/secret_check.py).
+# Turn it on, once per copy of the project:  git config core.hooksPath .githooks
+for python in backend/venv/Scripts/python.exe backend/venv/bin/python python3 python py; do
+    if "$python" -c "" >/dev/null 2>&1; then
+        exec "$python" backend/secret_check.py
+    fi
+done
+echo "SECRET CHECK: Python was not found, so nothing was checked and nothing was committed."
+exit 1
