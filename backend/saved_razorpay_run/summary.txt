@@ -1,0 +1,27 @@
+RAZORPAY TEST MODE: FIVE RUNS ON 31 DECEMBER 2026
+
+Test mode only. The money was fake, and one person played the customer.
+This shows that the steps work together with Razorpay. It does not show that real customers would pay.
+
+Run  What was done                                              How it ended                                Links
+A    A payment of Rs 500 failed. The link was paid.             RECOVERED                                   1
+B    A payment of Rs 500 failed. The original order was paid    CLOSED, PAID WITHOUT BHARPAI                0
+     before a link was made.
+C    A payment of Rs 6,000 failed.                              HELD, A PERSON MUST DECIDE                  0
+D    A payment of Rs 500 failed. The try through our own        HANDED TO A PERSON. No new case, no second  1
+     link failed too.                                           message, and the link was cancelled
+E    Razorpay sent the same event of a Rs 6,000 failure to      HELD, A PERSON MUST DECIDE. One case: the   0
+     two webhooks.                                              second copy was "already saved"
+
+What else was seen
+- Every failure came with the reason payment_failed, whichever test card was used. Razorpay's page of test cards names
+  card_declined and gateway_technical_error for the two cards. So no run used a rule for a clear code.
+- The AI read all five new cases and said "unclear" each time. The rule for an unclear cause then decided: ask for the
+  payment again once, then hand the case to a person. So these runs do not show that the AI helps.
+- The first public address, from Cloudflare (trycloudflare.com), never received an event. zrok worked.
+- Messages were saved in the outbox and never sent.
+- After a message the case waited 10 minutes, only for this test. Normal is 24 hours.
+- There is no case 72. The second failure in story A, at 12:42:25, tried to make a new case. The database took the next
+  number, saw that the order already had case 71, and saved nothing. Numbers are not used again.
+
+stories.txt holds the five stories as case_story.py printed them, with every Razorpay id replaced.

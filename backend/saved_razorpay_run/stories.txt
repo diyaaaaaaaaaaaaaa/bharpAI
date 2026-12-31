@@ -1,0 +1,86 @@
+RAZORPAY TEST MODE, 31 DECEMBER 2026: THE FIVE RUNS
+Output of case_story.py. Fake money, and one person played the customer.
+Every Razorpay order and payment ID is replaced with a made-up name. Nothing else is changed.
+
+
+RUN A
+CASE 71: payment order_A, Rs 500.00 (Razorpay test mode)
+
+  31 Dec 12:31:07  Razorpay: The payment pay_A1 failed. Reason: payment_failed.
+  31 Dec 12:31:07  BharpAI: The case was made.
+  31 Dec 12:31:11  The AI: It wrote down its thoughts. (They are not shown here.)
+  31 Dec 12:36:12  A fixed rule: The cause is unclear. Decision: ask for the payment again. The rules allowed it. Result: a message with our payment link was saved in the outbox. It was not sent.
+  31 Dec 12:36:12  BharpAI: Our payment link for Rs 500.00. Its status now: paid.
+  31 Dec 12:39:41  Razorpay: payment.authorized: news about our own payment link.
+  31 Dec 12:39:41  Razorpay: order.paid: news about our own payment link.
+  31 Dec 12:39:42  Razorpay: payment.captured: news about our own payment link.
+  31 Dec 12:39:42  BharpAI: The case is now: RECOVERED.
+  31 Dec 12:39:42  Razorpay: payment_link.paid: news about our own payment link.
+  31 Dec 12:42:25  Razorpay: The payment pay_A2 failed. Reason: payment_failed. The order already has this case, so nothing new was started.
+
+STATUS: RECOVERED. Razorpay confirmed that our payment link was paid.
+Payment links: 1. Messages saved: 1. Messages sent: 0.
+
+(The 12:42:25 line is an extra test that happened by accident: a second failure on the same order.)
+
+
+RUN B
+CASE 73: payment order_B, Rs 500.00 (Razorpay test mode)
+
+  31 Dec 13:59:22  Razorpay: The payment pay_B1 failed. Reason: payment_failed.
+  31 Dec 13:59:23  BharpAI: The case was made.
+  31 Dec 13:59:24  The AI: It wrote down its thoughts. (They are not shown here.)
+  31 Dec 13:59:24  A fixed rule: The cause is unclear. Decision: ask for the payment again. It was planned for 31 Dec 14:04:24, but the case was closed first. It never ran.
+  31 Dec 14:00:38  Razorpay: payment.authorized: the customer paid the original order.
+  31 Dec 14:00:39  BharpAI: The case is now: CLOSED, PAID WITHOUT BHARPAI.
+  31 Dec 14:00:40  Razorpay: order.paid: the customer paid the original order.
+  31 Dec 14:00:40  Razorpay: payment.captured: the customer paid the original order.
+
+STATUS: CLOSED, PAID WITHOUT BHARPAI. The customer paid another way, so BharpAI stopped.
+Payment links: 0. Messages saved: 0. Messages sent: 0.
+
+
+RUN C
+CASE 74: payment order_C, Rs 6,000.00 (Razorpay test mode)
+
+  31 Dec 14:02:03  Razorpay: The payment pay_C1 failed. Reason: payment_failed.
+  31 Dec 14:02:04  BharpAI: The case was made.
+  31 Dec 14:02:05  The AI: It wrote down its thoughts. (They are not shown here.)
+  31 Dec 14:02:05  A fixed rule: The cause is unclear. Decision: ask for the payment again. The approval rule stopped it: Rs 6,000.00 is above Rs 5,000. Nothing ran, and a person must decide.
+  31 Dec 14:02:05  BharpAI: The case is now: HELD, A PERSON MUST DECIDE.
+
+STATUS: HELD, A PERSON MUST DECIDE.
+Payment links: 0. Messages saved: 0. Messages sent: 0.
+
+
+RUN D
+CASE 76: payment order_D, Rs 500.00 (Razorpay test mode)
+
+  31 Dec 14:12:09  Razorpay: The payment pay_D1 failed. Reason: payment_failed.
+  31 Dec 14:12:09  BharpAI: The case was made.
+  31 Dec 14:12:12  The AI: It wrote down its thoughts. (They are not shown here.)
+  31 Dec 14:17:13  A fixed rule: The cause is unclear. Decision: ask for the payment again. The rules allowed it. Result: a message with our payment link was saved in the outbox. It was not sent.
+  31 Dec 14:17:13  BharpAI: Our payment link for Rs 500.00. Its status now: cancelled.
+  31 Dec 14:20:17  Razorpay: The payment pay_D2 failed. Reason: payment_failed. It was a try through our own link, so there is no new case and no new message.
+  31 Dec 14:27:17  A fixed rule: The cause is unclear. Decision: hand the case to a person. The rules allowed it. Result: escalated.
+  31 Dec 14:27:17  BharpAI: The case is now: HANDED TO A PERSON.
+
+STATUS: HANDED TO A PERSON.
+Payment links: 1. Messages saved: 1. Messages sent: 0.
+
+
+RUN E
+CASE 75: payment order_E, Rs 6,000.00 (Razorpay test mode)
+
+  31 Dec 14:05:51  Razorpay: The payment pay_E1 failed. Reason: payment_failed.
+  31 Dec 14:05:52  BharpAI: The case was made.
+  31 Dec 14:05:53  The AI: It wrote down its thoughts. (They are not shown here.)
+  31 Dec 14:05:53  A fixed rule: The cause is unclear. Decision: ask for the payment again. The approval rule stopped it: Rs 6,000.00 is above Rs 5,000. Nothing ran, and a person must decide.
+  31 Dec 14:05:53  BharpAI: The case is now: HELD, A PERSON MUST DECIDE.
+
+STATUS: HELD, A PERSON MUST DECIDE.
+Payment links: 0. Messages saved: 0. Messages sent: 0.
+
+The webhook window for run E, where Razorpay sent the same event to two webhooks:
+  [WEBHOOK] 200: saved
+  [WEBHOOK] 200: already saved

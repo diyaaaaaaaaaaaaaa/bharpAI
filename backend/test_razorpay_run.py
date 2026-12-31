@@ -31,14 +31,16 @@ from case_store import RAZORPAY, CaseStore
 from case_tables import cases, outbox, payment_links
 from razorpay_actions import Razorpay
 from razorpay_api import RazorpayApi, SettingsRefused
+from razorpay_events import read_event
 from test_razorpay import GOOD, KEY, KEY_SECRET, TIMEOUT, FakeRazorpay, _api, rzp_event
 from test_webhooks import PRIVATE, client, event, send  # noqa: F401 (fixtures)
-from test_worker import _run_all, clock  # noqa: F401 (fixtures)
+from test_worker import _model, _named, _run_all, clock  # noqa: F401 (fixtures)
 
 HERE = Path(__file__).resolve().parent
 REAL_FOLDERS = event_shape.FOLDER, local_shop.ORDERS_FILE.parent
 WAIT = 10                                           # minutes, as in the test run
-DECLINED, GATEWAY = "card_declined", "gateway_technical_error"          # the two test cards that the steps use
+# Two clear codes that Razorpay documents, one for each kind of rule. In the real runs every failure said UNCLEAR.
+DECLINED, GATEWAY, UNCLEAR = "card_declined", "gateway_technical_error", "payment_failed"
 
 
 @pytest.fixture
@@ -163,6 +165,65 @@ def test_run_d_a_failed_try_on_our_own_link_starts_nothing(send, store, clock, r
     assert _rows(store.database, payment_links)[0]["state"] == "cancelled" and _count(store, cases) == 1
 
 
+def _real_event(which: str, **values: Any) -> dict[str, Any]:
+    """A real event of run D: the fields that Razorpay sent, with made-up values. No field may be added."""
+    body = json.loads((HERE / "test_data" / "razorpay_run_d_events.json").read_text(encoding="utf-8"))[which]
+    entity = body["payload"]["payment"]["entity"]
+    values |= {"amount": 50_000, "currency": "INR", "status": "failed", "method": "card", "error_reason": UNCLEAR,
+               "error_code": "BAD_REQUEST_ERROR", "error_description": "Payment failed", "created_at": 1_798_700_000}
+    assert values.keys() <= entity.keys()
+    entity |= values
+    return body | {"event": "payment.failed", "created_at": 1_798_700_001}
+
+
+def test_run_d_with_the_real_events_ends_with_a_person_and_no_second_message(
+        send, store, clock, rzp, shop):  # noqa: F811
+    order = _order(shop)
+    rzp.failed("pay_D1", order)
+    send(_real_event("first_failure", id="pay_D1", order_id=order))
+    model, calls = _model(_named("unclear"))
+    with model:
+        _run_all(store, object())
+        assert "The cause is unclear. Decision: ask for the payment again. It waits until" in _story(store)
+        clock.forward(minutes=5)
+        _run_all(store, object())
+        link = rzp.pay_link("failed", "pay_D2")
+        send(_real_event("failure_through_our_link", id="pay_D2", order_id=link["order_id"],
+                         description="#" + link["id"].removeprefix("plink_"), notes={"bharpai": link["reference_id"]}))
+        _run_all(store, object())
+        assert "Reason: payment_failed. It was a try through our own link" in _story(store)
+        assert _count(store, cases) == _count(store, outbox) == 1
+        for _ in range(3):
+            clock.forward(minutes=WAIT)
+            _run_all(store, object())
+    said = _story(store)
+    assert "STATUS: HANDED TO A PERSON." in said and "Payment links: 1. Messages saved: 1. Messages sent: 0." in said
+    assert _rows(store.database, payment_links)[0]["state"] == "cancelled" and rzp.count("POST payment_links") == 1
+    assert _count(store, cases) == 1 and len(calls) == 1                # the AI was asked about the first failure only
+
+
+@pytest.mark.parametrize("sign", ["description", "notes"])
+def test_the_real_event_names_our_link_in_two_places_and_one_is_enough(sign):
+    body = _real_event("failure_through_our_link")
+    entity = body["payload"]["payment"]["entity"]
+    entity[sign] = None
+    row = read_event(json.dumps(body).encode(), "evt_1")
+    assert row is not None and row["reason"] == UNCLEAR
+    assert (row["link_id"] is None, row["link_reference"] is None) == (sign == "description", sign == "notes")
+
+
+def test_the_saved_files_of_the_real_runs_hold_no_real_id_and_nothing_private():
+    files = [*(HERE / "saved_razorpay_run").iterdir(), HERE / "test_data" / "razorpay_run_d_events.json"]
+    assert len(files) == 3
+    for file in files:
+        text = re.sub(r"\b(pay|order|card|acc)_MadeUp\d{8}\b|#MadeUp\d{8}|\b0{31}\d-1\b", "",
+                      file.read_text(encoding="utf-8"))
+        for private in (r"\b(pay|order|plink|acc|cust|card|inv|token|evt)_[A-Za-z0-9]{6,}", r"rzp_|rzp\.io|https?://",
+                        r"\S@\S", r"\d{5,}", r"#\w"):
+            found = [one for one in re.finditer(private, text) if one[0] != "card_declined"]
+            assert not found, (file.name, private)
+
+
 @pytest.mark.parametrize("same_id", [True, False])
 def test_run_e_the_same_event_again_changes_nothing(send, store, rzp, shop, capsys, same_id):  # noqa: F811
     order = _order(shop, "large")
@@ -219,7 +280,7 @@ def test_the_page_opens_razorpays_window_and_never_has_the_secret(shop, rzp, cap
 
 
 @pytest.mark.parametrize("change", [
-    {"host": "some-words.trycloudflare.com"}, {"host": "192.168.1.5:8002"}, {"host": "localhost:8002"},
+    {"host": "some-words.share.example.com"}, {"host": "192.168.1.5:8002"}, {"host": "localhost:8002"},
     {"cf-connecting-ip": "1.2.3.4"}, {"X-Forwarded-For": "127.0.0.1"}, {"x-forwarded-proto": "https"},
     {"forwarded": "for=1.2.3.4"}, {"origin": "https://bad.example"}, {"origin": "null"}, {"via": "1.1 proxy"}])
 def test_the_shop_refuses_everything_that_does_not_come_from_this_computer(rzp, change):
@@ -269,7 +330,7 @@ def test_an_unknown_order_or_size_makes_nothing(shop, rzp):
 
 # ---- the public address -------------------------------------------------------------------------------------------
 
-ADDRESS = "https://some-words.trycloudflare.com"
+ADDRESS = "https://some-words.share.example.com"
 
 
 def _through(app: FastAPI | None, problem: Any = None) -> httpx.MockTransport:

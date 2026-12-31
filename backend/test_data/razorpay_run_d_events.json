@@ -1,0 +1,125 @@
+{
+  "about": "Two real events of run D, 31 December 2026, Razorpay test mode. Only the field names are real. Every value was replaced by event_shape.py before it was saved.",
+  "first_failure": {
+    "entity": "text",
+    "account_id": "acc_MadeUp00000001",
+    "event": "text",
+    "contains": [
+      "text"
+    ],
+    "payload": {
+      "payment": {
+        "entity": {
+          "id": "pay_MadeUp00000002",
+          "entity": "text",
+          "amount": 1,
+          "currency": "text",
+          "status": "text",
+          "order_id": "order_MadeUp00000003",
+          "invoice_id": null,
+          "international": false,
+          "method": "text",
+          "amount_refunded": 1,
+          "refund_status": null,
+          "captured": false,
+          "description": "text",
+          "card_id": "card_MadeUp00000004",
+          "card": {
+            "id": "card_MadeUp00000004",
+            "entity": "text",
+            "name": "",
+            "last4": "text",
+            "network": "text",
+            "type": "text",
+            "issuer": "text",
+            "international": false,
+            "emi": false,
+            "sub_type": "text",
+            "token_iin": "text"
+          },
+          "bank": null,
+          "wallet": null,
+          "vpa": null,
+          "email": "text",
+          "contact": "text",
+          "notes": [],
+          "fee": null,
+          "tax": null,
+          "error_code": "text",
+          "error_description": "text",
+          "error_source": "text",
+          "error_step": "text",
+          "error_reason": "text",
+          "acquirer_data": {
+            "auth_code": null
+          },
+          "created_at": 1,
+          "reward": null
+        }
+      }
+    },
+    "created_at": 1
+  },
+  "failure_through_our_link": {
+    "entity": "text",
+    "account_id": "acc_MadeUp00000001",
+    "event": "text",
+    "contains": [
+      "text"
+    ],
+    "payload": {
+      "payment": {
+        "entity": {
+          "id": "pay_MadeUp00000002",
+          "entity": "text",
+          "amount": 1,
+          "currency": "text",
+          "status": "text",
+          "order_id": "order_MadeUp00000003",
+          "invoice_id": null,
+          "international": false,
+          "method": "text",
+          "amount_refunded": 1,
+          "refund_status": null,
+          "captured": false,
+          "description": "#MadeUp00000004",
+          "card_id": "card_MadeUp00000005",
+          "card": {
+            "id": "card_MadeUp00000005",
+            "entity": "text",
+            "name": "",
+            "last4": "text",
+            "network": "text",
+            "type": "text",
+            "issuer": "text",
+            "international": false,
+            "emi": false,
+            "sub_type": "text",
+            "token_iin": "text"
+          },
+          "bank": null,
+          "wallet": null,
+          "vpa": null,
+          "email": "text",
+          "contact": "text",
+          "notes": {
+            "bharpai": "00000000000000000000000000000006-1"
+          },
+          "fee": null,
+          "tax": null,
+          "error_code": "text",
+          "error_description": "text",
+          "error_source": "text",
+          "error_step": "text",
+          "error_reason": "text",
+          "acquirer_data": {
+            "auth_code": null
+          },
+          "created_at": 1,
+          "reward": null
+        }
+      }
+    },
+    "created_at": 1
+  }
+}
