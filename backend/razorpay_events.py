@@ -1,6 +1,11 @@
 """
 Razorpay events. webhooks.py checks and saves them, the worker handles them. Nothing here calls Razorpay.
 
+One order is one case. A new failed payment of an order that has a case is added to the history of that case, and starts
+nothing. Without an order id, the payment is the case.
+News about one of our own payment links belongs to the case of that link: a failed try never makes a new case, and a
+paid link means that the case is recovered.
+
   read_event     take the few fields we need out of a body whose signature was already checked
   save_event     save them, once. The same event, or the same news about the same payment, is saved only once
   handle_next    (worker) turn the oldest saved event into a case, or close the cases of a payment that was paid
@@ -22,10 +27,23 @@ import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import insert
 
 from audit_log import log_event
-from case_store import FAILED_EVENT, PAID_EVENTS, RAZORPAY, CaseRefused, CaseStore, SameEvent, close_paid, is_paid
+from case_store import (
+    FAILED_EVENT,
+    PAID_EVENTS,
+    RAZORPAY,
+    RAZORPAY_TEST,
+    SIMULATED,
+    CaseRefused,
+    CaseStore,
+    DifferentContent,
+    SameEvent,
+    close_paid,
+    is_paid,
+)
 from case_tables import razorpay_events as events
 from engine import NotSaved
 from models import RecoveryCase, Transaction
+from razorpay_actions import find_our_link, save_link
 from razorpay_reasons import gateway_text
 
 MAX_DESCRIPTION = 500
@@ -33,6 +51,9 @@ SAVE_MS = 3_000                 # Razorpay waits 5 seconds for the answer, then 
 _LARGEST = 2 ** 63 - 1          # the largest amount the database can hold
 _EVENT_ID = re.compile(r"[A-Za-z0-9_-]{1,100}")
 _PAYMENT_ID, _ORDER_ID = re.compile(r"pay_[A-Za-z0-9]{1,90}"), re.compile(r"order_[A-Za-z0-9]{1,90}")
+LINK_EVENT = "payment_link.paid"
+_LINK_ID = re.compile(r"plink_[A-Za-z0-9]{1,90}")
+_REFERENCE = re.compile(r"[0-9a-f]{32}-[0-9]{1,4}")             # the key of one of our actions
 _CODE = re.compile(r"[a-z][a-z0-9_]{0,99}")
 _METHODS = {"card": "Card", "netbanking": "Netbanking", "wallet": "Wallet", "upi": "UPI", "emi": "EMI",
             "cardless_emi": "Cardless EMI", "paylater": "Pay Later"}
@@ -99,15 +120,16 @@ def read_event(body: bytes, event_id: str | None) -> dict[str, Any] | None:
     if not isinstance(event, dict) or not isinstance(event.get("event"), str):
         raise BadEvent("the body is not an event")
     kind = event["event"]
-    if kind != FAILED_EVENT and kind not in PAID_EVENTS:
+    if kind not in (FAILED_EVENT, LINK_EVENT, *PAID_EVENTS):
         return None
     if _match(_EVENT_ID, event_id) is None:
         raise BadEvent("the event id is missing or unusable")
     payment = _object(event, "payload", "payment", "entity")
     order = _object(event, "payload", "order", "entity")
+    link = _object(event, "payload", "payment_link", "entity")
     row = {"event_id": event_id, "event_type": kind, "payment_id": _match(_PAYMENT_ID, payment.get("id")),
            "order_id": _match(_ORDER_ID, payment.get("order_id")) or _match(_ORDER_ID, order.get("id")),
-           "happened_at": _time(event.get("created_at"))}
+           "happened_at": _time(event.get("created_at")), **_our_link(payment, link)}
     if row["payment_id"] is None and (kind == FAILED_EVENT or row["order_id"] is None):
         raise BadEvent("the event has no usable payment id")
     if kind != FAILED_EVENT:
@@ -126,6 +148,19 @@ def read_event(body: bytes, event_id: str | None) -> dict[str, Any] | None:
         "currency": currency if isinstance(currency, str) and re.fullmatch("[A-Z]{3}", currency) else None,
         "payment_method": _METHODS.get(method, "") if isinstance(method, str) else "",
         "reason": reason, "description": description, "failed_at": _time(payment.get("created_at"))}
+
+
+def _our_link(payment: Mapping[str, Any], link: Mapping[str, Any]) -> dict[str, str | None]:
+    """
+    What may say that this is about one of our links. Only text in the exact shape of a link id or of our own keys is
+    taken. A payment through a link has the link in its description, as "#" and the id, and carries the notes we gave.
+    """
+    said = payment.get("description")
+    return {"link_id": _match(_LINK_ID, link.get("id")) or _match(
+                _LINK_ID, "plink_" + said[1:] if isinstance(said, str) and re.fullmatch("#[A-Za-z0-9]{14}", said)
+                else None),
+            "link_reference": _match(_REFERENCE, link.get("reference_id")) or _match(
+                _REFERENCE, _object(payment, "notes").get("bharpai"))}
 
 
 # ---- saving -------------------------------------------------------------------------------------------------------
@@ -160,10 +195,16 @@ def handle_next(store: CaseStore) -> str | None:
                                .with_for_update(skip_locked=True)).mappings().one_or_none()
             if event is None:
                 return None
-            outcome = (_new_case(db, store, event) if event["event_type"] == FAILED_EVENT
-                       else close_paid(db, event["payment_id"], event["order_id"]))
+            case_id: int | None = None
+            link = find_our_link(db, event)
+            if link is not None:
+                case_id, outcome = link["case_id"], _through_our_link(db, store, event, link)
+            elif event["event_type"] == FAILED_EVENT:
+                case_id, outcome = _new_case(db, store, event)
+            else:
+                outcome = close_paid(db, event["payment_id"], event["order_id"])
             db.execute(sa.update(events).where(events.c.id == event["id"]).values(
-                handled_at=sa.func.now(), outcome=outcome))
+                handled_at=sa.func.now(), outcome=outcome, case_id=case_id))
     except NotSaved:
         raise
     except Exception as problem:
@@ -173,19 +214,35 @@ def handle_next(store: CaseStore) -> str | None:
     return f"{event['event_type']} {about}: {outcome}"
 
 
-def _new_case(db: sa.Connection, store: CaseStore, event: sa.RowMapping) -> str:
-    if is_paid(db, event["payment_id"]):
-        return "already paid, so no case was made"
+def _through_our_link(db: sa.Connection, store: CaseStore, event: sa.RowMapping, link: sa.RowMapping) -> str:
+    whose = f"our link of case {link['case_id']}" if link["case_id"] is not None else "our test link"
+    known = {"order_id": event["order_id"], "link_id": link["link_id"] or event["link_id"]}
+    if event["event_type"] == FAILED_EVENT:
+        save_link(db, store, link, **known)
+        return f"a failed try through {whose}. No new case"
+    if event["event_type"] == "payment.authorized":         # the money is not ours before it is captured
+        save_link(db, store, link, **known)
+        return f"a payment through {whose} was authorized. It is not confirmed yet"
+    now = save_link(db, store, link, state="paid", **known)
+    return f"{whose} was paid" + (f" ({now})" if now else "")
+
+
+def _new_case(db: sa.Connection, store: CaseStore, event: sa.RowMapping) -> tuple[int | None, str]:
+    """(the case it belongs to, what was done)."""
+    reference = event["order_id"] or event["payment_id"]
+    if is_paid(db, reference):
+        return None, "already paid, so no case was made"
     paise, failed_at = event["amount_paise"], event["failed_at"]
     amount: Any = None if paise is None else paise / 100            # (without one, the case goes to a person)
     case = RecoveryCase(Transaction(
-        transaction_id=event["payment_id"], customer_id="", amount=amount,
+        transaction_id=reference, customer_id="", amount=amount,
         gateway_response=gateway_text(event["reason"], event["description"]),
         payment_method=event["payment_method"], created_at=failed_at.isoformat() if failed_at else ""))
     try:
-        case_id = store.receive(case, RAZORPAY, in_rupees=event["currency"] == "INR")
-    except SameEvent as same:
-        return f"case {same.case_id} was already there"
+        case_id = store.receive(case, RAZORPAY, in_rupees=event["currency"] == "INR",
+                                mode=RAZORPAY_TEST if store.razorpay is not None else SIMULATED)
+    except (SameEvent, DifferentContent) as same:
+        return same.case_id, f"case {same.case_id} was already there. The failure is in its history and starts nothing"
     except CaseRefused as problem:
-        return f"no case was made: {problem}"
-    return f"case {case_id} was made"
+        return None, f"no case was made: {problem}"
+    return case_id, f"case {case_id} was made"

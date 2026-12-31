@@ -6,6 +6,8 @@ the rules that make the database refuse bad data. A test checks that both descri
   case_steps   one row per step of a case, in order: what was suggested, who decided, and what happened
   gemini_calls one row per request to Gemini, so that all workers together stay inside the free limit
   razorpay_events one row per event from Razorpay, with only the fields we need (see razorpay_events.py)
+  payment_links  one row per payment link that we make at Razorpay, saved before it is made (see razorpay_actions.py)
+  outbox         the messages we would send. Nothing sends them
 
 The queue has no table of its own: the next job of a case is a time in its row. So a result and the next job are always
 saved together, and a case can never have two jobs.
@@ -41,7 +43,9 @@ cases = Table(
     Column("id", BigInteger, Identity(always=True), primary_key=True),
     Column("kind", Text, nullable=False),                   # payment or checkout
     Column("source", Text, nullable=False),                 # who sent the event, such as a payment service
-    Column("reference", Text, nullable=False),              # its outside id: the transaction id or the session id
+    # its outside id: the transaction id or the session id. From Razorpay: the order id, or else the payment id
+    Column("reference", Text, nullable=False),
+    Column("mode", Text, nullable=False, server_default="simulated"),       # or razorpay_test. It never changes
     Column("customer_id", Text, nullable=False),
     Column("amount_paise", BigInteger),                     # the payment, or the value of the cart
     Column("amount_problem", Text),                         # or why there is none that can be used
@@ -123,14 +127,52 @@ razorpay_events = Table(
     Column("reason", Text),
     Column("description", Text),                            # Razorpay's error text, without private data
     Column("failed_at", DateTime(timezone=True)),
+    # news about one of our own links
+    Column("link_id", Text),
+    Column("link_reference", Text),
     # what the worker did with it. Empty: not handled yet
     Column("handled_at", DateTime(timezone=True)),
     Column("outcome", Text),
+    Column("case_id", BigInteger, ForeignKey("cases.id")),  # the case whose history it belongs to
     UniqueConstraint("event_id", name="one_row_per_event_id"),
     # A manual resend has a new event id, but the payment and the type stay the same.
     UniqueConstraint("payment_id", "event_type", name="one_event_of_a_type_per_payment"),
     Index("razorpay_events_by_order", "order_id"),
+    Index("razorpay_events_by_case", "case_id"),
     Index("razorpay_events_to_handle", "id", postgresql_where=text("handled_at IS NULL")),
+)
+
+payment_links = Table(
+    "payment_links", metadata,
+    Column("id", BigInteger, Identity(always=True), primary_key=True),
+    Column("case_id", BigInteger, ForeignKey("cases.id")),  # empty: made by check_razorpay.py
+    Column("reference", Text, nullable=False),              # the key of the action that made it
+    Column("amount_paise", BigInteger, nullable=False),
+    # creating (or nobody knows yet), created, paid, cancelled, expired, refused, not_found
+    Column("state", Text, nullable=False, server_default="creating"),
+    Column("link_id", Text),
+    Column("url", Text),
+    Column("order_id", Text),                               # Razorpay gives a link an order of its own
+    Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Column("look_at", DateTime(timezone=True), nullable=False),         # not before this time: tidying up
+    Column("looks", Integer, nullable=False, server_default="0"),
+    UniqueConstraint("case_id", name="one_link_per_case"),
+    UniqueConstraint("reference", name="one_link_per_reference"),
+    UniqueConstraint("link_id", name="one_row_per_link"),
+    Index("payment_links_by_order", "order_id"),
+)
+
+outbox = Table(
+    "outbox", metadata,
+    Column("id", BigInteger, Identity(always=True), primary_key=True),
+    Column("case_id", BigInteger, ForeignKey("cases.id"), nullable=False),
+    Column("action_key", Text, nullable=False),
+    Column("action", Text, nullable=False),
+    Column("channel", Text, nullable=False),
+    Column("message", Text, nullable=False),
+    Column("saved_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    UniqueConstraint("action_key", name="one_message_per_action"),
+    UniqueConstraint("case_id", "action", name="one_message_of_a_kind_per_case"),
 )
 
 gemini_calls = Table(

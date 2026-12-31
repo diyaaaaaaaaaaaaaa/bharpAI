@@ -4,6 +4,7 @@ The worker: a program that takes one job after another from the database and run
     python worker.py            stop it with Ctrl+C. It finishes the step it is working on first
 
 A job is a case whose time has come (case_store.py explains how that is saved, and what happens after a crash).
+Payment actions are simulated, unless PAYMENT_ACTIONS=razorpay_test is set (razorpay_api.py checks the keys first).
 """
 import os
 import signal
@@ -17,6 +18,8 @@ from google import genai
 from case_runner import run_next
 from case_store import CaseStore, DatabaseNotSetUp, connect
 from gemini_limit import LimitedGemini
+from razorpay_actions import Razorpay
+from razorpay_api import SIMULATED, RazorpayApi, SettingsRefused, settings
 
 IDLE_SECONDS = 1.0              # how often to look for a job when there is none
 PROBLEM_SECONDS = 5.0           # how long to wait after a problem with the database
@@ -61,11 +64,17 @@ def work(store: CaseStore, client: Any, stop: Stop) -> None:
 def main() -> int:
     load_dotenv()
     try:
+        chosen = settings()
+        razorpay = None if chosen.mode == SIMULATED else Razorpay(
+            RazorpayApi(chosen.key, chosen.secret), chosen.minutes_after_contact)
         store = CaseStore(connect())
+        store.razorpay = razorpay
         store.check()
-    except DatabaseNotSetUp as problem:
+    except (DatabaseNotSetUp, SettingsRefused) as problem:
         print(problem)
         return 1
+    if razorpay is not None:
+        print("Payment actions: Razorpay TEST MODE. Messages are only saved in the outbox table. Nothing is sent.")
     key = os.getenv("GEMINI_API_KEY")
     if not key:
         print("No GEMINI_API_KEY found. Clear failure codes still run. Messy messages and checkouts go to a person.")

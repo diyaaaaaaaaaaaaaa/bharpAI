@@ -876,7 +876,7 @@ def test_the_payment_agent_gives_the_same_results_with_a_database_on_the_160_sav
             asked.append(len(calls))
             if way == "at once":
                 with database.begin() as db:                            # so that the queue gets a new event
-                    db.execute(sa.text("TRUNCATE cases, case_steps RESTART IDENTITY"))
+                    db.execute(sa.text("TRUNCATE cases, case_steps RESTART IDENTITY CASCADE"))
         assert done[0] == done[1] == done[2] and asked[0] == asked[1] == asked[2], case.id
     assert len(test.cases) == 160 and waits > 50
 

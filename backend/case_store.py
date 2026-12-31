@@ -30,6 +30,9 @@ The queue: an open case has either a next job (`next_run_at`) or a program that 
   a try             is counted when a case is taken, so a crash counts too. After MAX_TRIES in a row that reached no
                     action, the case becomes `needs_check`
 
+Every case has a mode that never changes: `simulated`, or `razorpay_test`, where actions make payment links at Razorpay
+(razorpay_actions.py). A store without Razorpay never takes a case of that mode, so it can never pretend to act on it.
+
 Never saved: API keys, prompts, the messages sent to Gemini. Error messages never repeat what is in a row.
 """
 import copy
@@ -46,7 +49,7 @@ from typing import Any
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import insert
 
-from case_tables import WAITING, case_steps, cases, razorpay_events
+from case_tables import WAITING, case_steps, cases, payment_links, razorpay_events
 from checkout_trigger import CheckoutCase, CheckoutSession
 from engine import NotSaved
 from limits import valid_amount
@@ -63,6 +66,10 @@ NEEDS_CHECK = "needs_check"
 RAZORPAY = "razorpay"               # the source of a case that came from a Razorpay event
 FAILED_EVENT, PAID_EVENTS = "payment.failed", ("payment.authorized", "payment.captured", "order.paid")
 PAID = "paid_outside"               # the customer paid, but not through an action of BharpAI
+PAID_BY_LINK = "razorpay_confirmed_that_our_payment_link_was_paid"
+DOUBLE = "recovered_and_also_paid_outside_bharpai_so_check_for_a_double_payment"
+SIMULATED, RAZORPAY_TEST = "simulated", "razorpay_test"            # the modes
+CONTACTED = "message_saved"         # the status of an action after which the customer gets time to pay
 
 MAX_TRIES = 5
 WAIT_AFTER_TRY = (1, 4, 16, 64)     # minutes to wait after a failed try. After the fifth there is no other
@@ -292,8 +299,9 @@ class CaseRecorder:
     _claim: uuid.UUID
     _key_base: uuid.UUID
     _now: Callable[[], Any]
-    _is_paid: Callable[[sa.Connection], bool]
+    _how_paid: Callable[[sa.Connection], str]
     from_queue: bool = False
+    actions: Any = None                         # razorpay_actions.CaseActions, or None: the actions are simulated
     planned: dict[str, Any] | None = None       # the action that waited, now that its time has come
     _tries: int = 1
     _trail_saved: int = 0               # entries of case.trail that are already in the database
@@ -303,16 +311,24 @@ class CaseRecorder:
     _status: str = "open"               # the status in the database
     _running: str = ""                  # its name
     _stopped: bool = False
-    _paid: bool = False                 # a paid event came, and this recorder closed the case
+    _closed: str = ""                   # why this recorder closed the case before or after an action
 
     def starting(self, case: Any, turn: int, action: str, args: dict, source: dict[str, str]) -> None:
         wait = args.get("delay_minutes") if self.from_queue and self.planned is None else None
+        # Ask Razorpay right before the action. No row is locked meanwhile, and nothing is saved as started yet.
+        seen = self.actions.look() if self.actions is not None and wait is None else None
+        later = seen is not None and seen.wait_because
+        said = f"{action} waits for {wait} minutes" if wait is not None else ""
 
         def write(db: sa.Connection) -> None:
+            nonlocal said
             if self._status != "open":
                 raise NotSaved("the saved case is not open, so no action may run")
             self._add_new_steps(db, case, None)
-            if self._close_if_paid(db, case):
+            if self._close_if_paid(db, case, outside=seen is not None and seen.paid_outside):
+                return
+            if seen is not None and seen.close_because:
+                self._close(db, case, "unresolved", seen.close_because)
                 return
             now = datetime.now(timezone.utc)
             row = {"kind": "action", "turn": turn, "happened_at": now, "action": action, "input": args, "reason": "",
@@ -323,15 +339,28 @@ class CaseRecorder:
                 self._put(db, row | {"outcome": "planned", "due_at": due})
                 self._give_back(db, due)
                 return
+            if later:
+                if self._tries >= MAX_TRIES:
+                    self._close(db, case, NEEDS_CHECK, f"{later}_{MAX_TRIES}_times_so_nothing_was_done")
+                    return
+                due = self._now() + timedelta(minutes=WAIT_AFTER_TRY[self._tries - 1])
+                self._put(db, row | {"outcome": "planned", "due_at": due})
+                self._give_back(db, due, tries=self._tries)
+                said = f"{action} waits, because {later.replace('_', ' ')}"
+                return
+            key = f"{self._key_base.hex}-{self._actions + 1}"
+            problem = self.actions.reserve(db, action, key) if self.actions is not None else ""
+            if problem:
+                self._close(db, case, NEEDS_CHECK, problem)
+                return
             self._actions += 1
-            self._started = self._put(db, row | {
-                "outcome": "started", "started_at": now, "action_key": f"{self._key_base.hex}-{self._actions}"})
+            self._started = self._put(db, row | {"outcome": "started", "started_at": now, "action_key": key})
             self._running = action
 
         self._write(case, write)
-        self._stop_if_paid()
-        if wait is not None:
-            raise Paused(f"{action} waits for {wait} minutes")
+        self._stop_if_closed()
+        if said:
+            raise Paused(said)
 
     def save(self, case: Any, result: dict | None = None) -> None:
         pause = (self.from_queue and result is not None and case.status == "open" and isinstance(case, RecoveryCase))
@@ -342,10 +371,11 @@ class CaseRecorder:
             if was_open and self._close_if_paid(db, case):
                 return
             if pause:
-                self._give_back(db, self._now())
+                contacted = self.actions is not None and result is not None and result.get("status") == CONTACTED
+                self._give_back(db, self._now() + self.actions.wait_after_contact if contacted else self._now())
 
         self._write(case, write)
-        self._stop_if_paid()
+        self._stop_if_closed()
         if pause:
             raise Paused("one action done, the next step is in the queue")
 
@@ -356,7 +386,9 @@ class CaseRecorder:
         """
         again: timedelta | None = None
         if self._started is not None:
-            case.status, case.close_reason = NEEDS_CHECK, _unknown_action(self._running)
+            problem = self.actions.problem if self.actions is not None else ""
+            case.status = NEEDS_CHECK
+            case.close_reason = f"{problem}_during_{self._running}" if problem else _unknown_action(self._running)
         elif self.from_queue and case.status == "error":
             problem = next(e["error_type"] for e in reversed(case.trail) if e["kind"] == "error")
             if _ran(case):
@@ -389,22 +421,28 @@ class CaseRecorder:
 
         self._write(case, write)
 
-    def _close_if_paid(self, db: sa.Connection, case: Any) -> bool:
+    def _close_if_paid(self, db: sa.Connection, case: Any, outside: bool = False) -> bool:
         """If a paid event came in the meantime, close the case in this transaction. An action that ran keeps its
-        result in the history."""
-        if not self._is_paid(db):
+        result in the history. `outside`: Razorpay just said that the order itself was paid."""
+        how = self._how_paid(db)
+        if outside:
+            how = "both" if how in ("link", "both") else "outside"
+        if not how:
             return False
-        case.status, case.close_reason = _status_when_paid(
-            self._running if self._started is not None else None, recovered=case.status == "resolved")
-        db.execute(sa.update(cases).where(cases.c.id == self.case_id).values(
-            status=case.status, close_reason=case.close_reason, claimed_by=None, claim_ends_at=None,
-            next_run_at=None, updated_at=sa.func.now()))
-        self._status, self._paid = case.status, True
+        self._close(db, case, *_status_when_paid(
+            how, self._running if self._started is not None else None, recovered=case.status == "resolved"))
         return True
 
-    def _stop_if_paid(self) -> None:
-        if self._paid:
-            raise Paused("it was paid outside BharpAI, so nothing more runs")
+    def _close(self, db: sa.Connection, case: Any, status: str, reason: str) -> None:
+        case.status, case.close_reason = status, reason
+        db.execute(sa.update(cases).where(cases.c.id == self.case_id).values(
+            status=status, close_reason=reason, claimed_by=None, claim_ends_at=None, next_run_at=None,
+            updated_at=sa.func.now()))
+        self._status, self._closed = status, reason
+
+    def _stop_if_closed(self) -> None:
+        if self._closed:
+            raise Paused(f"nothing more runs: {self._closed.replace('_', ' ')}")
 
     def _save_case(self, db: sa.Connection, case: Any, result: dict | None) -> None:
         self._add_new_steps(db, case, result)
@@ -461,14 +499,14 @@ class CaseRecorder:
                 if now.status != self._status:
                     raise NotSaved("the saved case was changed by somebody else, so nothing more may run")
                 db.execute(sa.update(cases).where(cases.c.id == self.case_id).values(
-                    claim_ends_at=_claim_end(self._now)))
+                    claim_ends_at=claim_end(self._now)))
                 work(db)
         except Exception as problem:
             self._stopped = True        # the counters above may be ahead of the database now
             raise _not_saved(problem) from None
 
 
-def _claim_end(now: Callable[[], Any]) -> Any:
+def claim_end(now: Callable[[], Any]) -> Any:
     return now() + timedelta(seconds=CLAIM_SECONDS)
 
 
@@ -486,58 +524,79 @@ def _unknown_action(action: str) -> str:
     return f"stopped_during_{action}_so_check_if_it_ran"
 
 
-def _status_when_paid(unknown_action: str | None, recovered: bool = False) -> tuple[str, str]:
-    """(status, close reason) of a case whose payment was paid outside BharpAI. Where the customer may have paid twice,
-    a person checks."""
+def _status_when_paid(how: str, unknown_action: str | None, recovered: bool = False) -> tuple[str, str]:
+    """(status, close reason) of a paid case. `how`: "outside" BharpAI, through our own "link", or "both". Where the
+    customer may have paid twice, a person checks."""
+    if how == "both" or (how == "outside" and recovered):
+        return NEEDS_CHECK, DOUBLE
+    if how == "link":
+        return "resolved", PAID_BY_LINK
     if unknown_action is not None:
         return NEEDS_CHECK, f"paid_outside_bharpai_but_{_unknown_action(unknown_action)}"
-    if recovered:
-        return NEEDS_CHECK, "recovered_and_also_paid_outside_bharpai_so_check_for_a_double_payment"
     return PAID, "paid_outside_bharpai"
 
 
-def is_paid(db: sa.Connection, payment_id: str) -> bool:
-    """Whether any saved Razorpay event says that this payment, or its order, was authorized, captured or paid."""
-    events, failed = razorpay_events, razorpay_events.alias("failed")
-    order = sa.select(failed.c.order_id).where(
-        failed.c.payment_id == payment_id, failed.c.event_type == FAILED_EVENT, failed.c.order_id.is_not(None))
+def _same_ids(db: sa.Connection, *ids: str | None) -> set[str]:
+    """These payment or order ids, and the ids that a failure ties to them: its payment and its order."""
+    given = {one for one in ids if one is not None}         # "no order" is never the same order
+    failed = razorpay_events
+    rows = db.execute(sa.select(failed.c.payment_id, failed.c.order_id).where(
+        failed.c.event_type == FAILED_EVENT, sa.or_(failed.c.payment_id.in_(given), failed.c.order_id.in_(given))))
+    return given | {one for row in rows for one in row if one is not None}
+
+
+def is_paid(db: sa.Connection, reference: str) -> bool:
+    """Whether any saved Razorpay event says that this payment or order was authorized, captured or paid."""
+    ids, events = _same_ids(db, reference), razorpay_events
     return bool(db.scalar(sa.select(sa.exists().where(
-        events.c.event_type.in_(PAID_EVENTS),
-        sa.or_(events.c.payment_id == payment_id, events.c.order_id.in_(order))))))
+        events.c.event_type.in_(PAID_EVENTS), sa.or_(events.c.payment_id.in_(ids), events.c.order_id.in_(ids))))))
+
+
+def how_paid(db: sa.Connection, case_id: int, source: str, reference: str) -> str:
+    """ "" (not paid, as far as we know), "outside", "link" or "both". Only Razorpay cases have events and links."""
+    if source != RAZORPAY:
+        return ""
+    link = db.scalar(sa.select(payment_links.c.id).where(
+        payment_links.c.case_id == case_id, payment_links.c.state == "paid")) is not None
+    outside = is_paid(db, reference)
+    return "both" if link and outside else "link" if link else "outside" if outside else ""
 
 
 def close_paid(db: sa.Connection, payment_id: str | None, order_id: str | None) -> str:
-    """
-    Close every Razorpay case of this payment or order, and say what was done. A case that a worker holds now is left to
-    that worker: it asks `is_paid` before the next action and after a running one, and closes the case itself.
-    """
-    # "No order" is never the same order: SQLAlchemy would turn `== None` into IS NULL, and match every such payment.
-    same_order = sa.select(razorpay_events.c.payment_id).where(
-        razorpay_events.c.event_type == FAILED_EVENT, razorpay_events.c.order_id.is_not(None),
-        razorpay_events.c.order_id == order_id)
-    rows = db.execute(sa.select(cases).where(cases.c.source == RAZORPAY, cases.c.kind == "payment", sa.or_(
-        cases.c.reference == payment_id, cases.c.reference.in_(same_order))).order_by(cases.c.id).with_for_update()
-        ).mappings().all()
-    closed, held = 0, 0
-    for row in rows:
-        if row["claimed_by"] is not None and row["status"] == "open":
-            held += 1
-            continue
-        if row["status"] in ("resolved", PAID):
-            continue
-        unknown = db.scalar(sa.select(case_steps.c.action).where(
-            case_steps.c.case_id == row["id"], case_steps.c.outcome == "started"))
-        status, reason = _status_when_paid(unknown)
-        db.execute(sa.update(cases).where(cases.c.id == row["id"]).values(
-            status=status, close_reason=reason, next_run_at=None, claimed_by=None, claim_ends_at=None,
-            updated_at=sa.func.now()))
-        closed += status == PAID
-    return f"paid. {len(rows)} cases, {closed} closed now, {held} left to the worker that holds them"
+    """Close every Razorpay case of this payment or order, and say what was done."""
+    found = db.scalars(sa.select(cases.c.id).where(
+        cases.c.source == RAZORPAY, cases.c.kind == "payment",
+        cases.c.reference.in_(_same_ids(db, payment_id, order_id))).order_by(cases.c.id)).all()
+    done = [close_if_paid(db, case_id) for case_id in found]
+    return (f"paid. {len(done)} cases, {done.count(PAID)} closed now, {done.count('held')} left to the worker that "
+            "holds them")
 
 
-def _paid_question(source: str, reference: str) -> Callable[[sa.Connection], bool]:
-    """What a recorder asks before and after each action. Only Razorpay cases have events."""
-    return (lambda db: is_paid(db, reference)) if source == RAZORPAY else (lambda _db: False)
+def close_if_paid(db: sa.Connection, case_id: int) -> str:
+    """
+    Close this case if it was paid. Returns its new status, or "held" or "unchanged". A case that a worker holds now is
+    left to that worker: it asks the same before the next action and after a running one, and closes the case itself.
+    """
+    row = db.execute(sa.select(cases).where(cases.c.id == case_id).with_for_update()).mappings().one()
+    how = how_paid(db, case_id, row["source"], row["reference"])
+    if row["status"] == PAID and how == "link":
+        how = "both"                    # Razorpay said "paid" when it was asked, and that left no event
+    if not how or (row["status"] == PAID and how == "outside") or (row["status"] == "resolved" and how != "both"):
+        return "unchanged"
+    if row["status"] == "open" and row["claimed_by"] is not None:
+        return "held"
+    unknown = db.scalar(sa.select(case_steps.c.action).where(
+        case_steps.c.case_id == case_id, case_steps.c.outcome == "started"))
+    status, reason = _status_when_paid(how, unknown)
+    db.execute(sa.update(cases).where(cases.c.id == case_id).values(
+        status=status, close_reason=reason, next_run_at=None, claimed_by=None, claim_ends_at=None,
+        updated_at=sa.func.now()))
+    return status
+
+
+def _paid_question(case_id: int, source: str, reference: str) -> Callable[[sa.Connection], str]:
+    """What a recorder asks before and after each action."""
+    return lambda db: how_paid(db, case_id, source, reference)
 
 
 STOPPED_BETWEEN = "stopped_after_an_action_ran_so_check_what_is_left"
@@ -556,19 +615,23 @@ def _not_saved(problem: Exception) -> NotSaved:
 @dataclass(frozen=True)
 class SavedCase:
     """`unfinished` is an action that was started and has no saved result: it may or may not have run.
-    `planned` is an action that waits for its time: it has not run."""
+    `planned` is an action that waits for its time: it has not run.
+    `events` is the news from Razorpay about this case, oldest first: every failed payment of its order, and our
+    link."""
 
     id: int
     case: Any
     unfinished: dict[str, Any] | None
     planned: dict[str, Any] | None = None
+    events: tuple[dict[str, Any], ...] = ()
 
 
 class CaseStore:
-    def __init__(self, database: sa.Engine, clock: Callable[[], datetime] | None = None) -> None:
+    def __init__(self, database: sa.Engine, clock: Callable[[], datetime] | None = None, razorpay: Any = None) -> None:
         """Without `clock`, the clock of the database is used, so the clocks of two computers do not matter. Tests hand
-        over a clock of their own."""
-        self.database, self._clock = database, clock
+        over a clock of their own. `razorpay` (razorpay_actions.Razorpay) switches the Razorpay test mode on: new cases
+        from Razorpay get that mode. Without it, everything is simulated."""
+        self.database, self._clock, self.razorpay = database, clock, razorpay
 
     def now(self) -> Any:
         if self._clock is None:
@@ -579,18 +642,18 @@ class CaseStore:
         """Raises DatabaseNotSetUp, with what to do, if the database does not answer or is not up to date."""
         try:
             with self.database.begin() as db:
-                db.execute(sa.select(cases.c.next_run_at).limit(1))
+                db.execute(sa.select(cases.c.mode).limit(1))
         except sa.exc.OperationalError:
             raise DatabaseNotSetUp("PostgreSQL did not answer at DATABASE_URL. Is it running?") from None
         except sa.exc.ProgrammingError:
             raise DatabaseNotSetUp("The tables are missing or old. Run: python -m alembic upgrade head") from None
 
-    def receive(self, case: Any, source: str, in_rupees: bool = True) -> int:
+    def receive(self, case: Any, source: str, in_rupees: bool = True, mode: str = SIMULATED) -> int:
         """
         Save a NEW case with its first job. Raises like `create`. A case whose amount cannot be used, or is not in
         rupees, is saved too, as `needs_check`: no action ever runs on it.
         """
-        return self._insert(case, source, None, in_rupees)[0]
+        return self._insert(case, source, None, in_rupees, mode)[0]
 
     def create(self, case: Any, source: str) -> CaseRecorder:
         """
@@ -600,11 +663,11 @@ class CaseStore:
         """
         claim = uuid.uuid4()
         case_id, key_base = self._insert(case, source, claim)
-        paid = _paid_question(source, _case_row(case)["reference"])
+        paid = _paid_question(case_id, source, _case_row(case)["reference"])
         return CaseRecorder(self.database, case_id, case, claim, key_base, self.now, paid)
 
-    def _insert(self, case: Any, source: str, claim: uuid.UUID | None, in_rupees: bool = True
-                ) -> tuple[int, uuid.UUID]:
+    def _insert(self, case: Any, source: str, claim: uuid.UUID | None, in_rupees: bool = True,
+                mode: str = SIMULATED) -> tuple[int, uuid.UUID]:
         """With a claim, the case is held. Without one, it gets its first job."""
         if not isinstance(source, str) or not re.fullmatch(r"[a-z0-9_]{1,50}", source):
             raise CaseRefused("the source must be a short name: small letters, digits and _")
@@ -620,13 +683,13 @@ class CaseStore:
         if problem:
             state = {"status": NEEDS_CHECK, "close_reason": f"the_amount_is_{problem}_so_nothing_was_tried"}
         elif claim:
-            state |= {"claimed_by": claim, "claim_ends_at": _claim_end(self.now), "tries": 1}
+            state |= {"claimed_by": claim, "claim_ends_at": claim_end(self.now), "tries": 1}
         else:
             state |= {"next_run_at": self.now()}
         try:
             with self.database.begin() as db:
                 # If another program is saving the same event now, this waits for it, and then adds nothing.
-                new = db.execute(insert(cases).values(**state, **row).on_conflict_do_nothing(
+                new = db.execute(insert(cases).values(mode=mode, **state, **row).on_conflict_do_nothing(
                     constraint="one_case_per_event").returning(cases.c.id, cases.c.key_base)).one_or_none()
                 if new is None:
                     old = db.execute(sa.select(cases).where(
@@ -659,11 +722,12 @@ class CaseStore:
         """(was there a job, the claimed case). No recorder although there was a job: a person must look at the case."""
         claim = uuid.uuid4()
         due = sa.func.coalesce(cases.c.claim_ends_at, cases.c.next_run_at)
+        modes = [SIMULATED] if self.razorpay is None else [SIMULATED, RAZORPAY_TEST]
         try:
             with self.database.begin() as db:
                 # The row stays locked until the claim is saved. Another worker skips it and takes the next job.
                 row = db.execute(sa.select(cases).where(which, cases.c.status == sa.literal_column("'open'"),
-                                                        due <= self.now())
+                                                        cases.c.mode.in_(modes), due <= self.now())
                                  .order_by(due, cases.c.id).limit(1)
                                  .with_for_update(skip_locked=skip_locked)).mappings().one_or_none()
                 if row is None:
@@ -671,8 +735,8 @@ class CaseStore:
                 saved, steps = self._read(db, row)
                 crashed = row["claimed_by"] is not None         # a pause gives the claim back, a crash does not
                 status, reason = NEEDS_CHECK, ""
-                if row["source"] == RAZORPAY and is_paid(db, row["reference"]):
-                    status, reason = _status_when_paid(saved.unfinished["action"] if saved.unfinished else None)
+                if how := how_paid(db, row["id"], row["source"], row["reference"]):
+                    status, reason = _status_when_paid(how, saved.unfinished["action"] if saved.unfinished else None)
                 elif saved.unfinished is not None:
                     reason = _unknown_action(saved.unfinished["action"])
                 elif crashed and _ran(saved.case):
@@ -680,7 +744,7 @@ class CaseStore:
                 elif row["tries"] >= MAX_TRIES:
                     reason = STOPPED_TOO_OFTEN
                 change = ({"status": status, "close_reason": reason, "claimed_by": None, "claim_ends_at": None}
-                          if reason else {"claimed_by": claim, "claim_ends_at": _claim_end(self.now),
+                          if reason else {"claimed_by": claim, "claim_ends_at": claim_end(self.now),
                                           "tries": row["tries"] + 1})
                 db.execute(sa.update(cases).where(cases.c.id == row["id"]).values(
                     updated_at=sa.func.now(), next_run_at=None, **change))
@@ -690,7 +754,8 @@ class CaseStore:
             return True, None
         return True, CaseRecorder(
             self.database, row["id"], saved.case, claim, row["key_base"], self.now,
-            _paid_question(row["source"], row["reference"]), from_queue=True,
+            _paid_question(row["id"], row["source"], row["reference"]), from_queue=True,
+            actions=self.razorpay.for_case(self, row) if row["mode"] == RAZORPAY_TEST else None,
             planned=saved.planned, _tries=row["tries"] + 1, _trail_saved=len(saved.case.trail),
             _last_position=len(steps), _actions=sum(step["started_at"] is not None for step in steps))
 
@@ -717,7 +782,10 @@ class CaseStore:
                 planned = {name: step[name] for name in ("action", "input", "position", "turn", "due_at", "cause",
                                                          "cause_from")}
         case.status, case.close_reason = row["status"], row["close_reason"]
-        return SavedCase(row["id"], case, unfinished, planned), steps
+        shown = [razorpay_events.c[name] for name in ("event_type", "payment_id", "reason", "happened_at")]
+        events = db.execute(sa.select(*shown).where(razorpay_events.c.case_id == row["id"])
+                            .order_by(razorpay_events.c.id)).mappings().all() if row["source"] == RAZORPAY else []
+        return SavedCase(row["id"], case, unfinished, planned, tuple(dict(e) for e in events)), steps
 
     def waiting_for_a_person(self) -> list[int]:
         """The ids of the cases that are held, escalated or need a check, oldest first."""
@@ -747,6 +815,12 @@ class CaseStore:
                           "amount": None if row["amount_paise"] is None else to_rupees(row["amount_paise"]),
                           "reason": reason})
         return found
+
+    def waiting_for_razorpay_mode(self) -> int:
+        """How many cases can only go on in a worker that runs in Razorpay test mode."""
+        with self.database.begin() as db:
+            return db.scalar(sa.select(sa.func.count()).where(
+                cases.c.status == "open", cases.c.mode == RAZORPAY_TEST)) or 0
 
     def still_open(self) -> tuple[int, datetime | None]:
         """(how many cases are not finished, when the next one is due)."""

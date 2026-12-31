@@ -177,15 +177,18 @@ def trigger_for(version: str, ask: Callable[..., Any] | None = None, cause: str 
 
 def run_case(
     client: Any, case: Any, version: str, ask: Callable[..., Any] | None = None, recorder: Recorder | None = None,
-    so_far: SoFar | None = None,
+    so_far: SoFar | None = None, actions: Any = None,
 ) -> Any:
     """
     Run one case. If Gemini fails or times out, the case is saved as "error" with a safe label, and every action that
     already ran stays in its history. A case that is not open is never run again, so no action can run twice.
     With a `recorder`, every step is saved as it happens. If saving fails, NotSaved is raised and nothing more runs.
     `so_far` goes on with a case that paused.
+    `actions` replaces what an ALLOWED action does (its `prepare` and `execute`). Nothing before that changes.
     """
     trigger = replace(trigger_for(version, ask, so_far.cause if so_far else None), recorder=recorder)
+    if actions is not None:
+        trigger = replace(trigger, prepare=actions.prepare, execute=actions.execute)
     try:
         return engine.run(trigger, client, case, so_far)
     except (StopCalling, NotSaved):

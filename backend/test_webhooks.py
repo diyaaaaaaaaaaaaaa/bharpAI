@@ -7,7 +7,9 @@ documentation. Nothing calls Razorpay or Gemini. The database fixtures and the c
 import hashlib
 import hmac
 import json
+import re
 import threading
+import uuid
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
@@ -105,7 +107,7 @@ def test_a_signed_event_is_saved_and_the_case_is_made_later_by_the_worker(send, 
     assert done is not None and done.case_id is None and "case 1 was made" in done.said
     case = _case(store)
     assert (case["source"], case["reference"], case["amount_paise"], case["gateway_response"], case["status"]) == (
-        RAZORPAY, "pay_A1", 150_000, "insufficient_funds", "open")
+        RAZORPAY, "order_A1", 150_000, "insufficient_funds", "open")
     assert case["payment_method"] == "Card" and case["failed_at"] == datetime.fromtimestamp(AT, timezone.utc)
     _run_all(store)
     assert ran == ["send_recovery_message", "offer_alt_method", "mark_unresolved"]
@@ -501,6 +503,20 @@ LEAKY = ("Declined for ASHA  Verma, asha.verma@example.com / other.person@mail.i
          "\uff21\uff53\uff48\uff41 a\u200bsha\uff20okbank see https://bank-page.test/r?e=asha error 504")
 
 
+def without_our_own_numbers(text: str) -> str:
+    """Without our times and random ids. Their digits can look like a part of a card number by chance. No private data
+    has the shape of a whole time or id, so nothing else is taken out."""
+    return re.sub(r"datetime\.datetime\([0-9, ]+|\d{4}-\d\d-\d\dT[0-9:.]+|\b[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\b"
+                  r"|\b[0-9a-f]{32}\b", " ", text)
+
+
+def test_only_whole_times_and_ids_are_taken_out_before_the_search():
+    private = " ".join([*PRIVATE.values(), LEAKY, "4111111111111111", "2026-12-30 4111"])
+    assert without_our_own_numbers(private) == private
+    ours = f"{datetime.now(timezone.utc)!r} {datetime.now(timezone.utc).isoformat()} {uuid.uuid4()} {uuid.uuid4().hex}"
+    assert "4111" not in without_our_own_numbers(ours.replace(ours[-4:], "4111"))
+
+
 def test_private_data_is_never_saved_logged_or_answered(send, store, ran, capsys):  # noqa: F811
     seen = [send(event(error_reason="payment_failed", error_description=LEAKY)).text]
     seen += [send(event(kind, "pay_B2", "order_B2", error_description=LEAKY)).text for kind in PAID]
@@ -511,7 +527,7 @@ def test_private_data_is_never_saved_logged_or_answered(send, store, ran, capsys
         seen += [str(db.execute(sa.text(f"SELECT * FROM {name}")).all()) for name in tables]
     assert "razorpay_events" in tables
     seen += [capsys.readouterr().out, Path(audit_log.LOG_PATH).read_text(encoding="utf-8")]
-    everything = " ".join(seen).lower()
+    everything = without_our_own_numbers(" ".join(seen)).lower()
     for word in (*PRIVATE.values(), "asha", "verma", "okbank", "ybl", "other.person", "4111", "1111", "98765", "43210",
                  "2345", "0153", "bank-page", "card_x1", "acc_x1", MESSY):
         assert word.lower() not in everything, word

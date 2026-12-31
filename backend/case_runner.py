@@ -47,9 +47,9 @@ def receive(store: CaseStore, case: Any, source: str) -> tuple[int, bool]:
 
 
 def run_next(store: CaseStore, client: Any) -> Done | None:
-    """Handle the next saved event, or run the next job that is due. None: there is none now. Events go first, because
-    one may say that a payment was paid."""
-    handled = razorpay_events.handle_next(store)
+    """Handle the next saved event, tidy up one payment link, or run the next job that is due. None: there is none now.
+    Events go first, because one may say that a payment was paid."""
+    handled = razorpay_events.handle_next(store) or (store.razorpay.tidy_next(store) if store.razorpay else None)
     if handled is not None:
         return Done(None, handled)
     recorder = store.claim_next()
@@ -136,7 +136,7 @@ def _so_far(recorder: CaseRecorder) -> engine.SoFar | None:
 
 
 def _payment(client: Any, recorder: CaseRecorder) -> None:
-    payment_agent.run_case(client, recorder.case, recorder, _so_far(recorder))
+    payment_agent.run_case(client, recorder.case, recorder, _so_far(recorder), recorder.actions)
     recorder.finish(recorder.case)      # an error and its close reason are added after the engine stopped
 
 

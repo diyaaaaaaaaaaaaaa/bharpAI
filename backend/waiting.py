@@ -23,6 +23,8 @@ def lines(store: CaseStore) -> list[str]:
     if open_cases:
         said.append(f"{open_cases} more not finished yet. The next step is due at "
                     f"{next_at.astimezone():%d %b %H:%M:%S}." if next_at else f"{open_cases} more not finished yet.")
+    if in_razorpay_mode := store.waiting_for_razorpay_mode():
+        said.append(f"{in_razorpay_mode} of them only go on in a worker with PAYMENT_ACTIONS=razorpay_test.")
     return said
 
 

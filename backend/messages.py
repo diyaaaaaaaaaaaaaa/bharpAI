@@ -20,6 +20,7 @@ payment status right before sending. Discount codes are not delivered yet: the s
 import re
 import secrets
 import unicodedata
+from collections.abc import Collection
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from typing import Any
@@ -159,7 +160,7 @@ def format_rupees(amount: Any) -> str:
 _LINK_PATTERN = re.compile(r"^https://[a-z0-9.-]+(/[A-Za-z0-9._~/-]*)?$")
 
 
-def _check_link(value: Any) -> str:
+def _check_link(value: Any, hosts: Collection[str]) -> str:
     if not isinstance(value, str) or not value:
         raise MessageNotSent("link is missing")
     if len(value) > MAX_LINK_LENGTH:
@@ -167,7 +168,7 @@ def _check_link(value: Any) -> str:
     if not _LINK_PATTERN.fullmatch(value):
         raise MessageNotSent("link must be a plain https address")
     parts = urlsplit(value)
-    if parts.netloc != parts.hostname or parts.hostname not in ALLOWED_LINK_HOSTS:
+    if parts.netloc != parts.hostname or parts.hostname not in hosts:
         raise MessageNotSent("link host is not on the allowed list")
     return value
 
@@ -178,9 +179,14 @@ def render(template_id: str, channel: str, *, business: Any, link: Any, amount: 
     template = TEMPLATES.get(template_id)
     if template is None:
         raise MessageNotSent("unknown template")
+    return fill(template, channel, business=business, link=link, amount=amount, link_hosts=ALLOWED_LINK_HOSTS)
+
+
+def fill(template: Template, channel: str, *, business: Any, link: Any, amount: Any = None,
+         link_hosts: Collection[str]) -> str:
     if channel not in template.channels:
         raise MessageNotSent("that template is not available on this channel")
-    fields = {"business": _check_business(business), "link": _check_link(link)}
+    fields = {"business": _check_business(business), "link": _check_link(link, link_hosts)}
     if "{amount}" in template.text:
         fields["amount"] = format_rupees(amount)
     # One pass, so a field can never be read as another placeholder.
