@@ -1,8 +1,9 @@
 """
 Saves the shape of a real event from Razorpay, so that a test can be made from it later. EVERY value is replaced.
 
-Nobody has seen yet how a failed payment through one of our own links really looks. The code expects the id of the link
-in the description, or our own key in the notes. A test run of webhooks.py with SAVE_EVENT_SHAPES=yes answers it.
+The code expects a failed payment through one of our own links to have the id of the link in its description, or our own
+key in its notes. The test run of 2026-12-31 showed that Razorpay sends both. test_data/razorpay_run_d_events.json holds
+the shapes of that run. To save new ones, start webhooks.py with SAVE_EVENT_SHAPES=yes.
 
 Only for payment.failed, only after the signature was checked, and off unless it is asked for. The file goes to
 live_runs/event_shapes/, which git ignores. What it holds:

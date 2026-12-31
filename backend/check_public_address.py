@@ -1,8 +1,11 @@
 """
 Checks a temporary public address, from the outside: only the webhook may answer there, and nothing else.
 
-    python check_public_address.py https://some-words.trycloudflare.com             while the tunnel is open
-    python check_public_address.py https://some-words.trycloudflare.com --closed    after it was shut down
+    python check_public_address.py https://the-public-address             while the tunnel is open
+    python check_public_address.py https://the-public-address --closed    after it was shut down
+
+Use the address that `zrok2 share public 8001` shows. A Cloudflare quick tunnel (trycloudflare.com) is no use here: on
+2026-12-31 it passed no event from Razorpay on. This check cannot see that, because it does not come from Razorpay.
 
 It sends no secret and no event. The one request to the webhook has no signature, so it must be refused.
 """
@@ -66,7 +69,7 @@ def main(args: list[str], transport: httpx.BaseTransport | None = None) -> int:
     rest = [one for one in args if one != "--closed"]
     address = rest[0].rstrip("/").removesuffix(WEBHOOK) if len(rest) == 1 else ""
     if not re.fullmatch(r"https://[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+", address):
-        print("Give the public address, such as https://some-words.trycloudflare.com")
+        print("Give the public address, such as the https address that zrok shows.")
         return 2
     with httpx.Client(timeout=15, transport=transport) as client:
         try:

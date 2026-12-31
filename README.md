@@ -9,7 +9,7 @@ When a payment fails, the right response depends on why. Retrying a network time
 
 It handles two problems on one shared engine: **failed payments** and **abandoned checkouts**. For checkouts, Gemini still proposes each action.
 
-> BharpAI runs on synthetic data with simulated outcomes. It does not process real payments or send real messages.
+> BharpAI runs on synthetic data with simulated outcomes. It can also run in Razorpay's test mode, with fake money. It does not process real payments or send real messages.
 
 ## Results at a glance
 
@@ -22,6 +22,7 @@ It handles two problems on one shared engine: **failed payments** and **abandone
 | **Attacks, old agent** | The model was fooled in 5 of 128 attack runs. All 5 actions were held for review, and none ran. |
 | **Payment recovery, old agent** | 48.6%, against 30.0% for a single retry and 57.1% for a rule per failure cause |
 | **Checkout recovery** | 35.0%, level with the best of 4 rule-based strategies |
+| **Razorpay test mode** | 5 of 5 planned runs ended as they should, with fake money and one person playing the customer |
 | **Speed and cost, old agent** | Median 2.7 s and about $0.001 per payment case (estimated) |
 | **Quality** | 95% test coverage, with CI on Python 3.10 and 3.13 |
 
@@ -61,13 +62,37 @@ flowchart LR
 
 ### Database and background worker
 
-Cases can be saved in PostgreSQL and run by a background worker. **The actions are still simulated:** no payment is retried and no message is sent.
+Cases can be saved in PostgreSQL and run by a background worker. **The actions are simulated by default:** no payment is retried and no message is sent. In [Razorpay test mode](#razorpay-test-mode), the worker makes real test payment links instead.
 
 - **Every step is saved before and after it runs.** The same event never makes a second case. After a crash, an action that may have run is never repeated: a person checks the case.
 - **Waiting is real.** "Retry in 5 minutes" is saved with its time, so it survives a restart and does not block other cases. All checks are made again before the action runs.
 - **Several workers can run at once.** The database gives each case to one worker, and all workers share one count of Gemini calls.
 - **If Gemini is busy,** the case is tried again later, up to 5 times. Then a person gets it.
 - **Cases that need a person are listed with the reason.** They can't be approved or rejected in the app yet.
+
+### Razorpay test mode
+
+BharpAI can work with a Razorpay test account. Only test keys are accepted, and no real money moves.
+
+- **Failed payments arrive as webhooks.** The signature is checked first, and the same event is saved only once. Card details, emails, phone numbers and UPI IDs are never saved.
+- **One order is one case, with at most one payment link.** Before each action, the worker asks Razorpay if the order is already paid.
+- **If the link is paid, the case is recovered.** If the customer pays another way, the case closes. When a case ends unpaid, its link is cancelled.
+- **Its own links don't start new cases.** A failed try on a BharpAI link makes no new case and no new message.
+- **Messages are saved, never sent.**
+
+I ran five planned runs on 31 December 2026:
+
+| Run | What happened | Result |
+|---|---|---|
+| A | A payment failed, then the BharpAI link was paid | Recovered |
+| B | A payment failed, then the original order was paid | Closed, and no link was made |
+| C | A payment of ₹6,000 failed | Held for a person, and no link was made |
+| D | A payment failed, then the try on the BharpAI link failed too | No new case or second message. The link was cancelled and a person got the case |
+| E | Razorpay sent the same event twice | One case. The second copy changed nothing |
+
+**What this does not show:** the money was fake and one person played the customer, so it says nothing about whether real customers would pay. Every failure arrived with the general reason `payment_failed`, whichever test card was used. The AI answered "unclear" each time, so these runs did not test the rules for clear codes, or show that the AI helps. The [summary and the five stories](backend/saved_razorpay_run) are saved with made-up IDs.
+
+**Still missing:** sending messages, approving held actions, a login, and a permanent place to run. It has only run on my computer, and is not ready for real payments.
 
 ## Run it
 
@@ -105,6 +130,34 @@ python waiting.py                   # lists the cases that wait for a person, an
 ```
 
 Each retry really waits 5 minutes, so a full run takes about 15 to 20 minutes. With a key, the worker uses Gemini quota for the messy messages. The dashboard does not show these cases yet.
+
+</details>
+
+<details>
+<summary><b>Try it in Razorpay test mode</b></summary>
+
+You need the database from the section above, a Razorpay account in **test mode**, a Gemini key and a free [zrok](https://myzrok.io) account. The test cards gave only the general reason `payment_failed`, so without a Gemini key each new case goes to a person.
+
+Razorpay needs a public address for its webhooks. **Use zrok, not a Cloudflare quick tunnel:** in my test, the `trycloudflare.com` address never received an event. [Install zrok](https://docs.zrok.io/docs/guides/install/), then run `zrok2 enable <your token>` once.
+
+1. In `backend/.env`, set `PAYMENT_ACTIONS=razorpay_test`, the two `RAZORPAY_TEST_KEY_...` values, and a long random `RAZORPAY_TEST_WEBHOOK_SECRET`.
+2. Run `python waiting.py`. If it lists unfinished cases, the worker will continue those too.
+3. Start each of these in its own terminal, from `backend/`:
+
+```bash
+python -m uvicorn webhooks:app --port 8001     # receives the events
+python worker.py                               # runs the cases
+python local_shop.py                           # a test shop, only on this computer: http://127.0.0.1:8002
+zrok2 share public 8001                        # shows the public address
+```
+
+4. Check that only the webhook can be reached: `python check_public_address.py https://YOUR-ADDRESS`. Go on only if it says `OK`.
+5. In Razorpay's test mode, add a webhook with the address from that check and the same secret. Choose the events `payment.failed`, `payment.authorized`, `payment.captured`, `order.paid` and `payment_link.paid`.
+6. Make an order in the test shop and let it fail with one of [Razorpay's test cards](https://razorpay.com/docs/payments/payments/test-card-details/). `python case_story.py` prints what happened, step by step, with the open payment link.
+
+After a message, a case waits 24 hours. For a short test, set `MINUTES_AFTER_CONTACT=10` in the worker's terminal only: `export MINUTES_AFTER_CONTACT=10`, or `$env:MINUTES_AFTER_CONTACT="10"` in PowerShell. BharpAI makes at most 25 test links in total.
+
+**To stop:** press Ctrl+C in the zrok terminal first. Then run the address check again with `--closed`, delete the webhook in Razorpay, and stop the other programs.
 
 </details>
 
@@ -319,6 +372,11 @@ backend/
 ├── worker.py             The background worker
 ├── gemini_limit.py       One Gemini call limit for all workers
 ├── waiting.py            Lists the cases that wait for a person
+├── webhooks.py           Receives Razorpay's test-mode events
+├── razorpay_events.py    Turns the events into cases
+├── razorpay_actions.py   Test payment links, and the checks before each one
+├── case_story.py         Prints the story of one case in plain words
+├── local_shop.py         A small test shop, for this computer only
 ├── main.py               Saves the sample payments as cases
 ├── migrations/           The database tables
 ├── untrusted.py          Cleaning of outside text
@@ -329,6 +387,7 @@ backend/
 ├── saved_runs/           Cleaned replies and results from the earlier tests
 ├── saved_rules_first/    Messages, answers, replies and report of the rules-first test
 ├── saved_attack_test/    Replies and report of the rules-first attack test
+├── saved_razorpay_run/   Summary and stories of the Razorpay test runs
 ├── build_dashboard.py    Rebuilds the dashboard data from the saved runs
 └── api.py                Read-only API for the dashboard
 frontend/src/             React and TypeScript dashboard
@@ -339,7 +398,7 @@ frontend/src/             React and TypeScript dashboard
 - Test a follow-up after a failed retry, with a cost for each customer contact
 - Show the rules-first agent on the dashboard
 - Approve and reject held actions
-- Razorpay test mode, with webhooks and payment links
+- Use more of the error details that Razorpay sends
 
 ## License
 
