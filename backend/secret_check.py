@@ -1,5 +1,6 @@
 """
-Looks for real secrets in files before they reach GitHub: Razorpay keys, Gemini keys, and passwords of databases.
+Looks for real secrets in files before they reach GitHub: Razorpay keys, Gemini keys, the admin key, and passwords of
+databases.
 
     python secret_check.py              the files that are about to be committed (the git hook runs this)
     python secret_check.py --all        every version of every file, up to the last commit (GitHub Actions runs this)
@@ -24,13 +25,13 @@ MADE_UP = ("made-up", "made_up", "madeup", "your-key", "throwaway", "hidden-word
 LONGEST_LINE = 200_000
 
 _VALUE = r"[A-Za-z0-9_./+=~!@#$%^&*?-]"
-_NAME = (r"(?:razorpay|rzp|gemini|google|genai|webhook|database|postgres|pg|db)[a-z0-9_]*?"
+_NAME = (r"(?:razorpay|rzp|gemini|google|genai|webhook|database|postgres|pg|db|admin)[a-z0-9_]*?"
          r"(?:secret|key|password|passwd|pwd|pass|token)|api_?key|key_?secret|webhook_?secret|client_?secret|password|passwd")
 
 
 # Only lines with one of these words are looked at closely (in small letters: that makes it fast).
 _NEAR = re.compile("razorpay|rzp_|secret")
-_WORTH_A_LOOK = re.compile(r"rzp_|aiza|aq\.|postgres|key|pass|pwd|token|secret")
+_WORTH_A_LOOK = re.compile(r"rzp_|admin_|aiza|aq\.|postgres|key|pass|pwd|token|secret")
 
 
 class Kind(NamedTuple):
@@ -41,6 +42,7 @@ class Kind(NamedTuple):
 KINDS = (
     Kind("a Razorpay key", re.compile(r"(?P<value>rzp_(?:test|live)_[A-Za-z0-9]{10,})")),
     Kind("a Gemini key", re.compile(r"(?<![A-Za-z0-9_-])(?P<value>AIza[A-Za-z0-9_-]{30,}|AQ\.[A-Za-z0-9_-]{20,})")),
+    Kind("the admin key of BharpAI", re.compile(r"(?P<value>bharpai_admin_[A-Za-z0-9_-]{20,})")),
     Kind("a database address with a password", re.compile(
         r"postgres(?:ql)?(?:\+[a-z0-9]+)?://[^\s:/@\"']*:(?P<value>[^\s/\"']+)@", re.IGNORECASE)),
     # NAME=value, as in .env, a shell or YAML
@@ -170,7 +172,7 @@ def main(args: list[str]) -> int:
         print(f"  {one.path}, line {one.line}: {one.what}")
     if args:
         print("It is in the history, so it may be on GitHub already. First replace the key at Razorpay, Google or the "
-              "database. Then clean the history.")
+              "database, or make a new admin key. Then clean the history.")
     else:
         print("Nothing was committed. Take the value out and put it in backend/.env, which git ignores.")
     print('If it is only an example, write "made-up" in the value itself.')

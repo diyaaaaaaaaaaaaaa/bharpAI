@@ -20,6 +20,7 @@ from sqlalchemy import (
     Column,
     DateTime,
     ForeignKey,
+    ForeignKeyConstraint,
     Identity,
     Index,
     Integer,
@@ -82,11 +83,11 @@ case_steps = Table(
     Column("id", BigInteger, Identity(always=True), primary_key=True),
     Column("case_id", BigInteger, ForeignKey("cases.id"), nullable=False),
     Column("position", Integer, nullable=False),            # 1, 2, 3 ... within the case
-    Column("kind", Text, nullable=False),                   # reasoning, action or error
+    Column("kind", Text, nullable=False),                   # reasoning, action, error, or decision (of a person)
     Column("turn", Integer, nullable=False),
     Column("happened_at", DateTime(timezone=True), nullable=False),
     # reasoning and actions
-    Column("decided_by", Text),                             # rule, model or system
+    Column("decided_by", Text),                             # rule, model or system. A decision: person
     # reasoning
     Column("reasoning", Text),
     Column("reasoning_cut", Boolean),
@@ -102,10 +103,19 @@ case_steps = Table(
     Column("started_at", DateTime(timezone=True)),          # saved before the action ran
     Column("due_at", DateTime(timezone=True)),              # when a planned action may run
     Column("action_key", Text),                             # saved with it: one key, one action, once
+    # a held action can be approved until this time. An approved one may start until this time
+    Column("valid_until", DateTime(timezone=True)),
+    Column("approved_by", Integer),                         # the position of the decision that allows this action
+    # decisions of a person (decisions.py). `outcome` is what was decided, `reason` is the note
+    Column("decides", Integer),                             # the position of the held action
     # errors
     Column("error_type", Text),
     UniqueConstraint("case_id", "position", name="one_step_per_position"),
     UniqueConstraint("action_key", name="one_step_per_action_key"),
+    UniqueConstraint("case_id", "decides", name="one_decision_per_held_action"),
+    UniqueConstraint("case_id", "approved_by", name="one_action_per_approval"),
+    *(ForeignKeyConstraint(["case_id", column], ["case_steps.case_id", "case_steps.position"],
+                           name=f"{column}_a_step_of_the_same_case") for column in ("decides", "approved_by")),
     # At most one action per case may be planned or have an unknown result. The database refuses a second one.
     Index("one_unfinished_action_per_case", "case_id", unique=True,
           postgresql_where=text("outcome IN ('planned', 'started')")),

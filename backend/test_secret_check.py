@@ -20,6 +20,7 @@ KEY = "rzp_" + "test_" + A24[:14]
 GEMINI, NEW_GEMINI = "AI" + "za" + "Sy" + "q7W_e-R9" * 4 + "t", "A" + "Q." + "Ab8" + "q7W_e-R9" * 5
 DATABASE = "postgres" + "ql://bharpai:" + "S0me-Pass" + "@localhost:5432/bharpai"
 WEBHOOK = "kJ8-" + "sdf7_2hjKq"
+ADMIN = "bharpai_" + "admin_" + "q7W_e-R9" * 5 + "tuv"        # the shape of a key from admin.py new-key
 
 BAD = [
     f"RAZORPAY_TEST_KEY_ID={KEY}", f'"key": "{KEY}",', f"the key is {KEY}.", KEY.replace("test", "live"),
@@ -30,7 +31,8 @@ BAD = [
     f"export GEMINI_API_KEY={WEBHOOK}", f'{{"webhook_secret": "{WEBHOOK}"}}', f'client(api_key="{WEBHOOK}")',
     f'os.environ["GEMINI_API_KEY"] = "{WEBHOOK}"', f"GEMINI_API_KEY={GEMINI}", GEMINI, f"x = '{NEW_GEMINI}'",
     f"DATABASE_URL={DATABASE}", DATABASE.replace("ql:", ":"), DATABASE.replace("ql:", "ql+psycopg:"),
-    f"POSTGRES_PASSWORD: {WEBHOOK}", f"PGPASSWORD={WEBHOOK}  # mine", f"      - RAZORPAY_KEY_SECRET={A24}"]
+    f"POSTGRES_PASSWORD: {WEBHOOK}", f"PGPASSWORD={WEBHOOK}  # mine", f"      - RAZORPAY_KEY_SECRET={A24}",
+    f"BHARPAI_ADMIN_KEY={ADMIN}", f"curl -H 'X-Admin-Key: {ADMIN}'", ADMIN, f"BHARPAI_ADMIN_KEY={WEBHOOK}"]
 
 
 @pytest.mark.parametrize("text", BAD)
@@ -52,6 +54,7 @@ def test_it_is_also_found_in_a_utf16_file_a_very_long_line_and_after_broken_text
     'KEY, KEY_SECRET = "rzp_test_MadeUp123456", "MadeUpSecretForTests99"', "GEMINI_API_KEY=your-key-here",
     "DATABASE_URL=postgresql://bharpai:made-up-password@localhost:5432/bharpai", "GEMINI_API_KEY=", "a rzp_test_ key",
     'KEY_SECRET_NAME = "RAZORPAY_TEST_KEY_SECRET"', 'key = os.getenv("GEMINI_API_KEY")', "api_key=settings.api_key",
+    "BHARPAI_ADMIN_KEY=bharpai_admin_made-up-example", 'ADMIN_KEY_NAME = "BHARPAI_ADMIN_KEY"',
     "postgresql://tester@127.0.0.1:55432/bharpai_test", "postgresql://user@host/db and me@example.com",
     "secret = 2cd7d27cc6aeaabac2e6f1f8bf93f31f84fd2fa69b39c3e17fffa1c76c78ad55", "a secret order_PxMadeUpOrder12"])
 def test_examples_and_code_pass(text):

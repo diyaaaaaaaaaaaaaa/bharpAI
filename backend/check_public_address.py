@@ -16,10 +16,14 @@ import httpx
 
 WEBHOOK = "/webhooks/razorpay"
 REFUSED = {"status": "refused: no signature"}
-# Every address of the dashboard API and of the test shop, and the usual places for documentation and for secrets.
+# Every address of the dashboard API, the admin API and the test shop, and the usual places for documentation and
+# for secrets.
 NOT_THERE = ("/", "/docs", "/redoc", "/openapi.json", "/summary", "/cases", "/cases/T1", "/guardrails",
-             "/checkout/summary", "/checkout/cases", "/pay/order_1", "/orders/small", "/.env", "/backend/.env",
+             "/checkout/summary", "/checkout/cases", "/pay/order_1", "/orders/small",
+             "/admin/cases", "/admin/cases/1", "/admin/cases/1/approve", "/admin/cases/1/reject",
+             "/admin/cases/1/close", "/.env", "/backend/.env",
              "/webhooks", "/webhooks/")
+POSTS = ("/orders/small", "/", "/admin/cases/1/approve", "/admin/cases/1/reject", "/admin/cases/1/close")
 
 
 def _open(client: httpx.Client, address: str) -> int:
@@ -37,13 +41,13 @@ def _open(client: httpx.Client, address: str) -> int:
         return 1
     print("1. The webhook answers, and it refuses a request without a signature.")
     wrong = [f"{method} {path} ({status})" for method, path in
-             [*(("GET", path) for path in (*NOT_THERE, WEBHOOK)), ("POST", "/orders/small"), ("POST", "/")]
+             [*(("GET", path) for path in (*NOT_THERE, WEBHOOK)), *(("POST", path) for path in POSTS)]
              if (status := client.request(method, address + path).status_code) not in (404, 405)]
     if wrong:
         print("STOP. Something else can be reached. Close the tunnel now (Ctrl+C in its window):")
         print("\n".join(f"   {one}" for one in wrong))
         return 1
-    print(f"2. Nothing else answers there ({len(NOT_THERE) + 3} other requests were tried).")
+    print(f"2. Nothing else answers there ({len(NOT_THERE) + 1 + len(POSTS)} other requests were tried).")
     print(f"OK. The address for Razorpay is: {address}{WEBHOOK}")
     return 0
 

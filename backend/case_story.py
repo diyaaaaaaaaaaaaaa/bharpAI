@@ -33,7 +33,7 @@ from case_tables import case_steps, cases, outbox, payment_links
 from case_tables import razorpay_events as events
 from limits import APPROVAL_THRESHOLD_AMOUNT
 
-WHO = {"rule": "a fixed rule", "model": "the AI", "system": "the program"}
+WHO = {"rule": "a fixed rule", "model": "the AI", "system": "the program", "person": "a person"}
 ACTIONS = {"retry_payment": "ask for the payment again", "send_recovery_message": "write to the customer",
            "offer_alt_method": "offer another way to pay", "escalate_to_human": "hand the case to a person",
            "mark_unresolved": "give up and close the case"}
@@ -43,6 +43,11 @@ STATUS = {"open": "OPEN", "resolved": "RECOVERED", PAID: "CLOSED, PAID WITHOUT B
 RESULTS = {CONTACTED: "a message with our payment link was saved in the outbox. It was not sent",
            "still_not_paid": "Razorpay said that it is still not paid. The customer was not contacted",
            "closed_unresolved": "the case was closed"}
+DECISIONS = {"approved": "Approved: the held action may run once.",
+             "rejected": "Rejected: the held action must not run.",
+             "found_paid": "Closed after a look: the customer had paid.",
+             "found_not_paid": "Closed after a look: the customer had not paid.",
+             "handled_outside": "Closed after a look: it was handled outside BharpAI."}
 OTHERS = {"blocked": "The rules did not allow it. Nothing ran", "invalid": "It was not usable. Nothing ran",
           "skipped": "It was skipped. Nothing ran", "message_not_sent": "The message was not usable. Nothing ran",
           "asked_again": "The answer was not usable, so the AI was asked once more"}
@@ -86,9 +91,14 @@ def _step(row: Mapping[str, Any], case: Mapping[str, Any]) -> tuple[str, str]:
         return who, f"This try stopped with a problem: {_words(row['error_type'])}."
     if row["kind"] == "reasoning":
         return who, "It wrote down its thoughts. (They are not shown here.)"
+    if row["kind"] == "decision":
+        return who, DECISIONS[row["outcome"]] + (f" Note: {row['reason']}" if row["reason"] else "")
     what = ACTIONS.get(row["action"], _words(row["action"] or "no action"))
     cause = f"The cause is {_words(row['cause'])}. " if row["cause"] else ""
     chose, outcome = f"{cause}Decision: {what}.", row["outcome"]
+    approved = row["approved_by"] is not None
+    if approved:
+        chose += " A person approved this."
     if outcome == "planned":
         if case["status"] == "open":
             return who, f"{chose} It waits until {_at(row['due_at'])}. Nothing ran yet."
@@ -101,7 +111,9 @@ def _step(row: Mapping[str, Any], case: Mapping[str, Any]) -> tuple[str, str]:
     if outcome == "executed":
         status = str((row["result"] or {}).get("status", "no result"))
         done = RESULTS.get(status, _words(status))
-        return who, f"{chose} The rules allowed it. Result: {done}."
+        return who, f"{chose} The {'other ' if approved else ''}rules allowed it. Result: {done}."
+    if approved and outcome == "blocked":
+        return who, f"{chose} {OTHERS[outcome]}. Why: {row['reason']}"          # (our own text, from the policy)
     return who, f"{chose} {OTHERS.get(outcome, _words(outcome))}."
 
 

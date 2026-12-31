@@ -171,6 +171,12 @@ class CaseActions:
     _key: str = ""
     _new_link: bool = False
 
+    def paid_before_a_hold(self) -> bool:
+        """A held action waits for a person, so nobody would look at the link that this case has already. Look once now:
+        saves a paid link, and says if the order was paid another way. Without an answer the hold stays, and Razorpay is
+        asked again before an approved action runs."""
+        return self._link() is not None and self.look().paid_outside
+
     def look(self) -> Seen:
         """Ask Razorpay for the real status. No database row is locked meanwhile."""
         link, unknown = self._link(), Seen(wait_because="the_razorpay_status_could_not_be_read")

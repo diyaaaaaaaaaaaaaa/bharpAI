@@ -33,6 +33,9 @@ The queue: an open case has either a next job (`next_run_at`) or a program that 
 Every case has a mode that never changes: `simulated`, or `razorpay_test`, where actions make payment links at Razorpay
 (razorpay_actions.py). A store without Razorpay never takes a case of that mode, so it can never pretend to act on it.
 
+A person can approve or reject a held action, or close a case (decisions.py). An approved action is a `planned` step
+that names the decision. The worker takes it like every other job, and case_runner.py runs exactly that action.
+
 Never saved: API keys, prompts, the messages sent to Gemini. Error messages never repeat what is in a row.
 """
 import copy
@@ -66,10 +69,13 @@ NEEDS_CHECK = "needs_check"
 RAZORPAY = "razorpay"               # the source of a case that came from a Razorpay event
 FAILED_EVENT, PAID_EVENTS = "payment.failed", ("payment.authorized", "payment.captured", "order.paid")
 PAID = "paid_outside"               # the customer paid, but not through an action of BharpAI
+PAID_SAYS_A_PERSON = "a_person_found_that_it_is_paid"
 PAID_BY_LINK = "razorpay_confirmed_that_our_payment_link_was_paid"
 DOUBLE = "recovered_and_also_paid_outside_bharpai_so_check_for_a_double_payment"
 SIMULATED, RAZORPAY_TEST = "simulated", "razorpay_test"            # the modes
 CONTACTED = "message_saved"         # the status of an action after which the customer gets time to pay
+
+APPROVE_WITHIN_HOURS = 72           # how long a held action can be approved (decisions.py). Also in migration 0007
 
 MAX_TRIES = 5
 WAIT_AFTER_TRY = (1, 4, 16, 64)     # minutes to wait after a failed try. After the fifth there is no other
@@ -249,6 +255,9 @@ def _step_row(case: Any, entry: Mapping[str, Any], result: dict | None) -> dict[
 
 def _put_back(case: Any, row: sa.RowMapping) -> None:
     """Adds one saved step to a case, with what the engine derives from it. The status comes from the case row."""
+    if row["kind"] == "decision":
+        case.pending_action = None          # nothing is held any more. (SavedCase.decisions has what was decided)
+        return
     payment = isinstance(case, RecoveryCase)
     entry: dict[str, Any] = {"kind": row["kind"], "turn": row["turn"], "time": _iso(row["happened_at"])}
     if row["kind"] == "error":
@@ -365,10 +374,12 @@ class CaseRecorder:
     def save(self, case: Any, result: dict | None = None) -> None:
         pause = (self.from_queue and result is not None and case.status == "open" and isinstance(case, RecoveryCase))
 
+        outside = self._paid_before_hold(case)
+
         def write(db: sa.Connection) -> None:
             was_open = self._status == "open"
             self._save_case(db, case, result)
-            if was_open and self._close_if_paid(db, case):
+            if was_open and self._close_if_paid(db, case, outside):
                 return
             if pause:
                 contacted = self.actions is not None and result is not None and result.get("status") == CONTACTED
@@ -378,6 +389,11 @@ class CaseRecorder:
         self._stop_if_closed()
         if pause:
             raise Paused("one action done, the next step is in the queue")
+
+    def _paid_before_hold(self, case: Any) -> bool:
+        """Only when an action is about to be held: whether the customer paid already. No row is locked meanwhile."""
+        about_to_hold = case.status == "pending_approval" and self._status == "open"
+        return about_to_hold and self.actions is not None and self.actions.paid_before_a_hold()
 
     def finish(self, case: Any) -> None:
         """
@@ -401,10 +417,12 @@ class CaseRecorder:
                 case.status, case.close_reason = "open", ""
                 again = timedelta(minutes=WAIT_AFTER_TRY[self._tries - 1])
 
+        outside = self._paid_before_hold(case)
+
         def write(db: sa.Connection) -> None:
             was_open = self._status == "open"
             self._save_case(db, case, None)
-            if not (was_open and self._close_if_paid(db, case)):
+            if not (was_open and self._close_if_paid(db, case, outside)):
                 self._give_back(db, self._now() + again if again else None, tries=self._tries)
 
         self._write(case, write)
@@ -482,6 +500,8 @@ class CaseRecorder:
                     raise NotSaved("the action that ran is not the one that was saved")
                 self._started = None
             else:
+                if row.get("outcome") == "pending_approval":
+                    row["valid_until"] = self._now() + timedelta(hours=APPROVE_WITHIN_HOURS)
                 self._put(db, row)
             self._trail_saved += 1
 
@@ -579,7 +599,7 @@ def close_if_paid(db: sa.Connection, case_id: int) -> str:
     """
     row = db.execute(sa.select(cases).where(cases.c.id == case_id).with_for_update()).mappings().one()
     how = how_paid(db, case_id, row["source"], row["reference"])
-    if row["status"] == PAID and how == "link":
+    if row["status"] == PAID and how == "link" and row["close_reason"] != PAID_SAYS_A_PERSON:
         how = "both"                    # Razorpay said "paid" when it was asked, and that left no event
     if not how or (row["status"] == PAID and how == "outside") or (row["status"] == "resolved" and how != "both"):
         return "unchanged"
@@ -600,6 +620,8 @@ def _paid_question(case_id: int, source: str, reference: str) -> Callable[[sa.Co
 
 
 STOPPED_BETWEEN = "stopped_after_an_action_ran_so_check_what_is_left"
+APPROVAL_TOO_OLD = "the_approval_was_not_used_in_time_so_nothing_was_done"
+NOT_THE_APPROVED_ACTION = "the_planned_action_is_not_the_approved_one_so_nothing_was_done"
 STOPPED_TOO_OFTEN = f"stopped_{MAX_TRIES}_times_before_an_action"
 
 
@@ -615,7 +637,7 @@ def _not_saved(problem: Exception) -> NotSaved:
 @dataclass(frozen=True)
 class SavedCase:
     """`unfinished` is an action that was started and has no saved result: it may or may not have run.
-    `planned` is an action that waits for its time: it has not run.
+    `planned` is an action that waits for its time: it has not run. `decisions` is what a person decided, oldest first.
     `events` is the news from Razorpay about this case, oldest first: every failed payment of its order, and our
     link."""
 
@@ -624,6 +646,7 @@ class SavedCase:
     unfinished: dict[str, Any] | None
     planned: dict[str, Any] | None = None
     events: tuple[dict[str, Any], ...] = ()
+    decisions: tuple[dict[str, Any], ...] = ()
 
 
 class CaseStore:
@@ -642,7 +665,7 @@ class CaseStore:
         """Raises DatabaseNotSetUp, with what to do, if the database does not answer or is not up to date."""
         try:
             with self.database.begin() as db:
-                db.execute(sa.select(razorpay_events.c.error_code).limit(1))        # from the newest migration
+                db.execute(sa.select(case_steps.c.valid_until).limit(1))            # from the newest migration
         except sa.exc.OperationalError:
             raise DatabaseNotSetUp("PostgreSQL did not answer at DATABASE_URL. Is it running?") from None
         except sa.exc.ProgrammingError:
@@ -743,6 +766,8 @@ class CaseStore:
                     reason = STOPPED_BETWEEN
                 elif row["tries"] >= MAX_TRIES:
                     reason = STOPPED_TOO_OFTEN
+                elif saved.planned is not None and saved.planned["approved_by"] is not None:
+                    reason = self._problem_with_approval(db, steps, saved.planned)
                 change = ({"status": status, "close_reason": reason, "claimed_by": None, "claim_ends_at": None}
                           if reason else {"claimed_by": claim, "claim_ends_at": claim_end(self.now),
                                           "tries": row["tries"] + 1})
@@ -758,6 +783,19 @@ class CaseStore:
             actions=self.razorpay.for_case(self, row) if row["mode"] == RAZORPAY_TEST else None,
             planned=saved.planned, _tries=row["tries"] + 1, _trail_saved=len(saved.case.trail),
             _last_position=len(steps), _actions=sum(step["started_at"] is not None for step in steps))
+
+    def _problem_with_approval(self, db: sa.Connection, steps: Sequence[sa.RowMapping], planned: dict[str, Any]) -> str:
+        """Why an approved action must not run, or "". It must be exactly the held one, and the approval not too old."""
+        at = {step["position"]: step for step in steps}
+        decision = at[planned["approved_by"]]
+        held = at.get(decision["decides"])
+        if decision["outcome"] != "approved" or held is None or any(
+                held[name] != planned[name] for name in ("action", "input", "turn")):
+            return NOT_THE_APPROVED_ACTION
+        until = planned["valid_until"]
+        if until is None or db.scalar(sa.select(sa.literal(until) <= self.now())):
+            return APPROVAL_TOO_OLD
+        return ""
 
     def load(self, case_id: int) -> SavedCase:
         """The case with its full history. KeyError if there is none."""
@@ -780,12 +818,14 @@ class CaseStore:
                               "started_at": _iso(step["started_at"])}
             if step["outcome"] == "planned":
                 planned = {name: step[name] for name in ("action", "input", "position", "turn", "due_at", "cause",
-                                                         "cause_from")}
+                                                         "cause_from", "decided_by", "approved_by", "valid_until")}
         case.status, case.close_reason = row["status"], row["close_reason"]
         shown = [razorpay_events.c[name] for name in ("event_type", "payment_id", "reason", "happened_at")]
         events = db.execute(sa.select(*shown).where(razorpay_events.c.case_id == row["id"])
                             .order_by(razorpay_events.c.id)).mappings().all() if row["source"] == RAZORPAY else []
-        return SavedCase(row["id"], case, unfinished, planned, tuple(dict(e) for e in events)), steps
+        decided = tuple({"decision": step["outcome"], "note": step["reason"], "time": _iso(step["happened_at"]),
+                         "held_step": step["decides"]} for step in steps if step["kind"] == "decision")
+        return SavedCase(row["id"], case, unfinished, planned, tuple(dict(e) for e in events), decided), steps
 
     def waiting_for_a_person(self) -> list[int]:
         """The ids of the cases that are held, escalated or need a check, oldest first."""

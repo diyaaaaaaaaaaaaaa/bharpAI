@@ -19,7 +19,7 @@ from case_tables import case_steps, metadata
 from conftest import require_tag
 
 HERE = Path(__file__).resolve().parent
-NEWEST = "0006"                                 # the last migration
+NEWEST = "0007"                                 # the last migration
 TABLES = {"alembic_version", *metadata.tables}
 
 

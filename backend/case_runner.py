@@ -8,9 +8,12 @@ and no further action runs.
   run_payment, run_checkout    save a new event and run it at once, WITHOUT waiting before a retry and without a worker.
                                Only for tests and comparisons
 
+An action that a person approved runs in a job of its own (`_approved`), for payments and for checkouts.
+
 A payment runs one action per job. A checkout runs in one job, because its model needs the whole conversation.
 How waits, crashes and duplicates are handled is explained in case_store.py.
 """
+import copy
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from typing import Any
@@ -22,8 +25,9 @@ import payment_agent
 import razorpay_events
 import rules_first
 import trail
+from agent import PAYMENT_TRIGGER
 from audit_log import log_event
-from case_store import CaseRecorder, CaseStore, DifferentContent, Paused, SameEvent
+from case_store import NEEDS_CHECK, CaseRecorder, CaseStore, DifferentContent, Paused, SameEvent
 from checkout_trigger import CHECKOUT_TRIGGER, CheckoutCase
 from gemini_limit import GeminiLimit
 from llm_client import ModelNotSetUp, StopCalling
@@ -100,7 +104,10 @@ def _logged(save: Callable[[], tuple[int, bool]], case: Any, source: str) -> tup
 def _work(client: Any, recorder: CaseRecorder) -> Done:
     case = recorder.case
     try:
-        (_payment if isinstance(case, RecoveryCase) else _checkout)(client, recorder)
+        if recorder.planned is not None and recorder.planned["approved_by"] is not None:
+            _approved(recorder)
+        else:
+            (_payment if isinstance(case, RecoveryCase) else _checkout)(client, recorder)
     except Paused as pause:
         return Done(recorder.case_id, str(pause))
     except GeminiLimit as limit:
@@ -118,7 +125,7 @@ def _so_far(recorder: CaseRecorder) -> engine.SoFar | None:
                                                                                "message_not_sent")]
     if planned is None and not done:
         return None
-    results = [h["result"] for h in case.history]
+    results = [h["result"] for h in case.history if not h.get("requires_approval")]        # (a held action has none)
     contents: list[types.Content] = []
     for entry in done:
         if entry["outcome"] == "executed":
@@ -155,4 +162,65 @@ def _checkout(client: Any, recorder: CaseRecorder) -> None:
             case.status = "error"
         error_type = trail.add_error(case, problem)
         log_event(case.session.session_id, "case_error", {"error_type": error_type, **CHECKOUT_TRIGGER.log_extra})
+    recorder.finish(case)
+
+
+class _OneActionOnly(Exception):
+    """The approved action was judged. No other action may follow in this job."""
+
+
+DID_NOT_RECOVER = "the_approved_action_ran_and_did_not_recover_it"
+_NOT_RUN = {"blocked": "a_limit_did_not_allow_the_approved_action_so_it_did_not_run",
+            "invalid": "the_approved_action_is_not_valid_any_more_so_it_did_not_run",
+            "message_not_sent": "the_message_of_the_approved_action_was_not_usable_so_it_did_not_run"}
+
+
+def _approved(recorder: CaseRecorder) -> None:
+    """
+    Run exactly the action that a person approved, through the same engine and in the same order as every action:
+    validate -> policy -> approval -> ask Razorpay (recorder.starting) -> save as started -> run. Only the approval step
+    knows that this one action, with these values, was approved. Neither Gemini nor a rule is asked.
+
+    A payment then goes on by its rule, as after every action. A checkout cannot: its conversation with the model is not
+    saved. So it is closed. If a check refuses the action, a person gets the case with the reason.
+    """
+    case, planned = recorder.case, recorder.planned
+    assert planned is not None
+    name, args = planned["action"], planned["input"]
+    base = PAYMENT_TRIGGER if isinstance(case, RecoveryCase) else CHECKOUT_TRIGGER
+    judged = False
+
+    def propose(*_: Any) -> engine.Decision:
+        nonlocal judged
+        if judged:
+            raise _OneActionOnly
+        judged = True
+        return engine.Decision(rules_first.proposal(name, copy.deepcopy(args)), planned["decided_by"], planned["cause"],
+                               planned["cause_from"])
+
+    def approval(of: Any, action: Any, values: dict) -> bool:
+        if action == name and values == args:
+            return False                                # a person said yes to exactly this
+        return base.approval(of, action, values)        # type: ignore[operator]
+
+    trigger = replace(base, propose=propose, approval=approval, recorder=recorder)
+    if recorder.actions is not None:
+        trigger = replace(trigger, prepare=recorder.actions.prepare, execute=recorder.actions.execute)
+    before = len(case.trail)
+    try:
+        engine.run(trigger, None, case, engine.SoFar(turns=planned["turn"] - 1, contents=()))    # type: ignore[arg-type]
+    except _OneActionOnly:
+        pass
+    except (StopCalling, engine.NotSaved):
+        raise
+    except Exception as problem:
+        if case.status == "open":
+            case.status = "error"
+        error_type = trail.add_error(case, problem)
+        log_event(trigger.case_id(case), "case_error", {"error_type": error_type, **trigger.log_extra})
+    outcome = next((e["outcome"] for e in case.trail[before:] if e["kind"] == "action"), None)
+    if outcome in _NOT_RUN:
+        case.status, case.close_reason = NEEDS_CHECK, _NOT_RUN[outcome]
+    elif outcome == "executed" and case.status in ("open", "unresolved"):
+        case.status, case.close_reason = "unresolved", DID_NOT_RECOVER
     recorder.finish(case)

@@ -17,7 +17,6 @@ not answer, the order is looked up by it, and nothing is made twice. An order th
 """
 import html
 import json
-import re
 import sys
 import uuid
 from collections.abc import Callable
@@ -30,13 +29,12 @@ from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from razorpay_api import NoAnswer, RazorpayApi, Refused, SettingsRefused, read_keys
+from this_computer import HOST, is_from_this_computer
 
-HOST, PORT = "127.0.0.1", 8002
+PORT = 8002
 ADDRESS = f"{HOST}:{PORT}"
 ORDERS_FILE = Path(__file__).resolve().parent / "live_runs" / "shop_orders.jsonl"
 AMOUNTS = {"small": 50_000, "large": 600_000}           # paise: Rs 500, and Rs 6,000 (above the approval limit)
-# Headers that a tunnel or a proxy adds. A browser on this computer sends none of them.
-_FORWARDED = re.compile(r"(?i)forwarded|via|x-forwarded-.*|x-real-ip|cf-.*|cdn-loop|.*zrok.*")
 
 _PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><title>BharpAI test shop</title>
 <style>body{{font:16px/1.6 system-ui;max-width:42rem;margin:3rem auto;padding:0 1rem}}
@@ -72,13 +70,6 @@ def _page(body: str, status: int = 200) -> HTMLResponse:
         "Cache-Control": "no-store", "X-Frame-Options": "DENY", "X-Content-Type-Options": "nosniff"})
 
 
-def _is_from_this_computer(request: Request) -> bool:
-    came_from = request.client.host if request.client else ""
-    origin = request.headers.get("origin")
-    return (came_from == HOST and request.headers.get("host") == ADDRESS and origin in (None, f"http://{ADDRESS}")
-            and not any(_FORWARDED.fullmatch(name) for name in request.headers))
-
-
 def _write_down(receipt: str, paise: int) -> None:
     ORDERS_FILE.parent.mkdir(parents=True, exist_ok=True)
     line = {"receipt": receipt, "amount_paise": paise, "time": datetime.now(timezone.utc).isoformat()}
@@ -105,7 +96,7 @@ def shop(key: str, api: RazorpayApi) -> FastAPI:
 
     @app.middleware("http")
     async def only_this_computer(request: Request, go_on: Callable) -> Response:
-        if not _is_from_this_computer(request):
+        if not is_from_this_computer(request, PORT):
             return Response("This page only works on the computer it runs on.", 403)
         return await go_on(request)
 
