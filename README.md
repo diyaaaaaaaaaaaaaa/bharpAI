@@ -68,7 +68,19 @@ Cases can be saved in PostgreSQL and run by a background worker. **The actions a
 - **Waiting is real.** "Retry in 5 minutes" is saved with its time, so it survives a restart and does not block other cases. All checks are made again before the action runs.
 - **Several workers can run at once.** The database gives each case to one worker, and all workers share one count of Gemini calls.
 - **If Gemini is busy,** the case is tried again later, up to 5 times. Then a person gets it.
-- **Cases that need a person are listed with the reason.** They can't be approved or rejected in the app yet.
+- **Cases that need a person are listed with the reason.** One person can [approve, reject or close them](#approve-and-reject) with a command.
+
+### Approve and reject
+
+A held action never runs until a person approves it. This needs an admin key and works only on the computer it runs on. There is a small web API and a command, but no page yet.
+
+- **An approval covers one exact action, once.** A later held action needs its own approval.
+- **The worker runs it, not the web request.** Right before it runs, every limit is checked again, except the amount that needed the approval. In Razorpay test mode, Razorpay is also asked if the customer has paid. If a check fails, nothing runs and the case shows why.
+- **Approvals run out.** A held action can be approved for 72 hours. After that it can only be rejected. An approval that no worker uses within 24 hours is dropped.
+- **Reject runs nothing** and closes the case.
+- **A case that was handed to a person can be closed** as paid, not paid, or handled outside BharpAI. None of these counts as recovered by BharpAI.
+- **Only one decision wins,** even if two arrive at the same moment. The database enforces it.
+- **Every decision is saved in the case history** as "person", with the time and an optional note.
 
 ### Razorpay test mode
 
@@ -92,7 +104,7 @@ I ran five planned runs on 31 December 2026:
 
 **What this does not show:** the money was fake and one person played the customer, so it says nothing about whether real customers would pay. Every failure arrived with the general reason `payment_failed`, whichever test card was used. The AI answered "unclear" each time, so these runs did not test the rules for clear codes, or show that the AI helps. The [summary and the five stories](backend/saved_razorpay_run) are saved with made-up IDs.
 
-**Still missing:** sending messages, approving held actions, a login, and a permanent place to run. It has only run on my computer, and is not ready for real payments.
+**Still missing:** sending messages, a page for approvals, separate users with their own logins, and a permanent place to run. It has only run on my computer, and is not ready for real payments.
 
 ## Run it
 
@@ -129,7 +141,34 @@ python worker.py                    # runs them; start it in several terminals i
 python waiting.py                   # lists the cases that wait for a person, and why
 ```
 
+If you update an existing copy, run the `alembic` command again.
+
 Each retry really waits 5 minutes, so a full run takes about 15 to 20 minutes. With a key, the worker uses Gemini quota for the messy messages. The dashboard does not show these cases yet.
+
+</details>
+
+<details>
+<summary><b>Approve, reject and close cases</b></summary>
+
+You need the database from the section above. Then, from `backend/`:
+
+1. Run `python admin.py new-key` and put the line it prints in `backend/.env`. Without a strong key, the admin part does not start.
+2. Start `python admin_api.py` in its own terminal, and keep `python worker.py` running in another.
+3. Decide in a third terminal:
+
+```bash
+python admin.py list                            # the cases that wait for you
+python admin.py show 12                         # the story of case 12
+python admin.py approve 12 --note "checked"     # the worker then runs exactly the held action, once
+python admin.py reject 12                       # nothing runs, and the case is closed
+python admin.py close 13 not_paid               # or: paid, outside
+```
+
+Each decision shows the case first and asks you to type `yes`. Do not put contact or card details in a note.
+
+The key is sent only in the `X-Admin-Key` header, and only to your own computer. After 3 wrong keys in a row, everyone has to wait: 1 second at first, then longer each time, up to 5 minutes. The webhook app has none of these addresses. **Never share port 8003 through a tunnel.** To change the key, make a new one and restart `admin_api.py`.
+
+The key protects the web API. Someone who can use your computer and read `.env` can also read the database directly.
 
 </details>
 
@@ -375,6 +414,9 @@ backend/
 ├── webhooks.py           Receives Razorpay's test-mode events
 ├── razorpay_events.py    Turns the events into cases
 ├── razorpay_actions.py   Test payment links, and the checks before each one
+├── decisions.py          Saves what a person decides: approve, reject or close
+├── admin_api.py          Web API for these decisions, for this computer only, with an admin key
+├── admin.py              The command for listing, reading and deciding
 ├── case_story.py         Prints the story of one case in plain words
 ├── local_shop.py         A small test shop, for this computer only
 ├── main.py               Saves the sample payments as cases
@@ -397,7 +439,7 @@ frontend/src/             React and TypeScript dashboard
 
 - Test a follow-up after a failed retry, with a cost for each customer contact
 - Show the rules-first agent on the dashboard
-- Approve and reject held actions
+- Add approve and reject buttons to the new dashboard
 - Use more of the error details that Razorpay sends
 
 ## License
