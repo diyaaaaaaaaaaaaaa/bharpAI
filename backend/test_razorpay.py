@@ -110,6 +110,14 @@ class FakeRazorpay:
 
     def _answer(self, request: httpx.Request, path: str) -> httpx.Response:
         parts = path.split("/")
+        if path == "orders" and request.method == "POST":
+            body = json.loads(request.content)
+            order = f"order_{len(self.orders) + 1:014d}"
+            self.orders[order] = body | {"id": order, "status": "created"}
+            return httpx.Response(200, json=self.orders[order])
+        if path == "orders":
+            mine = [o for o in self.orders.values() if o["receipt"] == request.url.params["receipt"]]
+            return httpx.Response(200, json={"entity": "collection", "count": len(mine), "items": mine})
         if path == "payment_links" and request.method == "POST":
             body = json.loads(request.content)
             self.sent.append(body)

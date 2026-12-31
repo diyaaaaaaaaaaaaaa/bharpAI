@@ -1,6 +1,7 @@
 """
 Talks to Razorpay, in TEST MODE only: reads the status of orders, payments and links, and makes, finds and cancels
-payment links. It decides nothing and saves nothing (see razorpay_actions.py).
+payment links. It also makes the orders of the test shop (local_shop.py). It decides nothing and saves nothing (see
+razorpay_actions.py).
 
   settings()      reads the environment. The simulated mode is the default. Razorpay needs PAYMENT_ACTIONS=razorpay_test
                   and a key that starts with rzp_test_. A live key, or anything else, stops the program.
@@ -127,6 +128,19 @@ class RazorpayApi:
     def payment(self, payment_id: str) -> str:
         return _payment_status(self._ask("GET", f"/payments/{payment_id}"), "id", payment_id)
 
+    def make_order(self, receipt: str, amount_paise: int) -> str:
+        """The id of a new order. Only the test shop makes orders. BharpAI never does."""
+        return _new_order(self._ask("POST", "/orders", {
+            "amount": amount_paise, "currency": "INR", "receipt": receipt}), receipt, amount_paise)
+
+    def find_order(self, receipt: str, amount_paise: int) -> str | None:
+        """The id of the order with this receipt. None: Razorpay has none now."""
+        found = self._ask("GET", "/orders", query={"receipt": receipt}).get("items")
+        if not isinstance(found, list):
+            raise NoAnswer("the orders could not be read")
+        mine = [item for item in found if isinstance(item, dict) and item.get("receipt") == receipt]
+        return _new_order(mine[0], receipt, amount_paise) if mine else None
+
     def make_link(self, reference: str, amount_paise: int, description: str) -> Link:
         """Razorpay sends nothing to anybody: no SMS, no email, no reminder. It gets no customer details from us."""
         return _link(self._ask("POST", "/payment_links", {
@@ -169,6 +183,14 @@ class RazorpayApi:
         if not isinstance(found, dict):
             raise NoAnswer("the answer could not be read")
         return found
+
+
+def _new_order(found: dict[str, Any], receipt: str, amount_paise: int) -> str:
+    order_id = found.get("id")
+    if not (isinstance(order_id, str) and _ORDER_ID.fullmatch(order_id) and found.get("receipt") == receipt
+            and found.get("amount") == amount_paise and found.get("currency") == "INR"):
+        raise NoAnswer("the order could not be read")
+    return order_id
 
 
 def _payment_status(found: Any, name: str, wanted: str) -> str:

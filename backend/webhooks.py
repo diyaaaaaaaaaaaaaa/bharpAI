@@ -1,12 +1,16 @@
 """
 Receives Razorpay webhooks, in TEST MODE only. It checks and saves an event, and answers. The worker does the rest.
 
-    uvicorn webhooks:app --port 8001        (this computer only. Do not put it online yet)
+    uvicorn webhooks:app --port 8001        (this computer only)
+
+It may only be put online for a short test run with Razorpay's test mode, and nothing else with it. Before that, and
+after it was closed again, check the public address with check_public_address.py.
 
 It is a program of its own, so that the dashboard API (api.py) stays read-only and never sees the secret.
 
 The order for every request: is a secret set -> is there a signature -> is the body small enough -> is the signature
-right for the raw body. Only then is the body read. A body is never logged, saved or repeated in an answer.
+right for the raw body. Only then is the body read. A body is never logged, saved or repeated in an answer. With
+SAVE_EVENT_SHAPES=yes, which is off, the shape of a failed payment is saved without any of its values (event_shape.py).
 
 Test mode: Razorpay's events do not say whether they are live or test. What tells them apart is the secret: each
 webhook has its own, and RAZORPAY_TEST_WEBHOOK_SECRET must be the one of the test-mode webhook. A live event is signed
@@ -26,6 +30,7 @@ from fastapi.responses import JSONResponse
 
 import case_store
 import engine
+import event_shape
 from razorpay_events import BadEvent, EventIdReused, read_event, save_event
 
 MAX_BODY_BYTES = 64 * 1024          # a real event has a few thousand bytes
@@ -69,8 +74,7 @@ async def _small_body(request: Request) -> bytes | None:
 
 
 def _answer(status: int, said: str) -> JSONResponse:
-    if status != 200:
-        print(f"[WEBHOOK] {status}: {said}")
+    print(f"[WEBHOOK] {status}: {said}")
     return JSONResponse({"status": said}, status_code=status)
 
 
@@ -98,4 +102,5 @@ async def razorpay(request: Request) -> JSONResponse:
         return _answer(409, "refused: this event id was used for something else")
     except (engine.NotSaved, case_store.DatabaseNotSetUp):
         return _answer(503, "not saved, please send it again")
+    await run_in_threadpool(event_shape.save_if_asked, body, row)
     return _answer(200, "saved" if new else "already saved")
