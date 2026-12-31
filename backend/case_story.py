@@ -70,6 +70,9 @@ def _event(row: Mapping[str, Any]) -> tuple[str, str]:
             text += " It was a try through our own link, so there is no new case and no new message."
         elif (row["outcome"] or "").endswith("starts nothing"):
             text += " The order already has this case, so nothing new was started."
+        more = [f"{name} {row[f'error_{name}']}" for name in ("code", "source", "step") if row[f"error_{name}"]]
+        if more:
+            text += f" Razorpay also said: {', '.join(more)}. (No rule uses this, and the AI does not see it.)"
     elif row["case_id"] is not None:                    # only news about our own link belongs to a case this way
         text = f"{row['event_type']}: news about our own payment link."
     else:

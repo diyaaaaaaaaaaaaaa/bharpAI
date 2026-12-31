@@ -13,6 +13,9 @@ paid link means that the case is recovered.
 Never saved: card details, email, phone number, UPI ID, names, notes, and the body itself. An error text is cleaned of
 all of these first. For a paid event only the ids and the time are saved.
 
+error_code, error_source and error_step are saved for a person to read (case_story.py). They are not a part of the case,
+so no rule reads them and the AI never sees them.
+
 Events can come late, twice or in the wrong order. So "was it paid?" is never remembered in one place only: the store
 asks the saved events again before every action (case_store.is_paid). A late failure can therefore never reopen a case.
 """
@@ -55,6 +58,8 @@ LINK_EVENT = "payment_link.paid"
 _LINK_ID = re.compile(r"plink_[A-Za-z0-9]{1,90}")
 _REFERENCE = re.compile(r"[0-9a-f]{32}-[0-9]{1,4}")             # the key of one of our actions
 _CODE = re.compile(r"[a-z][a-z0-9_]{0,99}")
+_ANY_CODE = re.compile(r"[A-Za-z][A-Za-z0-9_]{0,99}")           # error_code is in capitals, such as GATEWAY_ERROR
+_MORE_ABOUT_THE_ERROR = ("error_code", "error_source", "error_step")
 _METHODS = {"card": "Card", "netbanking": "Netbanking", "wallet": "Wallet", "upi": "UPI", "emi": "EMI",
             "cardless_emi": "Cardless EMI", "paylater": "Pay Later"}
 
@@ -139,15 +144,20 @@ def read_event(body: bytes, event_id: str | None) -> dict[str, Any] | None:
     private = {"email": payment.get("email"), "contact": payment.get("contact"), "vpa": payment.get("vpa"),
                "upi": upi.get("vpa"), "name": card.get("name"), "last4": card.get("last4"), "iin": card.get("iin")}
     amount, currency, method = payment.get("amount"), payment.get("currency"), payment.get("method")
-    reason = _match(_CODE, payment.get("error_reason"))
+
+    def label(pattern: re.Pattern[str], name: str) -> str | None:
+        """A field that is one word. None if it has another shape, or repeats something private."""
+        word = _match(pattern, payment.get(name))
+        return word if word is not None and clean_text(word, private) == word else None
+
     description = clean_text(payment.get("error_description"), private)
-    if reason is not None and clean_text(reason, private) != reason:
-        reason = None
     return row | {
         "amount_paise": amount if type(amount) is int and abs(amount) <= _LARGEST else None,
         "currency": currency if isinstance(currency, str) and re.fullmatch("[A-Z]{3}", currency) else None,
         "payment_method": _METHODS.get(method, "") if isinstance(method, str) else "",
-        "reason": reason, "description": description, "failed_at": _time(payment.get("created_at"))}
+        "reason": label(_CODE, "error_reason"), "description": description,
+        **{name: label(_ANY_CODE, name) for name in _MORE_ABOUT_THE_ERROR},
+        "failed_at": _time(payment.get("created_at"))}
 
 
 def _our_link(payment: Mapping[str, Any], link: Mapping[str, Any]) -> dict[str, str | None]:

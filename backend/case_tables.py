@@ -126,6 +126,9 @@ razorpay_events = Table(
     Column("payment_method", Text),
     Column("reason", Text),
     Column("description", Text),                            # Razorpay's error text, without private data
+    Column("error_code", Text),                             # these three are only shown to a person. No rule reads
+    Column("error_source", Text),                           # them, and the AI never sees them
+    Column("error_step", Text),
     Column("failed_at", DateTime(timezone=True)),
     # news about one of our own links
     Column("link_id", Text),

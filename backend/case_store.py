@@ -642,7 +642,7 @@ class CaseStore:
         """Raises DatabaseNotSetUp, with what to do, if the database does not answer or is not up to date."""
         try:
             with self.database.begin() as db:
-                db.execute(sa.select(cases.c.mode).limit(1))
+                db.execute(sa.select(razorpay_events.c.error_code).limit(1))        # from the newest migration
         except sa.exc.OperationalError:
             raise DatabaseNotSetUp("PostgreSQL did not answer at DATABASE_URL. Is it running?") from None
         except sa.exc.ProgrammingError:

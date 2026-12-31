@@ -16,19 +16,21 @@ import dotenv
 import httpx
 import pytest
 import sqlalchemy as sa
+from alembic import command
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 import api
 import case_story
 import check_public_address
+import engine
 import event_shape
 import local_shop
 import webhooks
 import worker
-from case_fixtures import _rows
-from case_store import RAZORPAY, CaseStore
-from case_tables import cases, outbox, payment_links
+from case_fixtures import _alembic, _rows
+from case_store import RAZORPAY, CaseStore, DatabaseNotSetUp
+from case_tables import cases, outbox, payment_links, razorpay_events
 from razorpay_actions import Razorpay
 from razorpay_api import RazorpayApi, SettingsRefused
 from razorpay_events import read_event
@@ -494,3 +496,62 @@ def test_the_story_shows_no_private_data_and_no_free_text(send, store, rzp):  # 
     for word in (*PRIVATE.values(), "Asha", "Example Store", KEY, KEY_SECRET):
         assert word not in said
     assert "STATUS: HANDED TO A PERSON." in said and _rows(store.database, cases)[0]["source"] == RAZORPAY
+
+
+# ---- the extra error fields of Razorpay ---------------------------------------------------------------------------
+
+EXTRA = {"error_code": "GATEWAY_ERROR", "error_source": "issuer_bank", "error_step": "payment_authorization"}
+
+
+def test_the_extra_error_fields_are_saved_and_shown_to_a_person(send, store, rzp):  # noqa: F811
+    rzp.failed("pay_X1", "order_X1")
+    send(event(payment="pay_X1", order="order_X1", error_reason=UNCLEAR, **EXTRA))
+    [saved] = _rows(store.database, razorpay_events)
+    assert {name: saved[name] for name in EXTRA} == EXTRA
+    with _model(_named("unclear"))[0]:
+        _run_all(store, object())
+    assert ("Reason: payment_failed. Razorpay also said: code GATEWAY_ERROR, source issuer_bank, step "
+            "payment_authorization. (No rule uses this, and the AI does not see it.)") in _story(store)
+
+
+@pytest.mark.parametrize("name", EXTRA)
+@pytest.mark.parametrize("bad", ["", None, 5, "two words", "x" * 101, "a@b.example", "card_4111111111111111", "\u0915",
+                                 *(PRIVATE[one] for one in ("email", "contact", "vpa", "name", "last4"))])
+def test_an_extra_field_with_another_shape_or_private_data_is_left_out(send, store, rzp, name, bad):  # noqa: F811
+    assert send(event(**EXTRA | {name: bad})).json() == {"status": "saved"}
+    [saved] = _rows(store.database, razorpay_events)
+    assert {one: saved[one] for one in EXTRA} == EXTRA | {name: None}
+
+
+@pytest.mark.parametrize("reason", [UNCLEAR, DECLINED, GATEWAY, "insufficient_funds"])
+def test_the_extra_fields_change_no_decision_and_the_ai_does_not_get_them(send, store, clock, rzp, reason):  # noqa: F811
+    asked: list[str] = []
+
+    def ask(_client: Any, contents: Any, *_: Any, **__: Any) -> Any:
+        asked.append(str(contents))
+        return _named("unclear")
+
+    told: list[dict[str, Any]] = [EXTRA, dict.fromkeys(EXTRA), {
+        "error_code": "insufficient_funds", "error_source": "customer", "error_step": "network_timeout"}]
+    for number, more in enumerate(told, 1):
+        rzp.failed(f"pay_X{number}", f"order_X{number}")
+        send(event(payment=f"pay_X{number}", order=f"order_X{number}", error_reason=reason, **more))
+    with patch.object(engine, "call_with_retry", ask):
+        for _ in range(12):
+            _run_all(store, object())
+            clock.forward(minutes=WAIT)
+    rows = _rows(store.database, cases)
+    assert len({(row["status"], row["close_reason"], row["gateway_response"]) for row in rows}) == 1 and len(rows) == 3
+    done = [[(s["action"], s["input"], s["outcome"], s["cause"]) for s in _rows(store.database)
+             if s["case_id"] == row["id"]] for row in rows]
+    assert done[0] == done[1] == done[2] and len(done[0]) >= 2
+    assert len(asked) == (3 if reason == UNCLEAR else 0)
+    assert not any(word in text for text in asked for word in EXTRA.values())
+
+
+def test_the_worker_asks_for_the_new_tables_if_they_are_old(database, store):
+    _alembic(database, (command.downgrade, "0005"))
+    with pytest.raises(DatabaseNotSetUp, match="alembic upgrade head"):
+        store.check()
+    _alembic(database, (command.upgrade, "head"))
+    store.check()
