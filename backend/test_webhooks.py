@@ -220,6 +220,7 @@ def test_the_same_event_20_times_at_once_is_one_case_with_each_action_once(send,
     _run_all(store)
     assert len(_rows(store.database, events)) == len(_rows(store.database, cases)) == 1
     assert ran == ["send_recovery_message", "offer_alt_method", "mark_unresolved"]
+    assert _rows(store.database, events)[0]["repeats"] == 19
     assert send(event(), "evt_much_later").json() == {"status": "already saved"}
     assert _run_all(store) == 0
 
@@ -514,7 +515,8 @@ def test_for_a_paid_event_only_ids_and_times_are_saved(send, store):  # noqa: F8
     send(event("payment.captured"))
     [row] = _rows(store.database, events)
     assert {name for name, value in row.items() if value is not None} == {
-        "id", "event_id", "event_type", "payment_id", "order_id", "happened_at", "received_at"}
+        "id", "event_id", "event_type", "payment_id", "order_id", "happened_at", "received_at", "repeats"}
+    assert row["repeats"] == 0
 
 
 @pytest.mark.parametrize("reason", ["ashav@okbank", "9876543210"])

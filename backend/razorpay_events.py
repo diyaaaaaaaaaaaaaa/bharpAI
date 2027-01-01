@@ -7,7 +7,8 @@ News about one of our own payment links belongs to the case of that link: a fail
 paid link means that the case is recovered.
 
   read_event     take the few fields we need out of a body whose signature was already checked
-  save_event     save them, once. The same event, or the same news about the same payment, is saved only once
+  save_event     save them, once. The same event, or the same news about the same payment, is saved only once. Its
+                 row counts the repeats, for a person to read (case_timeline.py). Nothing else uses the count
   handle_next    (worker) turn the oldest saved event into a case, or close the cases of a payment that was paid
 
 Never saved: card details, email, phone number, UPI ID, names, notes, and the body itself. An error text is cleaned of
@@ -176,7 +177,7 @@ def _our_link(payment: Mapping[str, Any], link: Mapping[str, Any]) -> dict[str, 
 # ---- saving -------------------------------------------------------------------------------------------------------
 
 def save_event(database: sa.Engine, row: Mapping[str, Any]) -> bool:
-    """True: saved now. False: it was already there, and nothing was changed. EventIdReused, or NotSaved."""
+    """True: saved now. False: it was already there, and only its repeats were counted. EventIdReused, or NotSaved."""
     try:
         with database.begin() as db:
             db.execute(sa.text(f"SET LOCAL statement_timeout = {SAVE_MS}"))
@@ -186,9 +187,16 @@ def save_event(database: sa.Engine, row: Mapping[str, Any]) -> bool:
                 return True
             old = db.execute(sa.select(events.c.event_type, events.c.payment_id, events.c.order_id).where(
                 events.c.event_id == row["event_id"])).one_or_none()
+            reused = old is not None and tuple(old) != (row["event_type"], row["payment_id"], row["order_id"])
+            if not reused:
+                # Without a row of this event id, the same news about the same payment came under another one.
+                same = events.c.event_id == row["event_id"] if old is not None else sa.and_(
+                    events.c.payment_id == row["payment_id"], events.c.event_type == row["event_type"])
+                db.execute(sa.update(events).where(same).values(
+                    repeats=events.c.repeats + 1, last_repeat_at=sa.func.clock_timestamp()))
     except Exception as problem:
         raise NotSaved(f"the event was not saved ({type(problem).__name__})") from None
-    if old is not None and tuple(old) != (row["event_type"], row["payment_id"], row["order_id"]):
+    if reused:
         raise EventIdReused
     return False
 

@@ -150,6 +150,9 @@ razorpay_events = Table(
     Column("handled_at", DateTime(timezone=True)),
     Column("outcome", Text),
     Column("case_id", BigInteger, ForeignKey("cases.id")),  # the case whose history it belongs to
+    # how often the same news came again. It was ignored each time
+    Column("repeats", Integer, nullable=False, server_default="0"),
+    Column("last_repeat_at", DateTime(timezone=True)),
     UniqueConstraint("event_id", name="one_row_per_event_id"),
     # A manual resend has a new event id, but the payment and the type stay the same.
     UniqueConstraint("payment_id", "event_type", name="one_event_of_a_type_per_payment"),
