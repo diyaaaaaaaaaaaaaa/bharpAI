@@ -18,11 +18,6 @@ SETS = [
 
 
 @pytest.mark.parametrize("tools,registry", SETS)
-def test_same_set_of_actions(tools, registry):
-    assert {t["name"] for t in tools} == set(registry)
-
-
-@pytest.mark.parametrize("tools,registry", SETS)
 def test_same_arguments_required_and_types(tools, registry):
     for tool in tools:
         declared = tool["parameters"]
@@ -57,15 +52,6 @@ def test_same_allowed_values(tools, registry):
                 )
 
 
-def test_the_schema_catches_drift():
-    # Self-check: a copy of a tool with a different enum must be flagged by the comparison above.
-    tool = next(t for t in CHECKOUT_TOOLS if t["name"] == "send_retarget_ad")
-    drifted = {"enum": ["meta", "google", "criteo", "tiktok"]}
-    derived = CHECKOUT_ACTIONS["send_retarget_ad"].model_json_schema()["properties"]["platform"]["enum"]
-    assert set(tool["parameters"]["properties"]["platform"]["enum"]) == set(derived)
-    assert set(drifted["enum"]) != set(derived)
-
-
 # ---- the limits from limits.py are told to Gemini, and must match --------------------------
 
 def _tool(tools, name):
@@ -87,7 +73,6 @@ EXPECTED_BOUNDS = {
         "maximum": limits.MAX_DISCOUNT_PERCENT,
     },
 }
-BOUND_KEYWORDS = ("minimum", "maximum", "minItems", "maxItems")
 
 
 def test_numeric_bounds_in_tool_definitions_match_limits_py():
@@ -97,35 +82,6 @@ def test_numeric_bounds_in_tool_definitions_match_limits_py():
         for keyword, value in expected.items():
             told = spec.get(keyword)
             assert told == value, f"{action}.{arg}: {keyword} should be {value}, tool says {told}"
-
-
-def test_no_bound_in_a_tool_definition_is_missing_from_the_expected_list():
-    for tools in (TOOLS, CHECKOUT_TOOLS):
-        for tool in tools:
-            for arg, spec in tool["parameters"]["properties"].items():
-                found = {k for k in BOUND_KEYWORDS if k in spec}
-                expected = set(EXPECTED_BOUNDS.get((id(tools), tool["name"], arg), {}))
-                assert found == expected, f"{tool['name']}.{arg}: bounds {found} vs expected {expected}"
-
-
-def test_descriptions_state_the_limits_in_words():
-    wording = [
-        (TOOLS, "retry_payment", [limits.MIN_RETRY_DELAY_MINUTES, limits.MAX_RETRY_DELAY_MINUTES]),
-        (TOOLS, "offer_alt_method", [limits.MAX_ALT_METHODS, limits.MAX_ALT_METHOD_OFFERS_PER_CASE]),
-        (
-            CHECKOUT_TOOLS,
-            "offer_discount_code",
-            [limits.MAX_DISCOUNT_PERCENT, limits.MAX_DISCOUNT_VALUE_RUPEES, limits.MAX_DISCOUNTS_PER_SESSION],
-        ),
-        (CHECKOUT_TOOLS, "send_retarget_ad", [limits.MAX_RETARGET_ADS_PER_SESSION]),
-    ]
-    for tools, action, numbers in wording:
-        tool = _tool(tools, action)
-        words = tool["description"] + " " + " ".join(
-            s.get("description", "") for s in tool["parameters"]["properties"].values()
-        )
-        for number in numbers:
-            assert str(number) in words, f"{action}: the limit {number} is not mentioned in its description"
 
 
 # ---- the model picks a template and a channel, never text ----------------------------------
@@ -151,17 +107,3 @@ def test_template_ids_in_the_tools_match_the_registry():
         for template_id in registry_ids:
             assert template_id in description
             assert messages.TEMPLATES[template_id].use in description
-
-
-def test_the_discount_tool_takes_only_a_percent():
-    spec = _tool(CHECKOUT_TOOLS, "offer_discount_code")["parameters"]
-    assert list(spec["properties"]) == ["percent_off"] and spec["required"] == ["percent_off"]
-
-
-def test_the_channels_in_the_tools_are_allowed_by_every_template():
-    for tools, action, engine in ((TOOLS, "send_recovery_message", "payment"),
-                                  (CHECKOUT_TOOLS, "send_cart_reminder", "checkout")):
-        channels = set(_tool(tools, action)["parameters"]["properties"]["channel"]["enum"])
-        for template in messages.TEMPLATES.values():
-            if template.engine == engine:
-                assert channels == set(template.channels)

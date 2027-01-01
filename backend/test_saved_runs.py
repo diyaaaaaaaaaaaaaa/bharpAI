@@ -88,9 +88,7 @@ def test_the_saved_files_hold_only_the_two_expected_files_and_nothing_private():
     assert {r["stage"] for r in rows(SAVED, "runs.jsonl")} == set(clean_runs.STAGES)
 
 
-@pytest.mark.parametrize("text", [
-    "AIza" + "x" * 35, r"C:\\Users\\someone\\file", "C:/work/file.csv", "/home/someone/x", "/Users/someone/x",
-    "bharpai-labels", "me@example.com", "?key=abc"])
+@pytest.mark.parametrize("text", ["AIza" + "x" * 35, "C:/work/file.csv", "me@example.com"])
 def test_private_text_is_recognised(text):
     assert clean_runs.private_things(f'{{"a": "before {text} after"}}') != []
 

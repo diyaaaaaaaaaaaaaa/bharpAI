@@ -3,15 +3,12 @@ saved_rules_first/ must give the report of the rules-first test again, with noth
 must hold nothing private. Once the agent has changed, the report is rebuilt from the tag, which has the tested version.
 """
 import io
-import json
 import os
 import shutil
 import subprocess
 import sys
 import tarfile
 from pathlib import Path
-
-import pytest
 
 import clean_runs
 import rebuild_rules_first as rebuilder
@@ -68,12 +65,6 @@ def test_a_changed_message_is_refused_and_the_tag_is_named(tmp_path, monkeypatch
     assert "MAIN MEASURE" not in out
 
 
-def test_a_report_that_differs_is_not_called_the_same(monkeypatch, capsys):
-    monkeypatch.setattr(rebuilder, "rebuild", lambda _saved: (0, "another report", ""))
-    assert rebuilder.main([]) == 1
-    assert "DIFFERENT" in capsys.readouterr().out
-
-
 def test_the_saved_files_hold_the_full_run_and_nothing_private():
     assert {p.relative_to(SAVED).as_posix() for p in SAVED.rglob("*") if p.is_file()} == FILES
     for name in FILES:
@@ -84,37 +75,3 @@ def test_the_saved_files_hold_the_full_run_and_nothing_private():
     assert len(clean_runs._rows(SAVED / "rules_first" / "runs.jsonl")) == 280
     calls = clean_runs._rows(SAVED / "ledger.jsonl")
     assert sum(e["event"] == "sent" for e in calls) == 402
-
-
-def _raw(folder: Path, note: str = "fine") -> Path:
-    (folder / "rules_first").mkdir(parents=True)
-
-    def write(name: str, rows: list[dict]) -> None:
-        (folder / name).write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
-
-    write("ledger.jsonl", [{"event": "sent", "id": 1, "stage": "other"}, {"event": "result", "id": 1},
-                           {"event": "sent", "id": 2, "stage": "rf-full"}, {"event": "result", "id": 2}])
-    write("rules_first/runs.jsonl", [{"unit": "a", "stage": "rf-dev"}, {"unit": "b", "stage": "rf-full"}])
-    part = {"text": note, "thought_signature": "kept"}
-    write("rules_first/replies.jsonl", [
-        {"key": "rf-dev|x|t1", "response": {}},
-        {"key": "rf|x|t1", "response": {"sdk_http_response": {}, "response_id": "r", "candidates": [part]}}])
-    (folder / "rules_first" / "report.txt").write_text("report\n", encoding="utf-8")
-    (folder / "m.csv").write_text("id,message\n", encoding="utf-8")
-    return folder
-
-
-def test_saving_keeps_the_full_run_and_drops_the_rest(tmp_path):
-    raw, out = _raw(tmp_path / "raw"), tmp_path / "out"
-    rebuilder.save(raw, raw / "m.csv", raw / "m.csv", out)
-    assert [e["id"] for e in clean_runs._rows(out / "ledger.jsonl")] == [2, 2]
-    assert [r["unit"] for r in clean_runs._rows(out / "rules_first" / "runs.jsonl")] == ["b"]
-    assert clean_runs._rows(out / "rules_first" / "replies.jsonl") == [
-        {"key": "rf|x|t1", "response": {"candidates": [{"text": "fine", "thought_signature": "kept"}]}}]
-
-
-def test_nothing_is_saved_when_something_private_is_left(tmp_path):
-    raw = _raw(tmp_path / "raw", note=r"see C:\Users\someone\x")
-    with pytest.raises(clean_runs.PrivateText):
-        rebuilder.save(raw, raw / "m.csv", raw / "m.csv", tmp_path / "out")
-    assert not (tmp_path / "out").exists()

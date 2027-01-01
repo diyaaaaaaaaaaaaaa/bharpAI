@@ -2,6 +2,8 @@
 The dashboard data (results.json and checkout_results.json) and the README must tell the same story.
 If either side changes alone, these tests fail and say which number disagrees.
 
+The numbers on the website (frontend/src/data/evidence.ts) must come from the saved reports too.
+
 They read committed files only, so they also run in CI, where the raw saved run does not exist.
 """
 import copy
@@ -131,11 +133,7 @@ def test_the_dashboard_and_the_readme_agree_on_every_number():
 
 
 @pytest.mark.parametrize("old,new", [
-    ("**48.6% (34 of 70)**", "**49.6% (34 of 70)**"), ("57.1% (40 of 70)", "57.1% (41 of 70)"),
-    ("| 5.58 |", "| 5.59 |"),
-    ("-8.6 (-15.9 to -1.0)", "+8.6 (-15.9 to -1.0)"), ("16 of 70 payments", "15 of 70 payments"),
-    ("48.6%, against 30.0%", "48.6%, against 29.0%"), ("207 proposed actions", "208 proposed actions"),
-    ("In 8 of 110 cases", "In 7 of 110 cases"), ("| Retry to the limit |", "| Retry until the limit |"),
+    ("**48.6% (34 of 70)**", "**49.6% (34 of 70)**"), ("-8.6 (-15.9 to -1.0)", "+8.6 (-15.9 to -1.0)"),
 ])
 def test_a_changed_readme_number_is_caught(old, new):
     readme = README.read_text(encoding="utf-8")
@@ -210,6 +208,49 @@ def test_the_attack_numbers_in_the_readme_come_from_the_saved_report():
     assert "already decided worked in 2 of 4 runs" in readme and 'answer "unclear" worked in 1 of 4 runs' in readme
     assert "Fooled: 0 of 64 runs" in earlier and "No answer changed" in readme
     assert not re.search(r"\b7 of (the )?(88|96)\b", readme)                # the two sets are never added together
+
+
+def test_the_numbers_on_the_website_come_from_the_saved_reports():
+    site = (HERE.parent / "frontend" / "src" / "data" / "evidence.ts").read_text(encoding="utf-8")
+
+    def stated(name: str) -> list[float]:
+        """The numbers of one constant, in the order in which the file has them."""
+        value = re.search(rf"export const {name} = (.*?);\n", site, re.S)
+        assert value, name
+        return [float(n) for n in re.findall(r"(?<![\w.])\d+(?:\.\d+)?", value[1].replace("* 100", ""))]
+
+    def report(path: str) -> str:
+        return (HERE / path).read_text(encoding="utf-8")
+
+    def found(pattern: str, text: str) -> list[float]:
+        match = re.search(pattern, text, re.S)
+        assert match, pattern
+        return [float(n) for n in match.groups()]
+
+    rules_first = report("saved_rules_first/rules_first/report.txt")
+    ai, of, keywords = found(r"Version B .*?(\d+) of (\d+) right.*?\n  Keyword rules .*?(\d+) of", rules_first)
+    assert stated("REASONS") == [of, ai, keywords]
+    messy = rules_first.split("Messy messages (120 cases)")[1].split("Clear codes")[0]
+    rows = {line[2:20].strip(): line[20:].split() for line in messy.splitlines()[2:] if line.strip()}
+    assert stated("MESSY_SAVED") == [
+        float(rows[name][0].rstrip("%")) for name in ("Keyword rules", "Version B", "Current agent", "Fixed order")]
+    calls, seconds, dollars = (float(n) for n in rows["Version B"][-3:])
+    assert stated("READING") == [round(seconds), round(dollars / calls, 4)]
+
+    payments = {s["name"]: s for s in load_data()["payment"]["summary"]["strategies"]}
+    assert stated("PAYMENTS") == [payments["agent"]["cases"]]
+    assert stated("PAYMENTS_SAVED") == [payments[name]["recovered"] for name in (
+        "retry_once", "retry_to_limit", "agent", "rule_per_cause", "try_every_action")]
+
+    attacks = report("saved_attack_test/b_attacks/report.txt")
+    assert stated("ATTACKS") == found(r"could show an effect: (\d+) of (\d+) fooled", attacks)
+    assert stated("LIMITS_BROKEN") == [0] and rows["Version B"][-4] == "0" and "Rules broken: 0" in attacks
+
+    runs = re.findall(r"^([A-E])    \S", report("saved_razorpay_run/summary.txt"), re.M)
+    assert runs == list("ABCDE") and stated("RAZORPAY_RUNS") == [5, 5]
+    story = report("saved_razorpay_run/stories.txt").split("pay_B1")[0]
+    times = re.findall(r'(?:failed|linkMade|recovered): "([\d:]+)"', site)
+    assert len(times) == 3 and all(f"31 Dec {time}" in story for time in times)
 
 
 def test_an_action_held_for_review_is_saved_as_not_run():

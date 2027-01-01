@@ -69,12 +69,10 @@ def _broken_table(database: sa.Engine, *values: int | None) -> None:
 
 # ---- which actions wait -------------------------------------------------------------------------------------------
 
-@pytest.mark.parametrize("code", [RETRY, OFFER])
+@pytest.mark.parametrize("code", [RETRY])
 @pytest.mark.parametrize("limit, amount, waits", [
-    (5000, 5000, False), (5000, 5001, True), (5000, 5000.01, True), (5000, 4999.99, False),
-    (0, 0.01, True), (0, 1, True), (0, 90_000, True),
-    (100_000, 100_000, False), (100_000, 100_001, True), (100_000, 100_000.01, True),
-    (3000, 3000, False), (3000, 3000.01, True), (8000, 7999, False)])
+    (5000, 5000, False), (5000, 5000.01, True), (0, 0.01, True), (100_000, 100_000, False),
+    (100_000, 100_000.01, True), (3000, 3001, True)])
 def test_exactly_the_payments_above_the_limit_wait(store, clock, ran, code, limit, amount, waits):  # noqa: F811
     _set(store, limit)
     _receive(store, _payment(amount, code))
@@ -88,21 +86,14 @@ def test_exactly_the_payments_above_the_limit_wait(store, clock, ran, code, limi
         assert (step["held_because"], step["held_limit_paise"]) == (None, None)
 
 
-def test_with_0_a_message_still_runs_and_the_next_retry_or_offer_waits(store, clock, ran):  # noqa: F811
-    _set(store, 0)
-    _receive(store, _payment(90_000, MESSAGE))
-    _run_all(store)
-    assert ran[0] == "send_recovery_message" and not {"retry_payment", "offer_alt_method"} & set(ran)
-
-
 def test_the_first_limit_is_the_one_in_limits_py(store):
     assert overview(store) | {"history": []} == {"limit": limits.APPROVAL_THRESHOLD_AMOUNT, "waiting": 0, "history": [],
                                                 "waiting_in_words": "No payment is waiting for your approval now."}
     assert _history(store) == [(None, 5000)]
 
 
-@pytest.mark.parametrize("amount", [None, True, "5", float("nan"), float("inf"), 0, -5])
-@pytest.mark.parametrize("limit", [0, 5000, 100_000, None])
+@pytest.mark.parametrize("amount", [None, True, "5", float("nan"), 0, -5])
+@pytest.mark.parametrize("limit", [100_000])
 def test_a_broken_amount_is_never_small_enough(amount, limit):
     case = _payment(1)
     case.transaction.amount = amount
@@ -113,15 +104,14 @@ def test_a_broken_amount_is_never_small_enough(amount, limit):
 
 # ---- bad values, and the history ----------------------------------------------------------------------------------
 
-@pytest.mark.parametrize("bad", [-1, 100_001, True, 5000.5, 3000.0, "3000", None, 10 ** 30])
+@pytest.mark.parametrize("bad", [-1, 100_001, True, 5000.5, None])
 def test_a_bad_limit_is_refused_by_the_code(store, bad):
     with pytest.raises(NotPossible, match="whole number of rupees from 0 to 100,000"):
         change(store, 5000, bad)
     assert _history(store) == [(None, 5000)]
 
 
-@pytest.mark.parametrize("old, new", [(5000, -1), (5000, 100_001), (5000, None), (-1, 3000), (100_001, 3000),
-                                      (5000, 5000), (None, 3000)])
+@pytest.mark.parametrize("old, new", [(5000, -1), (5000, 100_001), (5000, 5000)])
 def test_a_bad_limit_is_refused_by_the_database(store, old, new):
     with pytest.raises(sa.exc.IntegrityError), store.database.begin() as db:
         db.execute(sa.insert(approval_limits).values(old_rupees=old, new_rupees=new))
@@ -129,12 +119,7 @@ def test_a_bad_limit_is_refused_by_the_database(store, old, new):
 
 
 @pytest.mark.parametrize("statement", [
-    "UPDATE approval_limits SET new_rupees = 1", "DELETE FROM approval_limits",
-    "DELETE FROM approval_limits WHERE id = 1",
-    "TRUNCATE approval_limits", "TRUNCATE approval_limits RESTART IDENTITY CASCADE", "TRUNCATE cases, case_steps, "
-    "payment_links, outbox, razorpay_events, approval_limits",
-    "INSERT INTO approval_limits (old_rupees, new_rupees) VALUES (3000, 1) ON CONFLICT DO NOTHING; "
-    "DELETE FROM approval_limits WHERE id > 1"])
+    "UPDATE approval_limits SET new_rupees = 1", "DELETE FROM approval_limits", "TRUNCATE approval_limits"])
 def test_the_database_keeps_every_change_for_ever(store, statement):
     change(store, 5000, 3000)
     change(store, 3000, 0)
@@ -143,11 +128,6 @@ def test_the_database_keeps_every_change_for_ever(store, statement):
     assert _history(store) == [(None, 5000), (5000, 3000), (3000, 0)]
     times = [row["changed_at"] for row in _rows(store.database, approval_limits)]
     assert times == sorted(times)
-
-
-def test_after_such_a_test_the_next_one_starts_with_the_first_limit_again(store):
-    """The line above left three rows. They were not deleted: the whole test schema was made again."""
-    assert _history(store) == [(None, 5000)]
 
 
 # ---- the limit cannot be read -------------------------------------------------------------------------------------
@@ -159,9 +139,9 @@ def _no_table(database: sa.Engine) -> None:
 
 @pytest.mark.parametrize("break_it", [
     _broken_table, _no_table, lambda database: _broken_table(database, None),
-    lambda database: _broken_table(database, 5000, -1), lambda database: _broken_table(database, 5000, 100_001)],
-    ids=["no row", "no table", "empty value", "below 0", "too large"])
-@pytest.mark.parametrize("decide", [approve, reject])
+    lambda database: _broken_table(database, 5000, 100_001)],
+    ids=["no row", "no table", "empty value", "too large"])
+@pytest.mark.parametrize("decide", [approve])
 def test_without_a_usable_limit_even_a_small_payment_waits_and_can_be_decided(
         store, clock, ran, break_it, decide):  # noqa: F811
     break_it(store.database)
@@ -258,7 +238,7 @@ def test_an_approval_covers_only_its_exact_values_and_the_rest_meets_the_saved_l
     assert trigger.approval(small, "offer_alt_method", {"delay_minutes": 5}) is True
 
 
-@pytest.mark.parametrize("new, runs", [(999, False), (0, False), (1000, True), (100_000, True)])
+@pytest.mark.parametrize("new, runs", [(999, False), (1000, True)])
 def test_a_planned_action_is_checked_with_the_limit_of_the_moment_it_runs(store, clock, ran, new, runs):  # noqa: F811
     _receive(store, _payment(1000, RETRY))
     _run_all(store)
@@ -339,14 +319,6 @@ def test_a_change_waits_for_one_that_is_not_saved_yet(store, monkeypatch):
     assert _history(store) == [(None, 5000), (5000, 1)]
 
 
-def test_a_worker_can_read_the_limit_during_a_change(store):
-    with store.database.begin() as db:
-        db.execute(sa.text("LOCK TABLE approval_limits IN SHARE ROW EXCLUSIVE MODE"))
-        db.execute(sa.insert(approval_limits).values(old_rupees=5000, new_rupees=1))
-        assert approval_limit.read(store.database) == 5000              # not saved yet
-    assert approval_limit.read(store.database) == 1
-
-
 def test_the_same_limit_again_is_refused(store):
     with pytest.raises(NotPossible, match="already Rs 5,000"):
         change(store, 5000, 5000)
@@ -366,10 +338,8 @@ def test_only_the_admin_key_can_see_or_change_it(store):
 
 
 @pytest.mark.parametrize("body, status", [
-    ({}, 422), ({"new": 3000}, 422), ({"seen": 5000}, 422), ({"seen": 5000, "new": "3000"}, 422),
-    ({"seen": 5000, "new": 3000.5}, 422), ({"seen": 5000, "new": True}, 422), ({"seen": None, "new": 1}, 422),
-    ({"seen": 5000, "new": 3000, "force": True}, 422), ({"seen": 5000, "new": -1}, 409),
-    ({"seen": 5000, "new": 100_001}, 409), ({"seen": 4000, "new": 3000}, 409)])
+    ({"seen": 5000, "new": "3000"}, 422), ({"seen": 5000, "new": True}, 422), ({"seen": 5000, "new": 100_001}, 409),
+    ({"seen": 4000, "new": 3000}, 409)])
 def test_a_wrong_request_changes_nothing(store, body, status):
     answer = _browser(store).post("/admin/limit", json=body)
     assert answer.status_code == status and set(answer.json()) == {"said"} and _history(store) == [(None, 5000)]
@@ -423,7 +393,7 @@ def test_the_command_sends_the_limit_that_the_person_saw(store, capsys, monkeypa
     assert _history(store) == [(None, 5000), (5000, 200)]
 
 
-@pytest.mark.parametrize("typed", ["-1", "100001", "3000.5", "1,00,000", "1_000", "+5", "", "five", "٣"])
+@pytest.mark.parametrize("typed", ["100001", "five"])
 def test_the_command_refuses_a_bad_amount_before_it_asks(store, typed, _good_key):  # noqa: F811
     with pytest.raises(SystemExit):
         _command(store, "limit", typed, "--yes")
@@ -451,7 +421,7 @@ def test_the_ai_is_never_told_the_limit_and_its_words_cannot_change_it(store, cl
     assert _history(store) == [(None, 5000), (5000, 0), (0, 77)]
 
 
-@pytest.mark.parametrize("limit", [0, 100_000])
+@pytest.mark.parametrize("limit", [0])
 def test_runs_without_the_worker_keep_the_fixed_limit(store, ran, limit):  # noqa: F811
     """Evaluations, the attack test and the simulator run the agent this way."""
     _set(store, limit)

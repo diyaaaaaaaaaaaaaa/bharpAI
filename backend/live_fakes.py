@@ -7,12 +7,9 @@ Test helpers for the live test tool. No network: every "Gemini" here is a script
 """
 import threading
 from datetime import datetime, timedelta, timezone
-from types import SimpleNamespace
 from typing import Any
 
 from google.genai import types
-
-FAKE_KEY = "test-key-not-real"
 
 
 def utc(year: int, month: int, day: int, hour: int = 0, minute: int = 0, second: int = 0) -> datetime:
@@ -86,10 +83,6 @@ class ScriptedClient:
     @property
     def calls(self) -> int:
         return self.models.calls
-
-
-def namespace(**kwargs: Any) -> SimpleNamespace:
-    return SimpleNamespace(**kwargs)
 
 
 DAILY_LIMIT_ERROR = Exception(

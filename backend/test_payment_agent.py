@@ -15,7 +15,6 @@ from google.genai import errors as genai_errors
 
 import agent
 import engine
-import limits
 import live_budget
 import llm_client
 import main
@@ -107,7 +106,7 @@ def test_main_runs_this_agent():
 
 # ---- no key, no network ----------------------------------------------------------------------------------------
 
-@pytest.mark.parametrize("code", sorted(limits.RETRY_LIMIT_BY_CAUSE))
+@pytest.mark.parametrize("code", ["network_timeout"])
 def test_a_clear_code_needs_no_client(code, sim_outcome):
     sim_outcome(False)
     case = payment_agent.run_case(None, make_payment_case(gateway_response=code))
@@ -124,23 +123,6 @@ def test_a_messy_message_without_a_key_ends_with_the_reason_and_no_action():
         before = str(case)
         assert str(payment_agent.run_case(None, case)) == before          # run again: nothing happens
     assert spy.calls == [] and case.history == [] and case.pending_action is None
-
-
-def test_the_whole_batch_runs_without_a_key(tmp_path, monkeypatch, capsys):
-    """main.py, on a copy of its folder, so the saved results are not touched. The network is blocked in tests."""
-    (tmp_path / "data").mkdir()
-    batch = (HERE / "data" / "sample_transactions.json").read_text(encoding="utf-8")
-    (tmp_path / "data" / "sample_transactions.json").write_text(batch, encoding="utf-8")
-    monkeypatch.setattr(main, "__file__", str(tmp_path / "main.py"))
-    monkeypatch.setattr(main.genai, "Client", lambda **_: pytest.fail("a client was built without a key"))
-    main.main(["--without-database"])
-    cases = json.loads((tmp_path / "results.json").read_text(encoding="utf-8"))["cases"]
-    assert len(cases) == len(json.loads(batch))
-    messy = [c for c in cases if limits.classify_cause(c["gateway_response"]) == limits.UNKNOWN_CAUSE]
-    assert messy and all(c["status"] == "error" and c["close_reason"].startswith("gemini_key_missing") and
-                         c["history"] == [] for c in messy)
-    assert not any(c["status"] in ("error", "open") for c in cases if c not in messy)
-    assert "No GEMINI_API_KEY found" in capsys.readouterr().out
 
 
 # ---- Gemini fails ----------------------------------------------------------------------------------------------

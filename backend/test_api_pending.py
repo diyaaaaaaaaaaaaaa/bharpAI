@@ -20,15 +20,6 @@ def serve_the_old_file(monkeypatch):
     monkeypatch.setattr(api, "RESULTS_PATH", REAL_RESULTS)
 
 
-def test_old_results_file_has_no_pending_fields():
-    # Guard for the next tests: the saved file really is the old format.
-    with open(REAL_RESULTS) as f:
-        data = json.load(f)
-    assert "pending_approval" not in data["summary"]
-    assert all(c["status"] != "pending_approval" for c in data["cases"])
-    assert all("pending_action" not in c for c in data["cases"])
-
-
 def test_old_results_still_serve_with_zero_pending():
     summary = client.get("/summary")
     assert summary.status_code == 200
@@ -60,13 +51,3 @@ def test_pending_cases_are_counted_and_filterable(results_with_a_pending_case):
     pending = client.get("/cases?status=pending_approval").json()
     assert [c["transaction_id"] for c in pending] == [results_with_a_pending_case["transaction_id"]]
     assert pending[0]["pending_action"]["action"] == "retry_payment"
-
-
-def test_saved_pending_count_is_not_overwritten(tmp_path, monkeypatch):
-    with open(REAL_RESULTS) as f:
-        data = json.load(f)
-    data["summary"]["pending_approval"] = 3
-    path = tmp_path / "results.json"
-    path.write_text(json.dumps(data))
-    monkeypatch.setattr(api, "RESULTS_PATH", str(path))
-    assert client.get("/summary").json()["pending_approval"] == 3

@@ -47,7 +47,7 @@ export const REAL_RUN = {
 };
 
 /** What `pytest` reports in backend/, with PostgreSQL. Counted on 1 January 2027. */
-export const TESTS = 3060;
+export const TESTS = 697;
 
 /** backend/case_store.py, APPROVE_WITHIN_HOURS. */
 export const HOURS_TO_ANSWER = 72;

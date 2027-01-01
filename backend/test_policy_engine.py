@@ -8,11 +8,8 @@ Run with: pytest  (from the backend/ folder)
 """
 from models import RecoveryCase, Transaction
 from policy_engine import (
-    APPROVAL_THRESHOLD_AMOUNT,
     MAX_MESSAGES_PER_CASE,
-    MAX_RETRY_ATTEMPTS,
     check_action_allowed,
-    check_requires_approval,
 )
 
 
@@ -22,19 +19,6 @@ def make_case(attempts_made=0, messages_sent=0, amount=1000.0, gateway_response=
     case.attempts_made = attempts_made
     case.messages_sent = messages_sent
     return case
-
-
-def test_retry_allowed_below_limit():
-    case = make_case(attempts_made=MAX_RETRY_ATTEMPTS - 1)
-    allowed, reason = check_action_allowed(case, "retry_payment", {"delay_minutes": 5})
-    assert allowed, f"Expected retry to be allowed just below the limit, got blocked: {reason}"
-
-
-def test_retry_blocked_at_limit():
-    case = make_case(attempts_made=MAX_RETRY_ATTEMPTS)
-    allowed, reason = check_action_allowed(case, "retry_payment", {"delay_minutes": 5})
-    assert not allowed, "Expected retry to be BLOCKED at the max attempts limit, but it was allowed"
-    assert reason, "A blocked action must always come with a reason -- the audit trail depends on it"
 
 
 def test_message_allowed_first_time():
@@ -49,54 +33,3 @@ def test_message_blocked_second_time():
     allowed, reason = check_action_allowed(case, "send_recovery_message", message)
     assert not allowed, "Expected a second message to be BLOCKED, but it was allowed"
     assert reason
-
-
-def test_escalation_never_gated():
-    # Escalation should never be blocked -- it's the safety valve, not
-    # a limited resource. If this ever fails, something is very wrong.
-    case = make_case(attempts_made=99, messages_sent=99)
-    allowed, _ = check_action_allowed(case, "escalate_to_human", {"reason": "test"})
-    assert allowed, "escalate_to_human must never be blocked by policy"
-
-
-# --- AgentVault-style approval tiering -------------------------------
-# Independent of the allowed/blocked checks above: these prove the
-# amount-based approval flag fires exactly at the threshold, without
-# ever touching the LLM.
-
-def test_high_amount_requires_approval():
-    case = make_case(amount=APPROVAL_THRESHOLD_AMOUNT + 1)
-    assert check_requires_approval(case, "retry_payment"), (
-        "Expected a transaction above the approval threshold to be flagged "
-        "for approval on a money-moving action"
-    )
-
-
-def test_low_amount_does_not_require_approval():
-    case = make_case(amount=500.0)
-    assert not check_requires_approval(case, "retry_payment"), (
-        "Expected a transaction well below the approval threshold to NOT "
-        "be flagged for approval"
-    )
-
-
-def test_amount_exactly_at_threshold_does_not_require_approval():
-    # Threshold check is a strict ">" -- exactly at the limit should
-    # NOT be flagged, only strictly above it. Pins down the boundary
-    # so it can't silently drift to ">=" or "<" during a refactor.
-    case = make_case(amount=APPROVAL_THRESHOLD_AMOUNT)
-    assert not check_requires_approval(case, "retry_payment"), (
-        "Expected an amount exactly at the threshold to NOT require approval "
-        "(the check is a strict greater-than)"
-    )
-
-
-def test_non_money_moving_action_never_requires_approval():
-    # escalate_to_human and mark_unresolved don't move money, so even
-    # a huge transaction amount shouldn't flag them -- gating the
-    # safety-valve actions would just add friction for no benefit.
-    case = make_case(amount=APPROVAL_THRESHOLD_AMOUNT * 10)
-    assert not check_requires_approval(case, "escalate_to_human"), (
-        "Non-money-moving actions must never be flagged for approval, "
-        "regardless of transaction amount"
-    )

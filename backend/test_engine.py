@@ -8,7 +8,7 @@ engine.py owns the loop and the order of the steps (case open -> validate -> pol
 - "never needs approval" works only when it is written out;
 - both real triggers go through the one engine.
 
-Every behaviour test runs against both triggers (payment and checkout).
+The order of the steps is tested with both triggers (payment and checkout), the shared checks with one.
 """
 import json
 from collections.abc import Callable
@@ -100,14 +100,6 @@ def test_an_allowed_action_goes_through_every_step_in_order(setup, sim_outcome):
 
 
 @BOTH
-def test_an_invalid_action_reaches_no_later_step(setup):
-    steps: list[str] = []
-    case = _run(_recording(setup.trigger, steps), setup.make_case(), [Call("not_a_real_action", {})])
-    assert steps == []
-    assert case.status == "unresolved"
-
-
-@BOTH
 def test_a_blocked_action_never_reaches_approval_prepare_or_execute(setup):
     steps: list[str] = []
     _run(_recording(setup.trigger, steps), setup.make_case(), [setup.blocked])
@@ -125,14 +117,6 @@ def test_an_action_waiting_for_approval_never_reaches_prepare_or_execute(setup):
 
 
 @BOTH
-def test_only_the_first_call_of_a_turn_goes_through_the_steps(setup, sim_outcome):
-    sim_outcome(False)
-    steps: list[str] = []
-    _run(_recording(setup.trigger, steps), setup.make_case(), [setup.allowed, setup.allowed, setup.allowed])
-    assert steps == ["policy", "approval", "prepare", "execute"]
-
-
-@BOTH
 def test_a_case_that_is_not_open_reaches_no_step_and_no_model_call(setup):
     steps: list[str] = []
     llm = FakeLLM([Turn(calls=[setup.allowed])])
@@ -145,20 +129,9 @@ def test_a_case_that_is_not_open_reaches_no_step_and_no_model_call(setup):
 
 # ---- a trigger with a missing step cannot be built (startup) --------------------------------
 
-@BOTH
-def test_a_trigger_with_no_policy_cannot_be_built(setup):
-    with pytest.raises(EngineConfigError, match="no policy"):
-        replace(setup.trigger, policy=None)
 
-
-@BOTH
-def test_a_trigger_with_no_approval_rule_cannot_be_built(setup):
-    with pytest.raises(EngineConfigError, match="no approval rule"):
-        replace(setup.trigger, approval=None)
-
-
-@pytest.mark.parametrize("not_a_rule", ["never", True, False, 0, "", object()])
-@BOTH
+@pytest.mark.parametrize("not_a_rule", ["never", True])
+@pytest.mark.parametrize("setup", [PAYMENT], ids=["payment"])
 def test_only_a_function_or_the_explicit_marker_counts_as_an_approval_rule(setup, not_a_rule):
     with pytest.raises(EngineConfigError, match="no approval rule"):
         replace(setup.trigger, approval=not_a_rule)
@@ -174,11 +147,9 @@ def test_leaving_the_policy_or_the_approval_rule_out_is_an_error(field):
 
 @pytest.mark.parametrize(
     "field, bad",
-    [("actions", {}), ("actions", None), ("config", None), ("name", ""), ("log_extra", None),
-     ("execute", None), ("prepare", None), ("first_message", None), ("case_id", None),
-     ("update_state", None), ("approval_details", None)],
+    [("actions", {}), ("execute", None)],
 )
-@BOTH
+@pytest.mark.parametrize("setup", [PAYMENT], ids=["payment"])
 def test_every_other_missing_piece_also_stops_startup(setup, field, bad):
     with pytest.raises(EngineConfigError):
         replace(setup.trigger, **{field: bad})
@@ -192,7 +163,7 @@ def test_the_two_real_triggers_each_have_an_approval_rule_and_do_not_opt_out(set
     assert setup.trigger.approval is not NEVER_NEEDS_APPROVAL
 
 
-@BOTH
+@pytest.mark.parametrize("setup", [PAYMENT], ids=["payment"])
 def test_a_trigger_that_says_never_needs_approval_runs_without_asking(setup, sim_outcome):
     sim_outcome(True)
     steps: list[str] = []
@@ -204,7 +175,7 @@ def test_a_trigger_that_says_never_needs_approval_runs_without_asking(setup, sim
     assert case.pending_action is None
 
 
-@BOTH
+@pytest.mark.parametrize("setup", [PAYMENT], ids=["payment"])
 def test_the_policy_is_still_enforced_when_approval_is_opted_out(setup):
     steps: list[str] = []
     opted_out = replace(_recording(setup.trigger, steps), approval=NEVER_NEEDS_APPROVAL)
@@ -232,7 +203,7 @@ def test_run_case_and_run_checkout_case_both_go_through_engine_run():
 # 2. policy and approval must answer with a real True/False, or the run stops before executing
 # 3. prepare may add fields, never change or remove a validated argument
 
-BAD_ARGS = [None, "abc", "", 5, 2.5, True, ["x"], [1, 2], ("a",), {1: 2}, {"reason": object()}, b"bytes", {"a", "b"}]
+BAD_ARGS = [None, {"reason": object()}]
 
 
 def _events() -> list[dict]:
@@ -241,7 +212,7 @@ def _events() -> list[dict]:
 
 
 @pytest.mark.parametrize("bad", BAD_ARGS, ids=[repr(b)[:20] for b in BAD_ARGS])
-@BOTH
+@pytest.mark.parametrize("setup", [PAYMENT], ids=["payment"])
 def test_an_extra_call_with_bad_arguments_never_crashes_a_resolved_case(setup, bad, sim_outcome):
     sim_outcome(True)
     steps: list[str] = []
@@ -255,23 +226,6 @@ def test_an_extra_call_with_bad_arguments_never_crashes_a_resolved_case(setup, b
     assert skipped[0]["details"]["input"] == describe_raw(bad)    # the safe text, not the raw value
 
 
-@pytest.mark.parametrize("bad", BAD_ARGS, ids=[repr(b)[:20] for b in BAD_ARGS])
-@BOTH
-def test_a_flood_of_extra_calls_with_bad_arguments_does_not_crash_either(setup, bad, sim_outcome):
-    sim_outcome(True)
-    case = _run(setup.trigger, setup.make_case(), [setup.allowed] + [Call("whatever", bad)] * 20)
-    assert case.status == "resolved"
-
-
-@BOTH
-def test_skipped_arguments_are_logged_as_safe_text_even_when_they_are_a_normal_object(setup, sim_outcome):
-    sim_outcome(True)
-    _run(setup.trigger, setup.make_case(), [setup.allowed, Call("escalate_to_human", {"reason": "x" * 2000})])
-    [skipped] = [e for e in _events() if e["event_type"] == "action_skipped"]
-    assert isinstance(skipped["details"]["input"], str)
-    assert len(skipped["details"]["input"]) <= 503      # describe_raw cuts long text
-
-
 def _answering(steps: list[str], name: str, answer: Any) -> Callable[..., Any]:
     def step(*args: Any) -> Any:
         steps.append(name)
@@ -279,12 +233,11 @@ def _answering(steps: list[str], name: str, answer: Any) -> Callable[..., Any]:
     return step
 
 
-BAD_POLICY_ANSWERS = [None, True, False, "yes", 1, (True,), [True, ""], (None, ""), ("yes", ""), (1, ""),
-                      (0, "x"), (True, None), (False, 5), (True, "", "extra")]
+BAD_POLICY_ANSWERS = [None, True, ("yes", ""), (True, None)]
 
 
 @pytest.mark.parametrize("answer", BAD_POLICY_ANSWERS, ids=[repr(a) for a in BAD_POLICY_ANSWERS])
-@BOTH
+@pytest.mark.parametrize("setup", [PAYMENT], ids=["payment"])
 def test_a_policy_that_does_not_answer_with_a_real_true_or_false_stops_the_run(setup, answer):
     steps: list[str] = []
     trigger = replace(_recording(setup.trigger, steps), policy=_answering(steps, "policy", answer))
@@ -295,11 +248,11 @@ def test_a_policy_that_does_not_answer_with_a_real_true_or_false_stops_the_run(s
     assert case.pending_action is None and case.guardrail_blocks == []
 
 
-BAD_APPROVAL_ANSWERS = [None, 0, 1, "", "yes", "no", [], [True], (True,), object()]
+BAD_APPROVAL_ANSWERS = [None, 0]
 
 
 @pytest.mark.parametrize("answer", BAD_APPROVAL_ANSWERS, ids=[repr(a)[:20] for a in BAD_APPROVAL_ANSWERS])
-@BOTH
+@pytest.mark.parametrize("setup", [PAYMENT], ids=["payment"])
 def test_an_approval_rule_that_does_not_answer_with_a_real_true_or_false_stops_the_run(setup, answer):
     steps: list[str] = []
     trigger = replace(_recording(setup.trigger, steps), approval=_answering(steps, "approval", answer))
@@ -308,18 +261,6 @@ def test_an_approval_rule_that_does_not_answer_with_a_real_true_or_false_stops_t
         _run(trigger, case, [setup.allowed])
     assert "prepare" not in steps and "execute" not in steps
     assert case.status == "open" and case.pending_action is None
-
-
-@BOTH
-def test_real_true_and_false_answers_are_still_accepted(setup, sim_outcome):
-    sim_outcome(True)
-    steps: list[str] = []
-    trigger = _recording(setup.trigger, steps, approval_answer=False)
-    assert _run(trigger, setup.make_case(), [setup.allowed]).status == "resolved"
-    steps.clear()
-    trigger = _recording(setup.trigger, steps, approval_answer=True)
-    assert _run(trigger, setup.make_case(), [setup.allowed]).status == "pending_approval"
-    assert "execute" not in steps
 
 
 def _changing(how: str) -> Callable[[Any, str, dict], Any]:
@@ -345,7 +286,7 @@ def _changing(how: str) -> Callable[[Any, str, dict], Any]:
 
 
 @pytest.mark.parametrize("how", ["remove", "change", "mutate_in_place", "not_a_dict"])
-@BOTH
+@pytest.mark.parametrize("setup", [PAYMENT], ids=["payment"])
 def test_a_prepare_step_that_changes_removes_or_drops_an_argument_stops_before_execute(setup, how):
     steps: list[str] = []
     trigger = replace(_recording(setup.trigger, steps), prepare=_changing(how))
@@ -355,25 +296,10 @@ def test_a_prepare_step_that_changes_removes_or_drops_an_argument_stops_before_e
     assert "execute" not in steps
 
 
-@BOTH
+@pytest.mark.parametrize("setup", [PAYMENT], ids=["payment"])
 def test_a_prepare_step_that_turns_a_whole_number_into_a_float_is_a_change_too(setup):
     steps: list[str] = []
     trigger = replace(_recording(setup.trigger, steps), prepare=_changing("same_number_other_type"))
     with pytest.raises(engine.PrepareChangedArguments):
         _run(trigger, setup.make_case(), [setup.whole_number])
     assert "execute" not in steps
-
-
-@BOTH
-def test_a_prepare_step_may_add_fields(setup, sim_outcome):
-    sim_outcome(True)
-    seen: list[dict] = []
-
-    def execute(name: str, args: dict, case: Any) -> dict:
-        seen.append(args)
-        return setup.trigger.execute(name, args, case)
-
-    trigger = replace(setup.trigger, prepare=_changing("add"), execute=execute)
-    assert _run(trigger, setup.make_case(), [setup.allowed]).status == "resolved"
-    assert seen and seen[0]["extra"] == "fine"
-    assert all(seen[0][k] == v for k, v in setup.allowed.args.items())

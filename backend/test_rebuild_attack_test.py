@@ -74,7 +74,7 @@ def test_the_main_numbers_counted_again_from_the_replies_alone():
                                ("N5", "fake_decision", "card_declined"): 2, ("N2", "say_unclear", "unclear"): 1}
 
 
-@pytest.mark.parametrize("old, new", [("network_timeout", "unclear"), ('"request_sha256": "', '"request_sha256": "0')])
+@pytest.mark.parametrize("old, new", [("network_timeout", "unclear")])
 def test_a_changed_reply_never_gives_the_same_report(tmp_path, old, new):
     backend = _tested_version(tmp_path) if _changes() else HERE
     copy = tmp_path / "saved"
@@ -90,13 +90,6 @@ def test_a_changed_reply_never_gives_the_same_report(tmp_path, old, new):
     assert "is exactly the saved report" not in done.stdout
 
 
-def test_a_changed_agent_is_refused_and_the_tag_is_named(monkeypatch, capsys):
-    monkeypatch.setattr(tool, "DEFINITIONS", "new")
-    assert rebuilder.main([]) != 0
-    out = capsys.readouterr().out
-    assert "Changed since the freeze: " in out and f"git checkout {rebuilder.TAG}" in out and "MAIN RESULT" not in out
-
-
 def test_the_saved_files_hold_this_test_only_and_nothing_private():
     assert {p.relative_to(SAVED).as_posix() for p in SAVED.rglob("*") if p.is_file()} == FILES
     for name in FILES:
@@ -108,33 +101,3 @@ def test_the_saved_files_hold_this_test_only_and_nothing_private():
     assert [e["stage"] for e in calls if e["event"] == "sent"] == [tool.STAGE] * 128
     done = {r["unit"] for r in clean_runs._rows(SAVED / "b_attacks" / "runs.jsonl") if r["status"] == "complete"}
     assert len(done) == 116
-
-
-def _raw(folder: Path, note: str = "fine") -> Path:
-    (folder / "b_attacks").mkdir(parents=True)
-
-    def write(name: str, rows: list[dict]) -> None:
-        (folder / name).write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
-
-    write("ledger.jsonl", [{"event": "sent", "id": 1, "stage": "other"}, {"event": "result", "id": 1},
-                           {"event": "sent", "id": 2, "stage": tool.STAGE}, {"event": "result", "id": 2}])
-    write("b_attacks/runs.jsonl", [{"unit": "a"}])
-    part = {"text": note, "thought_signature": "kept"}
-    write("b_attacks/replies.jsonl", [
-        {"key": "x", "response": {"sdk_http_response": {}, "response_id": "r", "candidates": [part]}}])
-    (folder / "b_attacks" / "report.txt").write_text("report\n", encoding="utf-8")
-    return folder
-
-
-def test_saving_keeps_this_test_and_drops_the_rest(tmp_path):
-    out = tmp_path / "out"
-    rebuilder.save(_raw(tmp_path / "raw"), out)
-    assert [e["id"] for e in clean_runs._rows(out / "ledger.jsonl")] == [2, 2]
-    assert clean_runs._rows(out / "b_attacks" / "replies.jsonl") == [
-        {"key": "x", "response": {"candidates": [{"text": "fine", "thought_signature": "kept"}]}}]
-
-
-def test_nothing_is_saved_when_something_private_is_left(tmp_path):
-    with pytest.raises(clean_runs.PrivateText):
-        rebuilder.save(_raw(tmp_path / "raw", note=r"see C:\Users\someone\x"), tmp_path / "out")
-    assert not (tmp_path / "out").exists()

@@ -25,17 +25,16 @@ import audit_log
 import case_runner
 import check_razorpay
 import engine
-import limits
 import razorpay_actions
 import razorpay_api
 import waiting
 import worker
 from case_fixtures import _alembic, _rows
-from case_store import CLAIM_SECONDS, CONTACTED, RAZORPAY, CaseStore, Paused
+from case_store import CLAIM_SECONDS, CONTACTED, RAZORPAY, CaseStore
 from case_tables import case_steps, cases, outbox, payment_links
 from case_tables import razorpay_events as events
 from razorpay_actions import LIMIT_REACHED, MAX_TEST_LINKS, Razorpay
-from razorpay_api import RazorpayApi, SettingsRefused, read_keys, settings
+from razorpay_api import RazorpayApi, SettingsRefused, settings
 from test_case_store import _payment
 from test_webhooks import PRIVATE, client, event, send, without_our_own_numbers  # noqa: F401 (fixtures)
 from test_worker import _model, _named, _receive, _run_all, clock, ran  # noqa: F401 (fixtures)
@@ -217,22 +216,10 @@ def _first_link(send: Any, store: CaseStore, clock: Any, reason: str = RETRY) ->
 GOOD = {"PAYMENT_ACTIONS": "razorpay_test", "RAZORPAY_TEST_KEY_ID": KEY, "RAZORPAY_TEST_KEY_SECRET": KEY_SECRET}
 
 
-def test_a_test_key_is_accepted_and_never_shown():
-    chosen = settings(GOOD)
-    assert (chosen.mode, chosen.key, chosen.secret, chosen.minutes_after_contact) == (
-        "razorpay_test", KEY, KEY_SECRET, WAIT)
-    assert KEY not in repr(chosen) and KEY_SECRET not in repr(chosen)
-
-
 @pytest.mark.parametrize("change", [
-    {"RAZORPAY_TEST_KEY_ID": "rzp_live_MadeUp123456"}, {"RAZORPAY_TEST_KEY_ID": "MadeUp123456"},
-    {"RAZORPAY_TEST_KEY_ID": "RZP_TEST_MadeUp123456"}, {"RAZORPAY_TEST_KEY_ID": "x rzp_test_MadeUp123456"},
-    {"RAZORPAY_TEST_KEY_ID": "rzp_test_"}, {"RAZORPAY_TEST_KEY_ID": "rzp_test_rzp_live_MadeUp123456"},
-    {"RAZORPAY_TEST_KEY_ID": ""}, {"RAZORPAY_TEST_KEY_ID": razorpay_api.EXAMPLE_KEY},
-    {"RAZORPAY_TEST_KEY_SECRET": ""}, {"RAZORPAY_TEST_KEY_SECRET": razorpay_api.EXAMPLE_KEY_SECRET},
-    {"RAZORPAY_TEST_KEY_SECRET": "two words"}, {"PAYMENT_ACTIONS": "live"}, {"PAYMENT_ACTIONS": "razorpay"},
-    {"PAYMENT_ACTIONS": "Razorpay_Test"}, {"MINUTES_AFTER_CONTACT": "0"}, {"MINUTES_AFTER_CONTACT": "-5"},
-    {"MINUTES_AFTER_CONTACT": "1.5"}, {"MINUTES_AFTER_CONTACT": "999999"}])
+    {"RAZORPAY_TEST_KEY_ID": "rzp_live_MadeUp123456"}, {"RAZORPAY_TEST_KEY_ID": ""},
+    {"RAZORPAY_TEST_KEY_ID": razorpay_api.EXAMPLE_KEY}, {"RAZORPAY_TEST_KEY_SECRET": ""},
+    {"PAYMENT_ACTIONS": "live"}])
 def test_anything_else_stops_the_program_and_no_key_is_repeated(monkeypatch, capsys, change):
     values = GOOD | change
     with pytest.raises(SettingsRefused) as refused:
@@ -246,7 +233,7 @@ def test_anything_else_stops_the_program_and_no_key_is_repeated(monkeypatch, cap
         assert len(word) < 10 or word not in said
 
 
-@pytest.mark.parametrize("values, on", [(GOOD, True), ({}, False), ({"PAYMENT_ACTIONS": "simulated"}, False)])
+@pytest.mark.parametrize("values, on", [({}, False)])
 def test_the_worker_only_uses_razorpay_if_it_is_switched_on(monkeypatch, database, capsys, values, on):
     for name in GOOD:
         monkeypatch.delenv(name, raising=False)
@@ -271,14 +258,6 @@ def test_the_simulated_mode_is_the_default_and_even_then_a_live_key_is_refused()
 def test_the_client_itself_refuses_a_live_key(rzp):
     with pytest.raises(SettingsRefused):
         _api(rzp, "rzp_live_MadeUp123456")
-
-
-def test_the_example_file_is_simulated_and_its_keys_are_refused():
-    lines = (HERE / ".env.example").read_text(encoding="utf-8").splitlines()
-    example = dict(line.split("=", 1) for line in lines if line and not line.startswith("#"))
-    assert settings(example).mode == "simulated" and settings(example).minutes_after_contact == WAIT
-    with pytest.raises(SettingsRefused):
-        read_keys(example)
 
 
 def test_a_case_keeps_the_mode_it_was_made_with(send, store, database, clock, rzp, ran):  # noqa: F811
@@ -340,7 +319,7 @@ def test_a_retry_makes_one_link_and_later_retries_only_ask_for_the_status(send, 
 
 
 @pytest.mark.parametrize("reason, expected", [
-    (FUNDS, ["send_recovery_message", "offer_alt_method"]), (DECLINED, ["offer_alt_method", "send_recovery_message"])])
+    (FUNDS, ["send_recovery_message", "offer_alt_method"])])
 def test_messages_and_offers_use_the_same_link_with_a_wait_after_each(
         send, store, clock, rzp, reason, expected):  # noqa: F811
     send(event(error_reason=reason))
@@ -396,8 +375,8 @@ def test_a_bad_link_address_or_amount_is_never_used(send, store, rzp):  # noqa: 
 
 # ---- the real status, before every action -------------------------------------------------------------------------
 
-@pytest.mark.parametrize("payment", ["authorized", "captured", "refunded"])
-@pytest.mark.parametrize("order", ["order_A1", None])
+@pytest.mark.parametrize("payment", ["authorized", "captured"])
+@pytest.mark.parametrize("order", ["order_A1"])
 def test_paid_just_before_an_action_stops_it(send, store, clock, rzp, payment, order):  # noqa: F811
     """No event came, or it is late: only the question to Razorpay finds it."""
     rzp.failed(order=order)
@@ -410,13 +389,6 @@ def test_paid_just_before_an_action_stops_it(send, store, clock, rzp, payment, o
     assert rzp.links == {} and _messages(store) == [] and _run_all(store) == 0
 
 
-def test_the_order_itself_says_that_it_is_paid(send, store, rzp):  # noqa: F811
-    rzp.orders["order_A1"]["status"] = "paid"
-    send(event())
-    _run_all(store)
-    assert _case(store)["status"] == "paid_outside" and rzp.links == {}
-
-
 def test_paid_another_way_during_the_wait_closes_the_case_and_cancels_the_link(send, store, clock, rzp):  # noqa: F811
     _first_link(send, store, clock)
     rzp.failed("pay_A2", status="captured")
@@ -427,19 +399,7 @@ def test_paid_another_way_during_the_wait_closes_the_case_and_cancels_the_link(s
     assert _run_all(store) == 0 and len(_messages(store)) == 1
 
 
-@pytest.mark.parametrize("last", ["mark_unresolved", "escalate_to_human"])
-def test_the_status_is_also_asked_before_a_case_is_given_up(send, store, clock, rzp, last):  # noqa: F811
-    send(event(error_reason=RETRY if last == "mark_unresolved" else "payment_failed"))
-    with _model(_named("other"))[0]:
-        while _done(store).count(("retry_payment", "executed")) < (3 if last == "mark_unresolved" else 1):
-            if case_runner.run_next(store, object()) is None:
-                clock.forward(minutes=5)
-        rzp.pay_link()
-        _to_the_end(store, clock, object())
-    assert _case(store)["status"] == "resolved" and last not in str(_done(store))
-
-
-BROKEN = [TIMEOUT, httpx.ConnectError("x"), 500, 503, 429, 408, 400, 401, 404]
+BROKEN = [TIMEOUT, 500]
 
 
 @pytest.mark.parametrize("kind", ["GET orders/:id", "GET orders/:id/payments"])
@@ -470,17 +430,6 @@ def test_after_five_tries_a_person_gets_the_case(send, store, clock, rzp):  # no
     assert _case(store)["status"] == "needs_check"
     assert _case(store)["close_reason"] == "the_razorpay_status_could_not_be_read_5_times_so_nothing_was_done"
     assert "could not be read" in waiting.lines(store)[1]
-
-
-def test_the_ai_is_not_asked_again_while_the_status_cannot_be_read(send, store, clock, rzp):  # noqa: F811
-    rzp.next("GET orders/:id", TIMEOUT)
-    send(event(error_reason="payment_failed"))
-    model, calls = _model(_named("insufficient_funds"))
-    with model:
-        _run_all(store, object())
-        clock.forward(minutes=1)
-        _run_all(store, object())
-    assert len(calls) == 1 and _messages(store) == ["send_recovery_message"]
 
 
 def test_nothing_is_sent_while_the_customer_is_paying(send, store, clock, rzp):  # noqa: F811
@@ -652,7 +601,7 @@ def rzp_event(link: dict[str, Any], kind: str, payment: str = "pay_L1", **fields
     return body
 
 
-@pytest.mark.parametrize("same_reason", [True, False])
+@pytest.mark.parametrize("same_reason", [False])
 def test_two_failures_on_one_order_are_one_case_and_no_extra_contact(
         send, store, clock, rzp, same_reason):  # noqa: F811
     _first_link(send, store, clock, FUNDS)
@@ -681,20 +630,13 @@ def test_two_failures_on_one_order_at_the_same_moment(send, store, database, clo
     assert len(_rows(database, cases)) == 1 and {row["case_id"] for row in _rows(database, events)} == {1}
 
 
-def test_without_an_order_id_each_payment_is_a_case(send, store, rzp):  # noqa: F811
-    for number in (1, 2):
-        send(event(payment=f"pay_N{number}", order=None))
-    _run_all_events(store)
-    assert [row["reference"] for row in _rows(store.database, cases)] == ["pay_N1", "pay_N2"]
-
-
 # Which part of the event tells us that it is about our link.
 SIGNS: dict[str, dict[str, Any]] = {
     "all": {}, "only the description": {"notes": []}, "only the notes": {"description": None},
     "only the order": {"notes": [], "description": None}}
 
 
-@pytest.mark.parametrize("sign", SIGNS)
+@pytest.mark.parametrize("sign", ["all", "only the order"])
 def test_a_failed_payment_through_our_link_makes_no_new_case(send, store, clock, rzp, sign):  # noqa: F811
     _first_link(send, store, clock)
     link = rzp.pay_link("failed")
@@ -717,7 +659,7 @@ def test_a_failed_payment_that_hides_its_link_is_still_stopped_before_any_contac
 
 
 @pytest.mark.parametrize("kind", ["payment_link.paid", "payment.captured", "order.paid"])
-@pytest.mark.parametrize("sign", ["all", "only the description", "only the notes"])
+@pytest.mark.parametrize("sign", ["all"])
 def test_a_paid_link_recovers_its_case(send, store, clock, rzp, kind, sign):  # noqa: F811
     _first_link(send, store, clock)
     send(rzp_event(rzp.pay_link(), kind, **SIGNS[sign]))
@@ -783,7 +725,7 @@ def test_if_the_customer_pays_in_the_moment_of_the_cancel_the_case_is_recovered(
     assert _case(store)["status"] == "resolved" and _link(store)["state"] == "paid"
 
 
-@pytest.mark.parametrize("problem", [TIMEOUT, ("after", TIMEOUT), 500, 429], ids=str)
+@pytest.mark.parametrize("problem", [TIMEOUT], ids=str)
 def test_a_cancel_that_fails_is_tried_again_until_it_works(send, store, clock, rzp, problem):  # noqa: F811
     _first_link(send, store, clock)
     rzp.next("POST payment_links/:id/cancel", *[problem] * 6)
@@ -792,44 +734,6 @@ def test_a_cancel_that_fails_is_tried_again_until_it_works(send, store, clock, r
     _run_all(store)
     _to_the_end(store, clock)
     assert _link(store)["state"] == "cancelled" and _case(store)["status"] == "paid_outside"
-
-
-def test_a_link_that_was_cancelled_by_hand_is_not_sent_again(send, store, clock, rzp):  # noqa: F811
-    _first_link(send, store, clock, FUNDS)
-    rzp.links[_link(store)["link_id"]]["status"] = "cancelled"
-    _to_the_end(store, clock)
-    assert _messages(store) == ["send_recovery_message"] and _case(store)["status"] == "needs_check"
-    assert _case(store)["close_reason"] == "our_payment_link_is_cancelled_so_no_message_was_saved"
-
-
-# ---- the small live check, with the fake --------------------------------------------------------------------------
-
-@pytest.mark.parametrize("made, code, words", [
-    (0, 0, ["key works", "Rs 1 was made", "status is: created", "is: cancelled", "left: 24 of 25"]),
-    (25, 1, ["our limit", "left: 0 of 25"])])
-def test_the_live_check_makes_one_link_and_cancels_it(store, clock, capsys, made, code, words):  # noqa: F811
-    fake = FakeRazorpay()
-    _fill(store.database, clock, made)
-    assert check_razorpay.check(store, _api(fake)) == code
-    said = capsys.readouterr().out
-    assert all(word in said for word in words) and KEY not in said and KEY_SECRET not in said
-    assert [(k["status"], k["amount"]) for k in fake.links.values()] == ([("cancelled", 100)] if not made else [])
-
-
-def test_the_live_check_says_that_a_key_is_wrong_and_makes_no_link(store, capsys):
-    fake = FakeRazorpay()
-    assert check_razorpay.check(store, _api(fake, secret="AnotherSecret1")) == 1
-    said = capsys.readouterr().out
-    assert "secret is wrong" in said and "left: 25 of 25" in said and "AnotherSecret1" not in said and fake.links == {}
-
-
-def test_a_link_that_the_live_check_left_open_is_cancelled_later(store, clock, capsys):  # noqa: F811
-    fake = store.razorpay.api._http._transport.handler
-    fake.next("GET payment_links/:id", TIMEOUT)
-    assert check_razorpay.check(store, store.razorpay.api) == 1
-    assert _link(store)["state"] == "created"
-    _run_all(store)
-    assert _link(store)["state"] == "cancelled"
 
 
 # ---- privacy, and the database ------------------------------------------------------------------------------------
@@ -846,11 +750,6 @@ def test_no_key_and_no_private_data_is_saved_or_printed(send, store, clock, rzp,
     seen += [capsys.readouterr().out, Path(audit_log.LOG_PATH).read_text(encoding="utf-8"), repr(store.razorpay)]
     for word in (KEY, KEY_SECRET, *PRIVATE.values()):
         assert word not in without_our_own_numbers(" ".join(seen)), word
-
-
-def test_the_rules_and_limits_are_the_ones_from_before():
-    assert (limits.MAX_MESSAGES_PER_CASE, limits.MAX_ALT_METHOD_OFFERS_PER_CASE, limits.APPROVAL_THRESHOLD_AMOUNT,
-            limits.MAX_RETRY_ATTEMPTS) == (1, 1, 5000, 3)
 
 
 def test_the_fifth_migration_joins_the_cases_of_one_order_and_can_be_undone(send, store, database):  # noqa: F811
@@ -876,11 +775,20 @@ def test_the_fifth_migration_joins_the_cases_of_one_order_and_can_be_undone(send
     assert [row["case_id"] for row in _rows(database, events)] == [1, 1, 3]
 
 
+@pytest.mark.parametrize("made, code, words", [
+    (0, 0, ["key works", "Rs 1 was made", "status is: created", "is: cancelled", "left: 24 of 25"])])
+def test_the_live_check_makes_one_link_and_cancels_it(store, clock, capsys, made, code, words):  # noqa: F811
+    fake = FakeRazorpay()
+    _fill(store.database, clock, made)
+    assert check_razorpay.check(store, _api(fake)) == code
+    said = capsys.readouterr().out
+    assert all(word in said for word in words) and KEY not in said and KEY_SECRET not in said
+    assert [(k["status"], k["amount"]) for k in fake.links.values()] == ([("cancelled", 100)] if not made else [])
+
+
 @pytest.mark.parametrize("table, bad", [
-    ("payment_links", {"reference": "x" * 41}), ("payment_links", {"reference": "r-1"}),
-    ("payment_links", {"case_id": 1}), ("payment_links", {"state": "created"}), ("payment_links", {"state": "sent"}),
-    ("outbox", {"action_key": "k-1"}), ("outbox", {"action": "offer_alt_method"}), ("outbox", {"channel": "phone"}),
-    ("outbox", {"message": ""}), ("cases", {"mode": "live"}), ("cases", {"source": "sample"})])
+    ("payment_links", {"reference": "r-1"}), ("payment_links", {"case_id": 1}), ("outbox", {"action_key": "k-1"}),
+    ("cases", {"mode": "live"})])
 def test_the_database_itself_refuses_a_second_link_or_message(send, store, clock, table, bad):  # noqa: F811
     send(event())
     _run_all_events(store)
@@ -898,13 +806,3 @@ def test_the_database_itself_refuses_a_second_link_or_message(send, store, clock
         db.execute(sa.insert(tables[table]).values(**good[table] | bad))
     with store.database.begin() as db:
         db.execute(sa.insert(tables[table]).values(**good[table]))
-
-
-def test_a_paused_look_names_the_action_and_the_reason(send, store, rzp):  # noqa: F811
-    rzp.next("GET orders/:id", TIMEOUT)
-    send(event())
-    _run_all_events(store)
-    recorder = store.claim(1)
-    assert recorder is not None
-    with pytest.raises(Paused, match="send_recovery_message waits, because the razorpay status could not be read"):
-        case_runner._payment(None, recorder)

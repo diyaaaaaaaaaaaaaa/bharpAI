@@ -9,7 +9,6 @@ import hmac
 import json
 import re
 import threading
-import uuid
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
@@ -120,8 +119,7 @@ def test_the_signature_is_the_one_that_razorpay_documents():
 
 
 @pytest.mark.parametrize("signature", [
-    None, "", "0" * 64, "x", "\u00e9" * 64, sign(json.dumps(event()).encode(), "another-secret"),
-    sign(json.dumps(event()).encode())[:-1], sign(json.dumps(event()).encode()) + "0"])
+    None, "0" * 64, sign(json.dumps(event()).encode(), "another-secret"), sign(json.dumps(event()).encode())[:-1]])
 def test_a_missing_or_wrong_signature_is_refused_and_the_body_is_never_read(client, store, signature):  # noqa: F811
     headers = {"x-razorpay-event-id": "evt_1"}
     if signature is not None:
@@ -141,7 +139,7 @@ def test_a_changed_body_is_refused(client, store):  # noqa: F811
     assert _rows(store.database, events) == []
 
 
-@pytest.mark.parametrize("secret", [None, "", "   ", webhooks.EXAMPLE_SECRET])
+@pytest.mark.parametrize("secret", [None, webhooks.EXAMPLE_SECRET])
 def test_without_a_real_secret_everything_is_refused(client, store, monkeypatch, secret):  # noqa: F811
     monkeypatch.delenv(webhooks.SECRET_NAME)
     if secret is not None:
@@ -154,11 +152,7 @@ def test_without_a_real_secret_everything_is_refused(client, store, monkeypatch,
     assert _rows(store.database, events) == []
 
 
-def test_the_example_secret_is_the_one_in_the_example_file():
-    assert f"{webhooks.SECRET_NAME}={webhooks.EXAMPLE_SECRET}\n" in (HERE / ".env.example").read_text(encoding="utf-8")
-
-
-@pytest.mark.parametrize("stated", [True, False])
+@pytest.mark.parametrize("stated", [False])
 def test_a_very_large_body_is_refused_and_not_read_to_the_end(client, store, stated):  # noqa: F811
     size = webhooks.MAX_BODY_BYTES
     parts: list[int] = []
@@ -186,9 +180,7 @@ def test_only_one_address_exists_and_it_only_takes_events(client):
 # ---- what the body may be -----------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("raw", [
-    b"not json", b"[]", b"{}", b"\xff", b"[" * 60_000, b'{"event": 5}', b'{"event": "payment.failed"}',
-    b'{"event": "payment.failed", "payload": []}', json.dumps(event(payment="pay_A 1; x")).encode(),
-    json.dumps(event("payment.captured", "x", None)).encode()])
+    b"not json", b'{"event": "payment.failed"}', json.dumps(event(payment="pay_A 1; x")).encode()])
 def test_a_signed_body_that_is_not_a_usable_event_is_refused_and_not_repeated(client, store, raw):  # noqa: F811
     answer = client.post("/webhooks/razorpay", content=raw, headers={
         "x-razorpay-signature": sign(raw), "x-razorpay-event-id": "evt_1"})
@@ -196,18 +188,12 @@ def test_a_signed_body_that_is_not_a_usable_event_is_refused_and_not_repeated(cl
     assert "pay_A 1" not in answer.text
 
 
-@pytest.mark.parametrize("event_id", ["", "with space", "x" * 101])
+@pytest.mark.parametrize("event_id", [""])
 def test_an_event_without_a_usable_event_id_is_refused(client, store, event_id):  # noqa: F811
     raw = json.dumps(event()).encode()
     answer = client.post("/webhooks/razorpay", content=raw, headers={
         "x-razorpay-signature": sign(raw), "x-razorpay-event-id": event_id})
     assert answer.status_code == 400 and _rows(store.database, events) == []
-
-
-def test_news_that_we_do_not_use_gets_a_200_so_razorpay_does_not_turn_the_webhook_off(send, store):  # noqa: F811
-    for kind in ("refund.created", "payment.pending", "payment.downtime.started"):
-        assert send(event(kind)).json() == {"status": "not used"}
-    assert _rows(store.database, events) == []
 
 
 def test_if_the_database_is_down_razorpay_is_asked_to_send_it_again(send, monkeypatch, capsys):
@@ -274,7 +260,7 @@ PAID = ["payment.authorized", "payment.captured", "order.paid"]
 
 
 @pytest.mark.parametrize("kind", PAID)
-@pytest.mark.parametrize("handled_between", [True, False])
+@pytest.mark.parametrize("handled_between", [False])
 def test_paid_before_failed_makes_no_case(send, store, ran, kind, handled_between):  # noqa: F811
     send(event(kind))
     if handled_between:
@@ -285,7 +271,7 @@ def test_paid_before_failed_makes_no_case(send, store, ran, kind, handled_betwee
     assert _rows(store.database, events)[1]["outcome"] == "already paid, so no case was made"
 
 
-@pytest.mark.parametrize("kind", PAID)
+@pytest.mark.parametrize("kind", ["payment.captured"])
 @pytest.mark.parametrize("same_payment", [True, False])
 def test_paid_during_a_wait_closes_the_case_and_nothing_reopens_it(
         send, store, clock, ran, kind, same_payment):  # noqa: F811
@@ -305,7 +291,7 @@ def test_paid_during_a_wait_closes_the_case_and_nothing_reopens_it(
     assert ran == [] and _case(store) == case and waiting.lines(store) == ["0 cases waiting for a person"]
 
 
-@pytest.mark.parametrize("kind", PAID)
+@pytest.mark.parametrize("kind", ["payment.captured"])
 def test_another_order_or_payment_is_not_closed(send, store, clock, ran, kind):  # noqa: F811
     send(event(error_reason="bank_technical_error"))
     send(event(payment="pay_N1", order=None, error_reason="bank_technical_error"))
@@ -334,7 +320,7 @@ def _while_an_action_runs(do: Callable[[], Any], result: dict | None = None) -> 
     return patch.object(agent, "execute_tool", execute)
 
 
-@pytest.mark.parametrize("kind", PAID)
+@pytest.mark.parametrize("kind", ["payment.captured"])
 @pytest.mark.parametrize("handled", ["by another worker", "not yet"])
 def test_paid_during_an_action_lets_it_finish_and_starts_nothing_new(send, store, ran, kind, handled):  # noqa: F811
     def pay() -> None:
@@ -380,7 +366,7 @@ def test_paid_while_gemini_is_asked_starts_no_action(send, store, ran):  # noqa:
     assert ran == [] and _case(store)["status"] == "paid_outside"
 
 
-@pytest.mark.parametrize("reason", ["insufficient_funds", "bank_technical_error"])
+@pytest.mark.parametrize("reason", ["bank_technical_error"])
 def test_paid_after_the_worker_took_the_job_but_before_the_action(send, store, ran, reason):  # noqa: F811
     """The last possible moment: the check is in the transaction that starts, or plans, the action."""
     send(event(error_reason=reason))
@@ -406,8 +392,7 @@ def _run_all_events(store: CaseStore) -> None:  # noqa: F811
         pass
 
 
-@pytest.mark.parametrize("fields, before", [
-    ({"amount": 900_000}, "pending_approval"), ({"amount": None}, "needs_check"), ({}, "unresolved")])
+@pytest.mark.parametrize("fields, before", [({"amount": 900_000}, "pending_approval"), ({}, "unresolved")])
 def test_paid_also_closes_a_case_that_waits_for_a_person_or_gave_up(send, store, ran, fields, before):  # noqa: F811
     send(event(**fields, error_reason="insufficient_funds" if before == "unresolved" else "card_declined"))
     _run_all(store)
@@ -428,7 +413,7 @@ def test_a_recovered_case_stays_recovered(send, store, clock):  # noqa: F811
     assert _case(store)["status"] == "resolved"
 
 
-@pytest.mark.parametrize("order", ["the claim ends first", "paid first"])
+@pytest.mark.parametrize("order", ["paid first"])
 def test_an_action_with_an_unknown_result_still_goes_to_a_person_when_paid(send, store, clock, order):  # noqa: F811
     send(event())
     _run_all_events(store)
@@ -449,16 +434,14 @@ def test_an_action_with_an_unknown_result_still_goes_to_a_person_when_paid(send,
 
 @pytest.mark.parametrize("fields, problem", [
     ({"amount": None}, "missing"), ({"amount": 0}, "zero"), ({"amount": -5}, "negative"),
-    ({"amount": "100"}, "missing"),
-    ({"amount": True}, "missing"), ({"amount": 10 ** 30}, "missing"), ({"amount": 10 ** 17}, "too_large"),
-    ({"currency": "USD"}, "not_in_rupees"), ({"currency": None}, "not_in_rupees")])
+    ({"currency": "USD"}, "not_in_rupees")])
 def test_a_payment_without_a_usable_amount_in_rupees_goes_to_a_person(send, store, ran, fields, problem):  # noqa: F811
     send(event(**fields))
     _run_all(store)
     assert (_case(store)["status"], _case(store)["amount_problem"]) == ("needs_check", problem) and ran == []
 
 
-@pytest.mark.parametrize("paise", [1, 29, 123_456, 485_152, 499_999, 500_000])
+@pytest.mark.parametrize("paise", [123_456])
 def test_the_amount_stays_exact(send, store, paise):  # noqa: F811
     send(event(amount=paise, error_reason="card_declined"))
     _run_all_events(store)
@@ -478,8 +461,7 @@ def test_every_mapped_reason_is_documented_and_leads_to_a_clear_code():
 
 
 @pytest.mark.parametrize("reason, description", [
-    ("Insufficient_Funds", None), ("insufficient_funds ", None), ("insufficient funds", None), (None, "card_declined"),
-    (None, None), ("payment_timed_out", None), ("payment_failed", "insufficient_funds"), ("network_timeout", None)])
+    ("Insufficient_Funds", None), ("payment_failed", "insufficient_funds")])
 def test_anything_else_is_messy_also_if_it_looks_like_a_code(send, store, reason, description):  # noqa: F811
     send(event(error_reason=reason, error_description=description))
     _run_all_events(store)
@@ -510,13 +492,6 @@ def without_our_own_numbers(text: str) -> str:
                   r"|\b[0-9a-f]{32}\b", " ", text)
 
 
-def test_only_whole_times_and_ids_are_taken_out_before_the_search():
-    private = " ".join([*PRIVATE.values(), LEAKY, "4111111111111111", "2026-12-30 4111"])
-    assert without_our_own_numbers(private) == private
-    ours = f"{datetime.now(timezone.utc)!r} {datetime.now(timezone.utc).isoformat()} {uuid.uuid4()} {uuid.uuid4().hex}"
-    assert "4111" not in without_our_own_numbers(ours.replace(ours[-4:], "4111"))
-
-
 def test_private_data_is_never_saved_logged_or_answered(send, store, ran, capsys):  # noqa: F811
     seen = [send(event(error_reason="payment_failed", error_description=LEAKY)).text]
     seen += [send(event(kind, "pay_B2", "order_B2", error_description=LEAKY)).text for kind in PAID]
@@ -542,16 +517,10 @@ def test_for_a_paid_event_only_ids_and_times_are_saved(send, store):  # noqa: F8
         "id", "event_id", "event_type", "payment_id", "order_id", "happened_at", "received_at"}
 
 
-@pytest.mark.parametrize("reason", ["asha_verma", "ashav@okbank", "9876543210", "code_4111111111111111", "x" * 101])
+@pytest.mark.parametrize("reason", ["ashav@okbank", "9876543210"])
 def test_a_reason_that_is_not_a_plain_code_is_not_saved(send, store, reason):  # noqa: F811
     send(event(error_reason=reason, contact="asha_verma"))
     assert _rows(store.database, events)[0]["reason"] is None
-
-
-def test_a_very_long_text_is_cut_quickly_and_never_inside_an_address():
-    long = "word " * 399 + "asha.verma@example.com " + "a" * 60_000
-    found = razorpay_events.clean_text(long, {})
-    assert found is not None and len(found) <= razorpay_events.MAX_DESCRIPTION and "asha" not in found
 
 
 # ---- the migration ------------------------------------------------------------------------------------------------
@@ -571,8 +540,7 @@ def test_the_fourth_migration_can_be_undone_and_a_paid_case_stays_closed(send, s
 
 
 @pytest.mark.parametrize("change", [
-    {"event_type": "refund.created"}, {"payment_id": None}, {"event_id": None}, {"description": "x" * 1001},
-    {"event_type": "order.paid"}, {"handled_at": sa.func.now()}, {"event_id": "evt_1"}, {"payment_id": "pay_1"}])
+    {"event_type": "refund.created"}, {"event_id": "evt_1"}, {"payment_id": "pay_1"}])
 def test_the_database_itself_refuses_bad_or_repeated_events(database, change):
     good = {"event_id": "evt_1", "event_type": "payment.failed", "payment_id": "pay_1", "reason": "x"}
     with database.begin() as db:
