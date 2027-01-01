@@ -177,7 +177,7 @@ def trigger_for(version: str, ask: Callable[..., Any] | None = None, cause: str 
 
 def run_case(
     client: Any, case: Any, version: str, ask: Callable[..., Any] | None = None, recorder: Recorder | None = None,
-    so_far: SoFar | None = None, actions: Any = None,
+    so_far: SoFar | None = None, actions: Any = None, approval: Callable[[Any, Any, dict], bool] | None = None,
 ) -> Any:
     """
     Run one case. If Gemini fails or times out, the case is saved as "error" with a safe label, and every action that
@@ -185,10 +185,13 @@ def run_case(
     With a `recorder`, every step is saved as it happens. If saving fails, NotSaved is raised and nothing more runs.
     `so_far` goes on with a case that paused.
     `actions` replaces what an ALLOWED action does (its `prepare` and `execute`). Nothing before that changes.
+    `approval` replaces the approval rule (see case_runner.py). None: the fixed limit in limits.py.
     """
     trigger = replace(trigger_for(version, ask, so_far.cause if so_far else None), recorder=recorder)
     if actions is not None:
         trigger = replace(trigger, prepare=actions.prepare, execute=actions.execute)
+    if approval is not None:
+        trigger = replace(trigger, approval=approval)
     try:
         return engine.run(trigger, client, case, so_far)
     except (StopCalling, NotSaved):

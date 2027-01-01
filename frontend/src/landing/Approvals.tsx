@@ -56,7 +56,7 @@ export function Approvals() {
     <section className="screen" id="people">
       <div className="head">
         <h2>You decide the big ones.</h2>
-        <p>You choose the amount. Anything above it waits for your yes, and each yes covers one action, once. These are example cases, so try it.</p>
+        <p>You choose the amount. Above it, every retry and every offer of another way to pay waits for your yes. Messages to customers never wait. These are example cases, so try it.</p>
       </div>
       <LimitSlider className="limit" />
       <div className="fill three">

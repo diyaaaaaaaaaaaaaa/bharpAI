@@ -660,7 +660,8 @@ def _browser(store: CaseStore, key: str | None = KEY, clock: Any = None, **more:
 
 
 ADDRESSES = [("GET", "/admin/cases"), ("GET", "/admin/cases/1"), ("POST", "/admin/cases/1/approve"),
-             ("POST", "/admin/cases/1/reject"), ("POST", "/admin/cases/1/close")]
+             ("POST", "/admin/cases/1/reject"), ("POST", "/admin/cases/1/close"), ("GET", "/admin/limit"),
+             ("POST", "/admin/limit")]
 
 
 def test_every_address_needs_the_key_also_one_that_does_not_exist(store, ran):  # noqa: F811

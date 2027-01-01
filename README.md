@@ -55,7 +55,7 @@ flowchart LR
 - **Rules first.** A clear failure code needs no AI, no API key and no network. Only messy messages go to Gemini: one question per case, asked once more if the answer can't be used.
 - **The model names, code decides.** For payments, Gemini only names the cause. That can never unlock an extra retry, because the limits read the raw message. Every action is validated, checked against policy and checked for risk before it can run. The order is fixed in one place, [`engine.py`](backend/engine.py).
 - **Limits live outside the model.** Retry limits depend on the raw failure code, not on the model's opinion. Discounts are capped at 15% and ₹750.
-- **High-risk actions are held.** This covers retries and payment-method offers above ₹5,000, and discounts worth more than ₹300.
+- **High-risk actions are held.** This covers every retry and every offer of another payment method on a payment above the approval limit, and discounts worth more than ₹300. The approval limit starts at ₹5,000, and [you can change it](#choose-the-approval-limit). Messages to customers never wait for approval, at any amount.
 - **The model never writes to customers.** Every message is an approved template, filled in by the system.
 - **Outside text is treated as data.** Gateway messages are cleaned and kept separate from the instructions.
 - **It fails safely.** If Gemini is missing or fails on a messy message, no action runs, and the case keeps the reason. If a policy or risk check gives anything but a clear answer, the run stops before the action.
@@ -75,12 +75,25 @@ Cases can be saved in PostgreSQL and run by a background worker. **The actions a
 A held action never runs until a person approves it. This needs an admin key and works only on the computer it runs on. There is a small web API and a command. The dashboard only shows the idea with example cases: it is not connected yet.
 
 - **An approval covers one exact action, once.** A later held action needs its own approval.
-- **The worker runs it, not the web request.** Right before it runs, every limit is checked again, except the amount that needed the approval. In Razorpay test mode, Razorpay is also asked if the customer has paid. If a check fails, nothing runs and the case shows why.
+- **The worker runs it, not the web request.** Right before it runs, every limit is checked again, except the approval limit. In Razorpay test mode, Razorpay is also asked if the customer has paid. If a check fails, nothing runs and the case shows why.
 - **Approvals run out.** A held action can be approved for 72 hours. After that it can only be rejected. An approval that no worker uses within 24 hours is dropped.
 - **Reject runs nothing** and closes the case.
 - **A case that was handed to a person can be closed** as paid, not paid, or handled outside BharpAI. None of these counts as recovered by BharpAI.
 - **Only one decision wins,** even if two arrive at the same moment. The database enforces it.
 - **Every decision is saved in the case history** as "person", with the time and an optional note.
+
+### Choose the approval limit
+
+For cases saved in the database, one person chooses the amount above which BharpAI asks first: any whole number of rupees from 0 to 1,00,000. It starts at ₹5,000.
+
+- **It covers every retry and every offer of another payment method.** With 0, every one of them waits. **Messages to customers never wait,** whatever the limit is. In Razorpay test mode these messages contain a payment link, and they are only saved, never sent.
+- **A change frees nothing.** Cases that already wait keep waiting, and approvals already given stay valid. An action that is planned but not approved is checked again when it runs, with the limit of that moment.
+- **If the limit can't be read, the action waits for a person.** The case says so, and shows no amount. If the whole database is down, nothing runs.
+- **Every change is kept,** with the old amount, the new amount and the time. The database refuses to edit, delete or empty this history.
+- **Only the admin key can change it.** The AI is never told the limit and can't change it.
+- **Each held action keeps the limit that held it,** so old case stories stay true.
+
+The evaluations, the attack test and runs without the database always use ₹5,000, so the results below stay comparable. The other limits are fixed. The site is not connected yet: its amount is part of the example.
 
 ### Razorpay test mode
 
@@ -145,14 +158,16 @@ python worker.py                    # runs them; start it in several terminals i
 python waiting.py                   # lists the cases that wait for a person, and why
 ```
 
-If you update an existing copy, run the `alembic` command again.
+If you update an existing copy, stop `worker.py` and `admin_api.py`, back up the database, and run the `alembic` command again.
+
+**Going back deletes the limit history.** `python -m alembic downgrade 0007` removes the approval limit and every saved change, and the limit becomes ₹5,000 again. It prints a warning first, but does not ask. Going up again does not bring the history back. Only a backup does.
 
 Each retry really waits 5 minutes, so a full run takes about 15 to 20 minutes. With a key, the worker uses Gemini quota for the messy messages. The dashboard does not show these cases yet.
 
 </details>
 
 <details>
-<summary><b>Approve, reject and close cases</b></summary>
+<summary><b>Approve, reject and close cases, and change the approval limit</b></summary>
 
 You need the database from the section above. Then, from `backend/`:
 
@@ -166,9 +181,13 @@ python admin.py show 12                         # the story of case 12
 python admin.py approve 12 --note "checked"     # the worker then runs exactly the held action, once
 python admin.py reject 12                       # nothing runs, and the case is closed
 python admin.py close 13 not_paid               # or: paid, outside
+
+python admin.py limit                           # the approval limit now
+python admin.py limit 3000                      # change it: whole rupees, from 0 to 100000
+python admin.py limit --history                 # every change so far
 ```
 
-Each decision shows the case first and asks you to type `yes`. Do not put contact or card details in a note.
+Each decision shows the case first and asks you to type `yes`. A new limit shows the old amount, the new amount and how many payments already wait, and asks too. Do not put contact or card details in a note.
 
 The key is sent only in the `X-Admin-Key` header, and only to your own computer. After 3 wrong keys in a row, everyone has to wait: 1 second at first, then longer each time, up to 5 minutes. The webhook app has none of these addresses. **Never share port 8003 through a tunnel.** To change the key, make a new one and restart `admin_api.py`.
 
@@ -408,7 +427,7 @@ backend/
 ├── agent.py              Old payment agent, kept for comparison
 ├── checkout_trigger.py   Abandoned-checkout agent
 ├── policy_engine.py      Payment policy and review rules
-├── limits.py             Every limit, in one place
+├── limits.py             Every fixed limit, and the first approval limit
 ├── schemas.py            Validation of model output
 ├── case_store.py         Saves cases in PostgreSQL, and hands out jobs
 ├── case_runner.py        Runs saved cases with the agents
@@ -419,6 +438,7 @@ backend/
 ├── razorpay_events.py    Turns the events into cases
 ├── razorpay_actions.py   Test payment links, and the checks before each one
 ├── decisions.py          Saves what a person decides: approve, reject or close
+├── approval_limit.py     The approval limit that a person chooses, and its history
 ├── admin_api.py          Web API for these decisions, for this computer only, with an admin key
 ├── admin.py              The command for listing, reading and deciding
 ├── case_story.py         Prints the story of one case in plain words

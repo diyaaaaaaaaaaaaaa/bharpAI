@@ -8,6 +8,8 @@ The admin API: see the saved cases that wait for a person, and decide about them
   POST /admin/cases/3/approve       {"held_step": 2, "note": "optional"}: that exact action, once. The worker runs it
   POST /admin/cases/3/reject        {"held_step": 2, "note": "optional"}
   POST /admin/cases/3/close         {"found": "paid", "not_paid" or "outside", "note": "optional"}
+  GET  /admin/limit                 the approval limit, how many payments are held, and every change so far
+  POST /admin/limit                 {"seen": 5000, "new": 3000}, in rupees: only if `seen` is still the saved limit
 
 Every address needs the admin key, in the header X-Admin-Key, also one that does not exist. Without a good key in
 BHARPAI_ADMIN_KEY the program does not start. The key is never logged. An address with a question mark is refused, so
@@ -33,6 +35,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, StrictInt, StrictStr
 
+import approval_limit
 import case_story
 import decisions
 from audit_log import log_event
@@ -113,6 +116,12 @@ class CloseBody(_Body):
     found: StrictStr
 
 
+class LimitBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    seen: StrictInt
+    new: StrictInt
+
+
 CaseId = Annotated[int, Path(ge=1, le=2 ** 63 - 1)]
 
 
@@ -150,7 +159,8 @@ def admin_app(key: str, store: CaseStore, clock: Callable[[], float] = time.mono
 
     @app.exception_handler(NotSaved)
     def not_saved(_request: Request, _problem: Exception) -> JSONResponse:
-        return _said(503, "The database did not save it, or did not say so. Read the case before you try again.")
+        return _said(503, "The database did not save it, or did not say so. Read the case or the limit "
+                          "before you try again.")
 
     @app.exception_handler(RequestValidationError)
     def not_understood(_request: Request, _problem: Exception) -> JSONResponse:
@@ -179,6 +189,14 @@ def admin_app(key: str, store: CaseStore, clock: Callable[[], float] = time.mono
     @app.post("/admin/cases/{case_id}/close")
     def close(case_id: CaseId, body: CloseBody) -> dict[str, str]:
         return {"said": decisions.close(store, case_id, body.found, body.note)}
+
+    @app.get("/admin/limit")
+    def limit() -> dict[str, Any]:
+        return approval_limit.overview(store)
+
+    @app.post("/admin/limit")
+    def change_limit(body: LimitBody) -> dict[str, Any]:
+        return approval_limit.change(store, body.seen, body.new)
 
     return app
 

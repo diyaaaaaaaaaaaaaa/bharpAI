@@ -3,8 +3,9 @@ What a person decides about a saved case: approve or reject a held action, or cl
 Nothing here runs an action, calls Razorpay or calls Gemini. The worker runs an approved action (case_runner.py).
 
   approve    the exact held action is planned, once, and the case is open again. Right before it runs, everything is
-             checked again: Razorpay is asked if the customer paid, and every limit is applied. Only the amount that
-             needed the approval is not asked about again. A later held action needs an approval of its own
+             checked again: Razorpay is asked if the customer paid, and every other limit is applied. The approval limit
+             is not asked about again, also if it was changed or could not be read. A later held
+             action needs an approval of its own
   reject     nothing runs, and the case is closed
   close      a person looked, and says what was found. Nothing runs, and nothing is repeated
 
@@ -191,11 +192,12 @@ def held_actions(store: CaseStore) -> dict[int, dict[str, Any]]:
     steps = case_steps.c
     with store.database.begin() as db:
         rows = db.execute(sa.select(
-            steps.case_id, steps.position, steps.action, steps.input, steps.valid_until,
+            steps.case_id, steps.position, steps.action, steps.input, steps.valid_until, steps.held_because,
             (steps.valid_until > store.now()).label("in_time")).join(cases, cases.c.id == steps.case_id).where(
             cases.c.status == sa.literal_column("'pending_approval'"), steps.outcome == "pending_approval")
             .order_by(steps.position)).mappings().all()
     return {row["case_id"]: {
         "held_step": row["position"], "action": row["action"], "input": row["input"],
+        "held_because": row["held_because"],
         "approve_until": row["valid_until"].isoformat() if row["valid_until"] else None,
         "can_be_approved": bool(row["in_time"])} for row in rows}           # (the last held step counts)

@@ -12,7 +12,9 @@ import "./System.css";
 export function System() {
   const { limit, setLimit } = useStore();
   const [typed, setTyped] = useState(String(limit));
-  const [said, setSaid] = useState("Use 0 to be asked every time. Cases already waiting keep waiting.");
+  const [said, setSaid] = useState(
+    "This covers retries and offers of another way to pay. With 0, every one of them waits for you. Messages to customers never wait. Cases already waiting keep waiting.",
+  );
 
   const save = (event: FormEvent) => {
     event.preventDefault();
@@ -24,7 +26,8 @@ export function System() {
     }
     setLimit(amount);
     setTyped(String(amount));
-    setSaid(amount ? `Saved. New cases above ${rupees(amount)} will wait for you.` : "Saved. Every new case will wait for you.");
+    const above = amount ? ` above ${rupees(amount)}` : "";
+    setSaid(`Saved. Every new retry and every offer of another way to pay${above} will wait for you. Messages to customers never wait.`);
   };
 
   return (

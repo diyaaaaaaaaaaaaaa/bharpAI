@@ -244,8 +244,10 @@ RAN = {"position": 1, "kind": "action", "turn": 1, "happened_at": NOW, "started_
        "action": "retry_payment", "input": {}, "outcome": "executed", "reason": "", "result": {"status": "failed"},
        "action_key": "k-1"}
 HELD = RAN | {"outcome": "pending_approval", "result": None, "started_at": None, "action_key": None,
-              "held_paise": 5}
-PLANNED = HELD | {"outcome": "planned", "held_paise": None, "due_at": NOW}
+              "held_paise": 5, "held_because": "above_the_limit", "held_limit_paise": 4}
+NOT_READ = HELD | {"held_because": "limit_not_read", "held_limit_paise": None}
+PLANNED = HELD | {"outcome": "planned", "held_paise": None, "held_because": None, "held_limit_paise": None,
+                  "due_at": NOW}
 TOLD = {"position": 1, "kind": "reasoning", "turn": 1, "happened_at": NOW, "decided_by": "model", "reasoning": "x",
         "reasoning_cut": False}
 
@@ -270,7 +272,8 @@ def test_the_database_refuses_a_bad_case(database, change):
         db.execute(sa.insert(cases).values(**CASE | change))
 
 
-@pytest.mark.parametrize("step", [RAN, HELD, PLANNED, TOLD, RAN | {"cause": "x", "cause_from": "code"}])
+@pytest.mark.parametrize("step", [RAN, HELD, NOT_READ, HELD | {"held_limit_paise": 0}, PLANNED, TOLD,
+                                  RAN | {"cause": "x", "cause_from": "code"}])
 def test_the_database_takes_a_good_step(database, step):
     with database.begin() as db:
         case_id = db.scalar(sa.insert(cases).values(**CASE).returning(cases.c.id))
@@ -285,6 +288,9 @@ def test_the_database_takes_a_good_step(database, step):
     RAN | {"cause": "x"}, RAN | {"cause_from": "code"}, RAN | {"cause": "x", "cause_from": "guess"},
     RAN | {"held_paise": 5}, RAN | {"reasoning": "x"}, RAN | {"kind": "error"}, RAN | {"kind": "note"},
     RAN | {"outcome": "blocked"}, HELD | {"held_paise": None}, HELD | {"held_paise": -5}, HELD | {"started_at": NOW},
+    HELD | {"held_because": None}, HELD | {"held_because": "other"}, HELD | {"held_limit_paise": None},
+    HELD | {"held_limit_paise": -1}, NOT_READ | {"held_limit_paise": 5}, RAN | {"held_because": "limit_not_read"},
+    RAN | {"held_because": "above_the_limit", "held_limit_paise": 5},
     TOLD | {"action": "x"}, TOLD | {"reasoning": None},
     {"position": 1, "kind": "error", "turn": 1, "happened_at": NOW}], ids=str)
 def test_the_database_refuses_a_bad_step(database, step):

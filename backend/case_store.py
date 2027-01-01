@@ -55,7 +55,7 @@ from sqlalchemy.dialects.postgresql import insert
 from case_tables import WAITING, case_steps, cases, payment_links, razorpay_events
 from checkout_trigger import CheckoutCase, CheckoutSession
 from engine import NotSaved
-from limits import valid_amount
+from limits import DISCOUNT_VALUE_APPROVAL_THRESHOLD, valid_amount
 from models import RecoveryCase, Transaction
 
 PAISE = 100
@@ -75,6 +75,7 @@ DOUBLE = "recovered_and_also_paid_outside_bharpai_so_check_for_a_double_payment"
 SIMULATED, RAZORPAY_TEST = "simulated", "razorpay_test"            # the modes
 CONTACTED = "message_saved"         # the status of an action after which the customer gets time to pay
 
+ABOVE_THE_LIMIT, LIMIT_NOT_READ = "above_the_limit", "limit_not_read"       # why an action is held
 APPROVE_WITHIN_HOURS = 72           # how long a held action can be approved (decisions.py). Also in migration 0007
 
 MAX_TRIES = 5
@@ -312,6 +313,7 @@ class CaseRecorder:
     from_queue: bool = False
     actions: Any = None                         # razorpay_actions.CaseActions, or None: the actions are simulated
     planned: dict[str, Any] | None = None       # the action that waited, now that its time has come
+    limit_read: int | None = None       # the approval limit (rupees) that the last check read. None: not read
     _tries: int = 1
     _trail_saved: int = 0               # entries of case.trail that are already in the database
     _last_position: int = 0             # position of the last saved step
@@ -502,6 +504,9 @@ class CaseRecorder:
             else:
                 if row.get("outcome") == "pending_approval":
                     row["valid_until"] = self._now() + timedelta(hours=APPROVE_WITHIN_HOURS)
+                    limit = self.limit_read if isinstance(case, RecoveryCase) else DISCOUNT_VALUE_APPROVAL_THRESHOLD
+                    row["held_because"] = LIMIT_NOT_READ if limit is None else ABOVE_THE_LIMIT
+                    row["held_limit_paise"] = None if limit is None else int(limit * PAISE)
                 self._put(db, row)
             self._trail_saved += 1
 
@@ -665,7 +670,7 @@ class CaseStore:
         """Raises DatabaseNotSetUp, with what to do, if the database does not answer or is not up to date."""
         try:
             with self.database.begin() as db:
-                db.execute(sa.select(case_steps.c.valid_until).limit(1))            # from the newest migration
+                db.execute(sa.select(case_steps.c.held_because).limit(1))           # from the newest migration
         except sa.exc.OperationalError:
             raise DatabaseNotSetUp("PostgreSQL did not answer at DATABASE_URL. Is it running?") from None
         except sa.exc.ProgrammingError:
@@ -837,10 +842,11 @@ class CaseStore:
         """The same cases, with what a person needs to know: id, kind, reference, amount, status and reason."""
         place = sa.select(case_steps.c.case_id, sa.func.max(case_steps.c.position).label("position")).where(
             case_steps.c.outcome.in_(("executed", "pending_approval"))).group_by(case_steps.c.case_id).subquery()
-        last = sa.select(case_steps.c.case_id, case_steps.c.action, case_steps.c.input).join(place, sa.and_(
+        last = sa.select(case_steps.c.case_id, case_steps.c.action, case_steps.c.input,
+                         case_steps.c.held_because).join(place, sa.and_(
             place.c.case_id == case_steps.c.case_id, place.c.position == case_steps.c.position)).subquery()
         with self.database.begin() as db:
-            rows = db.execute(sa.select(cases, last.c.action, last.c.input).outerjoin(
+            rows = db.execute(sa.select(cases, last.c.action, last.c.input, last.c.held_because).outerjoin(
                 last, last.c.case_id == cases.c.id).where(cases.c.status.in_(
                     [sa.literal_column(f"'{s}'") for s in WAITING])).order_by(
                 cases.c.created_at, cases.c.id)).mappings().all()
@@ -849,6 +855,8 @@ class CaseStore:
             reason = row["close_reason"].replace("_", " ")
             if row["status"] == "pending_approval":
                 reason = f"{row['action']} {row['input']} is held and has not run"
+                if row["held_because"] == LIMIT_NOT_READ:
+                    reason += ", because the approval limit could not be read"
             elif row["status"] == "escalated" and row["input"]:
                 reason = row["input"].get("reason") or reason
             found.append({"id": row["id"], "kind": row["kind"], "reference": row["reference"], "status": row["status"],

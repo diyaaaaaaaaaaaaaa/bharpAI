@@ -15,11 +15,11 @@ from alembic import command
 from alembic.config import Config
 
 from case_store import CaseStore, connect
-from case_tables import case_steps, metadata
+from case_tables import approval_limits, case_steps, metadata
 from conftest import require_tag
 
 HERE = Path(__file__).resolve().parent
-NEWEST = "0007"                                 # the last migration
+NEWEST = "0008"                                 # the last migration
 TABLES = {"alembic_version", *metadata.tables}
 
 
@@ -61,12 +61,16 @@ def _alembic(database: sa.Engine, *steps: tuple[Any, str]) -> None:
 
 @pytest.fixture
 def database(schema):
-    """Empty tables, made by the migrations. They are made again only if the test before left them changed."""
+    """Empty tables, made by the migrations. They are made again only if the test before left them changed.
+    The history of the approval limit cannot be emptied, and that rule is never switched off: after a test that changed
+    the limit, the whole test schema is made again."""
     found = connect(os.environ["TEST_DATABASE_URL"], schema)
     whole = _tables(found) == TABLES
     with found.begin() as db:
-        if whole and db.scalar(sa.text("SELECT version_num FROM alembic_version")) == NEWEST:
-            db.execute(sa.text(f"TRUNCATE {', '.join(metadata.tables)} RESTART IDENTITY"))
+        if (whole and db.scalar(sa.text("SELECT version_num FROM alembic_version")) == NEWEST
+                and _first_limit_only(db)):
+            emptied = ", ".join(name for name in metadata.tables if name != approval_limits.name)
+            db.execute(sa.text(f"TRUNCATE {emptied} RESTART IDENTITY"))
         else:
             whole = False
             db.execute(sa.text(f"DROP SCHEMA {schema} CASCADE"))
@@ -80,6 +84,14 @@ def database(schema):
 @pytest.fixture
 def store(database):
     return CaseStore(database)
+
+
+def _first_limit_only(db: sa.Connection) -> bool:
+    """Whether the limit is as the migration made it, with its rule against changes."""
+    kept = db.scalar(sa.text("SELECT count(*) FROM pg_trigger WHERE tgrelid = 'approval_limits'::regclass"
+                             " AND tgname = 'approval_limits_are_kept' AND tgenabled = 'O'"))
+    rows = db.execute(sa.select(approval_limits.c.id, approval_limits.c.old_rupees, approval_limits.c.new_rupees)).all()
+    return kept == 1 and [tuple(row) for row in rows] == [(1, None, 5000)]
 
 
 def _tables(database: sa.Engine) -> set[str]:

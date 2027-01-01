@@ -195,7 +195,7 @@ def test_the_saved_cause_is_used_after_a_crash_that_followed_a_blocked_action(st
     _receive(store, _payment(1500, MESSY))
     seen: list[Any] = []
 
-    def blocked(client: Any, case: Any, recorder: Any, so_far: Any, actions: Any) -> Any:
+    def blocked(client: Any, case: Any, recorder: Any, so_far: Any, *_: Any) -> Any:
         seen.append(so_far)
         if so_far is None:
             entry = {"kind": "action", "turn": 1, "time": START.isoformat(), "action": "retry_payment",

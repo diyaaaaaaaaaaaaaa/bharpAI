@@ -29,12 +29,13 @@ _REASONS = {
 
 def run_case(
     client: Any, case: Any, recorder: engine.Recorder | None = None, so_far: engine.SoFar | None = None,
-    actions: Any = None,
+    actions: Any = None, approval: Any = None,
 ) -> Any:
     """Run one payment case. `client` may be None: then only exact failure codes can be handled.
     `recorder` saves each step as it happens (see case_runner.py). Without one, nothing is saved.
     `so_far` goes on with a case that paused: the cause it holds is used, and Gemini is not asked again.
-    `actions` says what an allowed action does (razorpay_actions.py). None: the simulation."""
+    `actions` says what an allowed action does (razorpay_actions.py). None: the simulation.
+    `approval` says which allowed action waits for a person (case_runner.py). None: the fixed limit in limits.py."""
     gemini_failed = False
 
     def ask(client: Any, contents: Any, config: Any) -> Any:
@@ -47,7 +48,7 @@ def run_case(
             gemini_failed = True
             raise
 
-    rules_first.run_case(client, case, "B", ask, recorder, so_far, actions)
+    rules_first.run_case(client, case, "B", ask, recorder, so_far, actions, approval)
     if gemini_failed and case.status == "error":
         case.close_reason = _REASONS.get(case.trail[-1]["error_type"], f"gemini_call_failed_{_NOT_READ}")
     return case

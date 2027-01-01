@@ -12,7 +12,7 @@ interface State {
 export type Decision = "approve" | "reject" | "undo";
 type Change = { kind: "limit"; limit: number } | { kind: Decision; id: number };
 
-/** In rupees. 0 means: ask every time. */
+/** In rupees. 0 means: every retry and every offer of another way to pay waits. Messages never wait. */
 export const FIRST_LIMIT = 5000;
 export const HIGHEST_LIMIT = 100_000;
 

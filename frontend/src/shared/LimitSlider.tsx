@@ -13,9 +13,9 @@ export function LimitSlider({ className }: { className: string }) {
   return (
     <div className={className}>
       <label htmlFor={id}>Ask me above</label>
-      <b>{limit ? rupees(limit) : "Always"}</b>
+      <b>{rupees(limit)}</b>
       <input id={id} type="range" min="0" max="10000" step="500" value={limit}
-        aria-valuetext={limit ? rupees(limit) : "Ask me every time"}
+        aria-valuetext={limit ? rupees(limit) : `${rupees(0)}: every retry and every offer of another way to pay`}
         onChange={(event) => setLimit(Number(event.target.value))} />
     </div>
   );

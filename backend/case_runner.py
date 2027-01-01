@@ -8,6 +8,9 @@ and no further action runs.
   run_payment, run_checkout    save a new event and run it at once, WITHOUT waiting before a retry and without a worker.
                                Only for tests and comparisons
 
+Whether a payment action waits for a person is decided with the limit that a person chose (approval_limit.py). It is
+read from the database again for every action.
+
 An action that a person approved runs in a job of its own (`_approved`), for payments and for checkouts.
 
 A payment runs one action per job. A checkout runs in one job, because its model needs the whole conversation.
@@ -20,6 +23,7 @@ from typing import Any
 
 from google.genai import types
 
+import approval_limit
 import engine
 import payment_agent
 import razorpay_events
@@ -142,8 +146,16 @@ def _so_far(recorder: CaseRecorder) -> engine.SoFar | None:
         cause=last.get("cause") if last.get("cause_from") == "model" else None)
 
 
+def _saved_limit(recorder: CaseRecorder) -> Callable[[Any, Any, dict], bool]:
+    """The approval rule of a saved payment. The recorder saves the limit that was read with the held action."""
+    def approval(case: Any, action: Any, _values: dict) -> bool:
+        recorder.limit_read = approval_limit.read(recorder.database)
+        return approval_limit.needs_approval(case, action, recorder.limit_read)
+    return approval
+
+
 def _payment(client: Any, recorder: CaseRecorder) -> None:
-    payment_agent.run_case(client, recorder.case, recorder, _so_far(recorder), recorder.actions)
+    payment_agent.run_case(client, recorder.case, recorder, _so_far(recorder), recorder.actions, _saved_limit(recorder))
     recorder.finish(recorder.case)      # an error and its close reason are added after the engine stopped
 
 
@@ -187,7 +199,8 @@ def _approved(recorder: CaseRecorder) -> None:
     case, planned = recorder.case, recorder.planned
     assert planned is not None
     name, args = planned["action"], planned["input"]
-    base = PAYMENT_TRIGGER if isinstance(case, RecoveryCase) else CHECKOUT_TRIGGER
+    base = (replace(PAYMENT_TRIGGER, approval=_saved_limit(recorder)) if isinstance(case, RecoveryCase)
+            else CHECKOUT_TRIGGER)
     judged = False
 
     def propose(*_: Any) -> engine.Decision:

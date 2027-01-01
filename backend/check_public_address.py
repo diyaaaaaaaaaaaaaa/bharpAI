@@ -21,9 +21,10 @@ REFUSED = {"status": "refused: no signature"}
 NOT_THERE = ("/", "/docs", "/redoc", "/openapi.json", "/summary", "/cases", "/cases/T1", "/guardrails",
              "/checkout/summary", "/checkout/cases", "/pay/order_1", "/orders/small",
              "/admin/cases", "/admin/cases/1", "/admin/cases/1/approve", "/admin/cases/1/reject",
-             "/admin/cases/1/close", "/.env", "/backend/.env",
+             "/admin/cases/1/close", "/admin/limit", "/.env", "/backend/.env",
              "/webhooks", "/webhooks/")
-POSTS = ("/orders/small", "/", "/admin/cases/1/approve", "/admin/cases/1/reject", "/admin/cases/1/close")
+POSTS = ("/orders/small", "/", "/admin/cases/1/approve", "/admin/cases/1/reject", "/admin/cases/1/close",
+         "/admin/limit")
 
 
 def _open(client: httpx.Client, address: str) -> int:

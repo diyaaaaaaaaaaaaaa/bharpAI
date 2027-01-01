@@ -20,6 +20,7 @@ from dotenv import load_dotenv
 from case_store import (
     CONTACTED,
     FAILED_EVENT,
+    LIMIT_NOT_READ,
     NEEDS_CHECK,
     PAID,
     PAID_BY_LINK,
@@ -31,7 +32,6 @@ from case_store import (
 )
 from case_tables import case_steps, cases, outbox, payment_links
 from case_tables import razorpay_events as events
-from limits import APPROVAL_THRESHOLD_AMOUNT
 
 WHO = {"rule": "a fixed rule", "model": "the AI", "system": "the program", "person": "a person"}
 ACTIONS = {"retry_payment": "ask for the payment again", "send_recovery_message": "write to the customer",
@@ -106,8 +106,13 @@ def _step(row: Mapping[str, Any], case: Mapping[str, Any]) -> tuple[str, str]:
     if outcome == "started":
         return who, f"{chose} It was started, and nobody knows if it finished."
     if outcome == "pending_approval":
-        return who, (f"{chose} The approval rule stopped it: {rupees(row['held_paise'])} is above Rs "
-                     f"{APPROVAL_THRESHOLD_AMOUNT:,}. Nothing ran, and a person must decide.")
+        if row["held_because"] == LIMIT_NOT_READ:
+            why = "The approval limit could not be read, so the approval rule stopped it."
+        else:
+            what = "a discount worth " if case["kind"] == "checkout" else ""
+            why = (f"The approval rule stopped it: {what}{rupees(row['held_paise'])} is above "
+                   f"{rupees(row['held_limit_paise']).removesuffix('.00')}.")
+        return who, f"{chose} {why} Nothing ran, and a person must decide."
     if outcome == "executed":
         status = str((row["result"] or {}).get("status", "no result"))
         done = RESULTS.get(status, _words(status))

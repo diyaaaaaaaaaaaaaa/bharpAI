@@ -8,6 +8,7 @@ the rules that make the database refuse bad data. A test checks that both descri
   razorpay_events one row per event from Razorpay, with only the fields we need (see razorpay_events.py)
   payment_links  one row per payment link that we make at Razorpay, saved before it is made (see razorpay_actions.py)
   outbox         the messages we would send. Nothing sends them
+  approval_limits the approval limit that a person chose, one row per change. The newest row counts (approval_limit.py)
 
 The queue has no table of its own: the next job of a case is a time in its row. So a result and the next job are always
 saved together, and a case can never have two jobs.
@@ -100,6 +101,8 @@ case_steps = Table(
     Column("cause", Text),
     Column("cause_from", Text),
     Column("held_paise", BigInteger),                       # the money that made an action wait for a person
+    Column("held_because", Text),                           # above_the_limit, or limit_not_read
+    Column("held_limit_paise", BigInteger),                 # the limit that applied then. Empty: it could not be read
     Column("started_at", DateTime(timezone=True)),          # saved before the action ran
     Column("due_at", DateTime(timezone=True)),              # when a planned action may run
     Column("action_key", Text),                             # saved with it: one key, one action, once
@@ -186,6 +189,15 @@ outbox = Table(
     Column("saved_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
     UniqueConstraint("action_key", name="one_message_per_action"),
     UniqueConstraint("case_id", "action", name="one_message_of_a_kind_per_case"),
+)
+
+# The database refuses to change, delete or truncate these rows. The amounts are whole rupees, as a person types them.
+approval_limits = Table(
+    "approval_limits", metadata,
+    Column("id", BigInteger, Identity(always=True), primary_key=True),
+    Column("old_rupees", Integer),                          # empty only in the first row
+    Column("new_rupees", Integer, nullable=False),
+    Column("changed_at", DateTime(timezone=True), nullable=False, server_default=func.clock_timestamp()),
 )
 
 gemini_calls = Table(
