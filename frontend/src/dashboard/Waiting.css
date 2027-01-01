@@ -1,0 +1,5 @@
+.approve { display: flex; flex-direction: column; gap: 6px; }
+.approve > b { font-size: clamp(38px, calc(4.4 * var(--u)), 68px); line-height: 1.05; letter-spacing: -.045em; }
+.approve .go { margin-top: 22px; }
+.approve .btn { flex: 1; }
+.read { display: flex; align-items: center; min-height: 44px; margin-top: 4px; text-decoration: underline; text-underline-offset: 4px; }

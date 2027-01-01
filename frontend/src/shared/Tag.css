@@ -1,0 +1,7 @@
+.tag {
+  padding: 4px 11px; border-radius: 8px; background: #2c2c2c; color: #fff; font-size: 14px; line-height: 20px;
+  white-space: nowrap; justify-self: end;
+}
+.tag.you { background: var(--accent); color: var(--ink); }
+.tag.ok { background: #fff; color: var(--ink); }
+@media (min-width: 900px) and (max-height: 720px) { .app .tag { padding-block: 2px; } }

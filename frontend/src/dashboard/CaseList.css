@@ -1,0 +1,16 @@
+.list { margin-top: 8px; }
+.list a {
+  display: grid; grid-template-columns: 92px minmax(0, 1.6fr) minmax(0, 1fr) 120px; gap: 14px; align-items: center;
+  min-height: 50px; padding: 8px 0; border-top: 1px solid var(--edge); font-size: 15px; text-decoration: none;
+}
+.list li:first-child a { border-top: 0; }
+.list a:hover span:nth-child(2) { text-decoration: underline; text-underline-offset: 4px; }
+
+@media (min-width: 900px) and (max-height: 720px) {
+  .list { margin-top: 2px; }
+  .list a { min-height: 40px; padding: 4px 0; }
+}
+@media (max-width: 599px) {
+  .list a { grid-template-columns: 64px 1fr auto; }
+  .list a span:nth-child(3) { display: none; }
+}

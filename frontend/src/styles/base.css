@@ -1,0 +1,44 @@
+* { box-sizing: border-box; min-width: 0; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; background: var(--page); }
+body { margin: 0; background: var(--page); color: var(--text); font: 400 16px/1.5 var(--font); overflow-x: clip; }
+h1, h2, h3, p, ol, ul, dl, dd { margin: 0; padding: 0; }
+ol, ul { list-style: none; }
+h1, h2, h3, b { font-weight: 500; }
+h1 { font-size: clamp(48px, calc(6.3 * var(--u)), 136px); line-height: 1; letter-spacing: -.045em; text-wrap: balance; }
+h2 { font-size: clamp(34px, calc(4.7 * var(--u)), 92px); line-height: 1; letter-spacing: -.035em; text-wrap: balance; }
+h3 { font-size: clamp(20px, calc(2 * var(--u)), 34px); line-height: 1.15; letter-spacing: -.02em; }
+p { text-wrap: pretty; }
+a { color: inherit; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+
+.soft { color: var(--text-2); }
+.small { font-size: 14px; line-height: 20px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.skip { position: absolute; left: -999px; }
+.skip:focus { left: 16px; top: 12px; z-index: 30; background: #fff; color: var(--ink); padding: 12px 16px; border-radius: var(--rb); }
+/* The whole page, which only the skip link focuses. */
+main[tabindex="-1"]:focus { outline: none; }
+
+/* Every section is one screen. */
+.screen {
+  min-height: 100svh; padding: var(--top) var(--margin) var(--foot); display: flex; flex-direction: column;
+  gap: clamp(20px, 2.6 * var(--u), 44px); max-width: 1760px; margin-inline: auto;
+}
+.fill { flex: 1; display: grid; gap: var(--gap); }
+.three { grid-template-columns: repeat(3, 1fr); }
+.head { display: grid; grid-template-columns: 2fr 1fr; gap: 12px 48px; align-items: end; }
+.head p { font-size: clamp(15px, calc(1.25 * var(--u)), 20px); line-height: 1.45; color: var(--text-2); }
+.go { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+
+@media (max-width: 899px) {
+  .head, .three { grid-template-columns: 1fr; }
+}
+@media (max-width: 599px) {
+  h1 { font-size: 13.4vw; }
+  h2 { font-size: 10vw; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  html { scroll-behavior: auto; }
+}

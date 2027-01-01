@@ -1,0 +1,27 @@
+@property --turn { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+
+.card {
+  position: relative; isolation: isolate; overflow: hidden; background: var(--card); border-radius: var(--r);
+  padding: var(--pad);
+}
+/* the light that travels round the edge */
+.card::before {
+  content: ""; position: absolute; inset: 0; z-index: 2; border-radius: inherit; padding: 1.5px; pointer-events: none;
+  background: conic-gradient(from var(--turn), var(--edge) 0 62%, #8a8a8a 78%, #fff 82%, #8a8a8a 86%, var(--edge) 100%);
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  animation: turn 9s linear infinite; animation-delay: var(--d, 0s);
+}
+@keyframes turn { to { --turn: 360deg; } }
+/* the glow under the pointer */
+.card::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; opacity: 0; transition: opacity 300ms; pointer-events: none;
+  background: radial-gradient(420px circle at var(--x, 50%) var(--y, 50%), #333, transparent 70%);
+}
+@media (hover: hover) { .card:hover::after { opacity: 1; } }
+
+.reveal { opacity: 0; transform: translateY(60px) rotate(var(--a, 0deg)); }
+.reveal.seen {
+  opacity: 1; transform: none; transition: opacity 600ms, transform 900ms var(--ease); transition-delay: var(--w8, 0ms);
+}
+.still .card::before { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .reveal { opacity: 1; transform: none; } }

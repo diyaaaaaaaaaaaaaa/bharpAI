@@ -1,0 +1,1 @@
+input[type="range"] { display: block; width: 100%; height: 32px; margin: 4px 0 -6px; accent-color: var(--accent); cursor: pointer; }

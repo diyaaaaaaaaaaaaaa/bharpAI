@@ -1,0 +1,4 @@
+.set { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 10px; }
+.set input { width: 130px; height: 46px; border-radius: var(--rb); border: 1.5px solid #6b6b6b; background: var(--card-deep); color: #fff; font: inherit; font-size: 18px; padding: 0 12px; }
+.set p { flex-basis: 100%; }
+.second { margin-top: 18px; }

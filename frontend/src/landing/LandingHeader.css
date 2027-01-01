@@ -1,0 +1,19 @@
+.links {
+  display: flex; gap: 2px; margin-inline: 32px; overflow: hidden; max-width: 560px;
+  transition: max-width 500ms var(--ease), margin 500ms var(--ease), opacity 250ms, visibility 500ms;
+}
+.extra {
+  overflow: hidden; max-width: 0; opacity: 0; visibility: hidden; margin-left: 0;
+  transition: max-width 500ms var(--ease), margin 500ms var(--ease), opacity 250ms, visibility 500ms;
+}
+.extra :focus-visible { outline-offset: -2px; }
+.slim .links { max-width: 0; margin-inline: 0; opacity: 0; visibility: hidden; }
+.slim .extra { max-width: 170px; margin-inline: 28px 6px; opacity: 1; visibility: visible; }
+
+@media (max-width: 1099px) {
+  .links { display: none; }
+  .extra { max-width: 170px; margin-inline: 28px 6px; opacity: 1; visibility: visible; }
+}
+@media (max-width: 599px) {
+  .extra, .slim .extra { margin-inline: 10px 6px; flex: none; }
+}

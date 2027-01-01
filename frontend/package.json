@@ -9,6 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource-variable/inter-tight": "6.0.2",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },

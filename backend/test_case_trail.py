@@ -432,6 +432,8 @@ def test_the_api_serves_the_trail_and_still_serves_old_results(tmp_path, monkeyp
 
 def test_the_dashboard_never_renders_reasoning_as_html():
     src = Path(api.__file__).resolve().parent.parent / "frontend" / "src"
-    for path in src.glob("*.ts*"):
+    paths = list(src.rglob("*.ts*"))
+    assert len(paths) > 20                                                  # the components are in subfolders
+    for path in paths:
         text = path.read_text(encoding="utf-8")
         assert "dangerouslySetInnerHTML" not in text and ".innerHTML" not in text, path.name

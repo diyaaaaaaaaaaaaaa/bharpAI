@@ -72,7 +72,7 @@ Cases can be saved in PostgreSQL and run by a background worker. **The actions a
 
 ### Approve and reject
 
-A held action never runs until a person approves it. This needs an admin key and works only on the computer it runs on. There is a small web API and a command, but no page yet.
+A held action never runs until a person approves it. This needs an admin key and works only on the computer it runs on. There is a small web API and a command. The dashboard only shows the idea with example cases: it is not connected yet.
 
 - **An approval covers one exact action, once.** A later held action needs its own approval.
 - **The worker runs it, not the web request.** Right before it runs, every limit is checked again, except the amount that needed the approval. In Razorpay test mode, Razorpay is also asked if the customer has paid. If a check fails, nothing runs and the case shows why.
@@ -104,30 +104,34 @@ I ran five planned runs on 31 December 2026:
 
 **What this does not show:** the money was fake and one person played the customer, so it says nothing about whether real customers would pay. Every failure arrived with the general reason `payment_failed`, whichever test card was used. The AI answered "unclear" each time, so these runs did not test the rules for clear codes, or show that the AI helps. The [summary and the five stories](backend/saved_razorpay_run) are saved with made-up IDs.
 
-**Still missing:** sending messages, a page for approvals, separate users with their own logins, and a permanent place to run. It has only run on my computer, and is not ready for real payments.
+**Still missing:** sending messages, a dashboard connected to real cases, separate users with their own logins, and a permanent place to run. It has only run on my computer, and is not ready for real payments.
 
 ## Run it
 
-You need Python 3.10+, Node 24 and Git. **No API key is needed** to view the dashboard or run the tests.
+You need Python 3.10+, Node 24 and Git. **No API key is needed** to see the site or run the tests.
 
 ```bash
 git clone https://github.com/diyaaaaaaaaaaaaaa/bharpAI.git
-cd bharpAI/backend
+cd bharpAI/frontend
+npm ci
+npm run dev                         # http://localhost:5173
+```
+
+This starts the site: a landing page, and a dashboard with six pages (Overview, Waiting for you, Cases, Case story, Evidence and System). It needs no backend.
+
+**The dashboard is not connected to the backend yet.** Its cases, its approve and reject buttons and its system status are made-up examples, with the label "Example data". What you change there is gone after a reload, and nothing runs. The Evidence page is real: its numbers come from the saved test reports, and [`evidence.ts`](frontend/src/data/evidence.ts) names the report for each one.
+
+For the backend, from the `bharpAI` folder:
+
+```bash
+cd backend
 python -m venv venv
 source venv/bin/activate            # Windows: .\venv\Scripts\Activate.ps1
 python -m pip install --require-hashes -r requirements.txt -r requirements-dev.txt
 uvicorn api:app --reload            # http://127.0.0.1:8000/docs
 ```
 
-In a second terminal, from the `bharpAI` folder:
-
-```bash
-cd frontend
-npm ci
-npm run dev                         # http://localhost:5173
-```
-
-The dashboard shows an earlier evaluation run, with every step taken on each case. **Its payments page still shows the old agent**, not the rules-first one.
+This read-only API serves the old agent's evaluation run, with every step taken on each case. The site does not use it.
 
 <details>
 <summary><b>Run the sample payments with the database and the worker</b></summary>
@@ -215,7 +219,7 @@ The database tests are skipped unless `TEST_DATABASE_URL` points to an empty Pos
 
 `python main.py --without-database` runs all sample payments at once, with no waiting before a retry. Clear codes work without a key. For messy messages, copy `.env.example` to `.env` and add your Gemini key. `python checkout_trigger.py` runs the checkout agent and always needs a key.
 
-With a key, these two commands use Gemini quota. They overwrite the saved dashboard results. To restore them, run `python build_dashboard.py`.
+With a key, these two commands use Gemini quota. They overwrite the saved results of the evaluation API. To restore them, run `python build_dashboard.py`.
 
 </details>
 
@@ -298,7 +302,7 @@ These results are for the **old payment agent**, where Gemini chose every action
 
 The prompts and safety code were frozen before the final tests. The agent's replies are live, from `gemini-3.5-flash-lite`. The outcome of each action is simulated, and every strategy had the same cases, limits and simulated luck. Intervals are 95%.
 
-To rebuild the dashboard data and the full report from the [saved runs](backend/saved_runs), run these from `backend/`. No API key is needed.
+To rebuild the evaluation API's data and the full report from the [saved runs](backend/saved_runs), run these from `backend/`. No API key is needed.
 
 ```bash
 python build_dashboard.py
@@ -430,16 +434,21 @@ backend/
 ├── saved_rules_first/    Messages, answers, replies and report of the rules-first test
 ├── saved_attack_test/    Replies and report of the rules-first attack test
 ├── saved_razorpay_run/   Summary and stories of the Razorpay test runs
-├── build_dashboard.py    Rebuilds the dashboard data from the saved runs
-└── api.py                Read-only API for the dashboard
-frontend/src/             React and TypeScript dashboard
+├── build_dashboard.py    Rebuilds the evaluation API's data from the saved runs
+└── api.py                Read-only API for the old agent's evaluation run
+frontend/src/             The site, in React and TypeScript
+├── landing/              The landing page, one component per section
+├── dashboard/            The six dashboard pages
+├── shared/               Parts that both use: header, buttons, cards, bars, pictures, limit slider
+├── state/                Addresses, the shared amount, and motion
+├── data/                 The example cases, and the real test numbers with their sources
+└── styles/               Colours, sizes and base styles
 ```
 
 ## What's next
 
 - Test a follow-up after a failed retry, with a cost for each customer contact
-- Show the rules-first agent on the dashboard
-- Add approve and reject buttons to the new dashboard
+- Connect the dashboard to real cases, with approve and reject
 - Use more of the error details that Razorpay sends
 
 ## License

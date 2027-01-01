@@ -1,0 +1,17 @@
+.last { min-height: 100svh; display: flex; flex-direction: column; }
+.orange { flex: 1; background: var(--accent); color: var(--ink); display: flex; }
+.orange :focus-visible { outline-color: var(--ink); }
+.orange .screen { min-height: 0; width: 100%; display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 48px; padding-bottom: var(--pad); }
+.orange h2 { font-size: clamp(52px, calc(8.2 * var(--u)), 170px); line-height: .94; letter-spacing: -.045em; }
+.orange .go { margin-top: clamp(24px, 3 * var(--u), 56px); }
+.orange .art { width: calc(22 * var(--u)); }
+footer { padding: 24px var(--margin); display: grid; grid-template-columns: 1fr 3fr auto; gap: 12px 32px; max-width: 1760px; width: 100%; margin-inline: auto; }
+
+@media (max-width: 899px) {
+  .orange .screen { grid-template-columns: 1fr; align-content: end; }
+  .orange .art { width: 34vw; order: -1; }
+}
+@media (max-width: 599px) {
+  .orange h2 { font-size: 14.5vw; }
+  footer { grid-template-columns: 1fr; }
+}

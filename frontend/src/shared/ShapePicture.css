@@ -1,0 +1,27 @@
+.art { display: block; overflow: visible; }
+.art > * { stroke-width: 2; transform-box: fill-box; transform-origin: center; }
+.art .k { fill: #fff; stroke: #fff; }
+.art .c { fill: var(--accent); stroke: var(--accent); }
+.on-white .k, .on-orange .k, .on-orange .c { fill: var(--ink); stroke: var(--ink); }
+
+.moves-drop > circle { animation: drop 3.2s var(--ease) infinite; animation-delay: calc(var(--k) * 160ms); }
+@keyframes drop {
+  0% { transform: translateY(-60px); opacity: 0; }
+  22%, 80% { transform: none; opacity: 1; }
+  100% { transform: translateY(100px); opacity: 0; }
+}
+.moves-lock > path { transform-box: view-box; transform-origin: 200px 200px; animation: lock 3.2s var(--ease) infinite; }
+@keyframes lock {
+  0%, 100% { transform: none; }
+  35%, 60% { transform: rotate(180deg) scale(.72); }
+}
+.moves-climb > circle { animation: climb 3.6s var(--ease) infinite; }
+@keyframes climb {
+  0% { transform: translate(-300px, -400px); }
+  20% { transform: translate(-200px, -300px); }
+  40% { transform: translate(-100px, -200px); }
+  60%, 90% { transform: none; opacity: 1; }
+  100% { transform: none; opacity: 0; }
+}
+/* Not "paused": a picture could stop at a moment when a part of it is invisible. */
+.still .art > * { animation: none; }

@@ -1,0 +1,22 @@
+.limit { display: grid; grid-template-columns: auto auto minmax(160px, 1fr); gap: 8px 20px; align-items: center; font-size: clamp(16px, calc(1.5 * var(--u)), 24px); }
+.limit b { font-size: clamp(28px, calc(3 * var(--u)), 54px); line-height: 1.1; letter-spacing: -.04em; min-width: 4em; }
+.limit input[type="range"] { margin: 0; }
+.limit label { white-space: nowrap; }
+
+.case { display: flex; flex-direction: column; gap: 8px; transition: background 400ms; }
+.case b { font-size: clamp(42px, calc(5.4 * var(--u)), 104px); line-height: 1; letter-spacing: -.045em; }
+.case p { font-size: clamp(15px, calc(1.35 * var(--u)), 22px); line-height: 1.4; color: var(--text-2); }
+.case .do { display: flex; flex-wrap: wrap; gap: 10px; margin-top: auto; min-height: 46px; align-items: center; padding-top: 16px; }
+.case .do .btn { flex: 1; }
+.case.approved { background: var(--accent); color: var(--ink); }
+.case.approved p { color: var(--ink); }
+.case.approved::before, .case.approved::after { display: none; }
+.case.approved :focus-visible { outline-color: var(--ink); }
+.case.rejected { background: var(--card-deep); color: var(--text-2); }
+.undo { text-decoration: underline; text-underline-offset: 4px; min-height: 44px; margin-left: auto; }
+
+@media (max-width: 599px) {
+  .limit { grid-template-columns: auto 1fr; }
+  .limit b { text-align: right; }
+  .limit input[type="range"] { grid-column: 1 / -1; }
+}

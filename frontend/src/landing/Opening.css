@@ -1,0 +1,91 @@
+.hero {
+  position: relative; isolation: isolate; height: 100svh; min-height: 540px; overflow: clip; text-align: center;
+  padding-top: clamp(88px, 13svh, 150px);
+}
+.hero::after {
+  content: ""; position: absolute; inset: auto 0 0; height: 110px; background: linear-gradient(transparent, var(--page));
+  pointer-events: none;
+}
+.beam {
+  position: absolute; inset: -20% 0 0; z-index: -1; filter: blur(34px); transform-origin: 56% 0;
+  background: conic-gradient(from 180deg at 56% 0, transparent -16deg, #ffffff38 2deg, #ffffff12 12deg, transparent 24deg);
+  animation: sway 11s ease-in-out infinite alternate;
+}
+@keyframes sway { from { rotate: -9deg; } to { rotate: 15deg; } }
+
+.pill {
+  display: inline-block; background: #262626; border-radius: 99px; padding: 7px 18px;
+  font-size: clamp(14px, calc(1.15 * var(--u)), 18px); line-height: 1.4;
+}
+.hero h1 { margin-top: clamp(14px, 1.7 * var(--u), 30px); }
+.hero h1 > span { display: block; overflow: hidden; padding: .03em 0 .16em; margin-bottom: -.16em; }
+.hero h1 > span > span { display: block; animation: rise 900ms var(--ease) both; animation-delay: calc(var(--n) * 120ms); }
+@keyframes rise { from { transform: translateY(115%); } }
+.hero .go { justify-content: center; margin-top: clamp(16px, 2 * var(--u), 36px); }
+
+/* the small picture of the dashboard */
+.peek {
+  position: relative; left: 50%; margin-top: clamp(18px, 3 * var(--u), 60px); width: clamp(340px, 54 * var(--u), 1080px);
+  translate: -50% 0; perspective: 1300px; animation: up 1.2s var(--ease) 350ms both;
+}
+@keyframes up { from { transform: translateY(40svh); opacity: 0; } }
+.board {
+  display: block; width: 100%; text-align: left; text-decoration: none; background: #0c0c0c; border: 1.5px solid #3a3a3a;
+  border-radius: 26px; padding: 14px; transform-origin: 50% 0; transition: transform 500ms var(--ease);
+  transform: rotateX(calc(26deg + var(--my, 0) * 5deg)) rotateY(calc(var(--mx, 0) * 5deg));
+}
+.board:hover { transform: rotateX(14deg); }
+.board .in { display: grid; grid-template-columns: 1fr 2fr; gap: 12px; }
+.board .in > span { display: block; background: var(--card-2); border-radius: 16px; padding: 18px 20px; font-size: 14px; }
+.board .in > .wide { grid-column: 1 / -1; }
+.board-top { display: flex; gap: 18px; padding: 4px 8px 14px; font-size: 14px; color: var(--text-2); }
+.board-top b { color: #fff; }
+.board .big { display: block; font-size: 64px; line-height: 1.1; letter-spacing: -.05em; font-weight: 500; }
+.mini { display: grid; grid-template-columns: 80px 1fr auto; gap: 12px; align-items: center; padding-block: 9px; border-top: 1px solid #2f2f2f; }
+.mini:first-of-type { border: 0; margin-top: 6px; }
+
+/* the four things that float beside it */
+.w {
+  position: absolute; text-align: left; text-decoration: none; background: #131313; border: 1.5px solid var(--edge);
+  border-radius: 20px; padding: 16px 18px; font-size: 14px; line-height: 20px; width: clamp(170px, 15.5 * var(--u), 280px);
+  transition: border-color 160ms, background 160ms;
+  animation: in 800ms var(--ease) both, float 7s ease-in-out infinite; animation-delay: var(--t), var(--t);
+}
+@keyframes in { from { opacity: 0; transform: translateY(60px) rotate(var(--a, 8deg)) scale(.85); } }
+@keyframes float { 50% { translate: 0 -10px; } }
+.w > span, .w > label { display: inline-block; }
+.w b { display: block; font-size: clamp(24px, calc(2.3 * var(--u)), 40px); line-height: 1.15; letter-spacing: -.035em; }
+.w1 { left: 5%; top: 25%; --t: 600ms; }
+.w2 { left: 5%; top: 58%; --t: 800ms; --a: -8deg; }
+.w3 { right: 5%; top: 22%; --t: 700ms; }
+.w4 {
+  right: 5%; top: 58%; --t: 900ms; --a: -8deg; background: #fff; color: var(--ink); border: 0; border-radius: 50%;
+  width: clamp(136px, 13.5 * var(--u), 230px); aspect-ratio: 1; display: grid; place-content: center;
+  justify-items: center; text-align: center; padding: 10px;
+}
+.w4 .art { width: 42%; margin-bottom: 4px; }
+.w1:hover, .w3:hover { border-color: #8a8a8a; }
+.w4:hover { background: var(--accent); }
+.act { text-decoration: underline; text-underline-offset: 4px; }
+.w .yes { margin-top: 8px; background: var(--accent); color: var(--ink); padding: 3px 10px; border-radius: 7px; font-weight: 500; }
+.w .go-on { background: var(--grey); color: #fff; }
+
+.corner {
+  position: absolute; left: var(--margin); right: var(--margin); bottom: 14px; display: flex; justify-content: space-between;
+  align-items: center; font-size: 14px; color: var(--text-2); z-index: 3; pointer-events: none;
+}
+.corner button { pointer-events: auto; min-height: 44px; }
+.corner button:hover { color: #fff; }
+
+/* Only the floating stops. The entrance always runs to its end, or something could stay hidden. */
+.w:hover, .w:focus-within, .w:focus-visible, .still .w { animation-play-state: running, paused; }
+.still .beam { animation-play-state: paused; }
+
+@media (max-width: 1099px) { .w { display: none; } }
+@media (max-width: 899px) { .peek { width: 86vw; margin-top: 36px; } }
+@media (max-width: 599px) {
+  .peek { width: 112vw; }
+  .board-top span { display: none; }
+  .board .big { font-size: 48px; }
+  .corner { bottom: 4px; }
+}

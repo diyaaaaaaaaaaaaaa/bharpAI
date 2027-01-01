@@ -1,0 +1,15 @@
+.bars { display: grid; gap: 12px; margin-top: 18px; }
+.bar-row { display: grid; grid-template-columns: minmax(120px, 170px) 1fr 44px; gap: 14px; align-items: center; font-size: 15px; }
+.bar-row u { display: block; height: 22px; border-radius: 6px; background: #262626; overflow: hidden; }
+.bar-row u::before { content: ""; display: block; height: 100%; width: var(--w); border-radius: 6px; background: #d8d8d8; }
+.bar-row.on u::before { background: var(--accent); }
+li.bar-row > :last-child { text-align: right; }
+
+.small-bars { margin-top: 12px; }
+.small-bars .bar-row { grid-template-columns: 130px 1fr; gap: 12px; font-size: inherit; }
+.small-bars u { height: 18px; }
+
+@media (min-width: 900px) and (max-height: 720px) {
+  .bars { margin-top: 12px; gap: 9px; }
+  .bars u { height: 18px; }
+}

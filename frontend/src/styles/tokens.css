@@ -1,0 +1,53 @@
+/* Every design value, in one place. */
+:root {
+  color-scheme: dark;
+
+  --page: #070707;
+  --card: #101010;
+  --card-2: #1b1b1b;
+  --card-deep: #0b0b0b;
+  --edge: #2a2a2a;
+  --grey: #383838;
+  --ink: #0a0a0a;
+  --text: #fff;
+  --text-2: #a3a3a3;
+  --text-2-on-white: #5c5c5c;
+  --accent: #ff4a1f;
+  --accent-hover: #ff6a45;
+
+  --font: "Inter Tight Variable", "Helvetica Neue", Helvetica, Arial, sans-serif;
+
+  /* Everything large scales with the width AND the height of the screen. */
+  --u: min(1vw, 1.75svh);
+  --margin: clamp(40px, 4.5vw, 88px);
+  --gap: clamp(12px, 1.5 * var(--u), 24px);
+  --pad: clamp(20px, 2.3 * var(--u), 40px);
+  --top: 92px;
+  --foot: clamp(24px, 3.4 * var(--u), 56px);
+
+  --r: clamp(18px, 1.9 * var(--u), 30px);
+  --r2: 14px;
+  --rb: 10px;
+
+  --ease: cubic-bezier(0.2, 0.7, 0.1, 1);
+}
+
+@media (max-width: 899px) {
+  :root {
+    --u: min(1.9vw, 1.2svh);
+    --margin: 32px;
+    --pad: 24px;
+    --gap: 14px;
+  }
+}
+
+@media (max-width: 599px) {
+  :root {
+    --u: 2.3vw;
+    --margin: 16px;
+    --pad: 20px;
+    --gap: 12px;
+    --foot: 28px;
+    --top: 84px;
+  }
+}

@@ -1,0 +1,24 @@
+.white { background: #fff; color: var(--ink); }
+.white .soft, .white .head p { color: var(--text-2-on-white); }
+.white :focus-visible { outline-color: var(--ink); }
+
+.methods { align-content: stretch; gap: 0; }
+.methods li {
+  display: grid; grid-template-columns: minmax(150px, 3fr) 8fr minmax(70px, 1fr); gap: 24px; align-items: center;
+  border-top: 1.5px solid var(--ink); font-size: clamp(16px, calc(1.6 * var(--u)), 28px); letter-spacing: -.01em;
+  line-height: 1.25; padding-block: 6px;
+}
+.methods u {
+  display: block; height: 62%; min-height: 20px; max-height: 64px; width: var(--w); background: var(--ink);
+  border-radius: 0 6px 6px 0; transform-origin: left; transition: transform 1.2s var(--ease) calc(var(--n) * 110ms);
+}
+.methods .on { font-weight: 500; }
+.methods .on u { background: var(--accent); }
+.methods b { font-size: clamp(28px, calc(3.6 * var(--u)), 68px); line-height: 1; letter-spacing: -.045em; text-align: right; }
+
+@media (max-width: 599px) {
+  .methods li { grid-template-columns: 1fr auto; gap: 4px 12px; align-content: center; padding-block: 12px; }
+  .methods u { grid-column: 1 / -1; grid-row: 2; height: 22px; }
+}
+/* before it is on the screen */
+@media (prefers-reduced-motion: no-preference) { .methods:not(.seen) u { transform: scaleX(0); } }

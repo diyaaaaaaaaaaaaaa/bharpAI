@@ -1,0 +1,34 @@
+.runcard { display: flex; flex-direction: column; gap: 20px; }
+/* To scale: 305 and 210 seconds. */
+.track { flex: 1; display: grid; grid-template-columns: 305fr 210fr minmax(170px, 150fr); }
+.track li { display: flex; flex-direction: column; }
+.track li > div:first-child { padding-bottom: 16px; min-height: calc(11 * var(--u) + 50px); }
+.track time { font-size: clamp(28px, calc(3.6 * var(--u)), 68px); line-height: 1; letter-spacing: -.04em; font-weight: 500; }
+.track h3 { margin-top: 12px; }
+.track p { font-size: clamp(15px, calc(1.2 * var(--u)), 19px); line-height: 1.45; padding-right: 24px; margin-top: 4px; max-width: 38ch; color: var(--text-2); }
+
+.stretch {
+  flex: 1; min-height: 64px; max-height: 240px; margin-top: auto; background: #fff; color: var(--ink); display: flex;
+  align-items: end; padding: 14px 18px; font-size: 15px; line-height: 20px; clip-path: inset(0);
+  transition: clip-path 1.5s cubic-bezier(.5, 0, .2, 1);
+}
+.track li:first-child .stretch { border-radius: var(--r2) 0 0 var(--r2); }
+.track li:nth-child(2) .stretch { background: var(--accent); border-radius: 0 var(--r2) var(--r2) 0; transition-duration: 1s; transition-delay: 1.4s; }
+.track li:nth-child(3) .stretch { background: none; padding: 0 0 0 24px; clip-path: none; position: relative; }
+.track .art { position: absolute; inset: 0 auto 0 24px; height: 100%; max-width: calc(100% - 24px); }
+.track .art > * { transition: opacity 300ms, transform 400ms var(--ease); transition-delay: calc(2.3s + var(--k) * 60ms); }
+
+@media (max-width: 599px) {
+  .track { grid-template-columns: 1fr; gap: 20px; }
+  .track li > div:first-child { min-height: 0; }
+  .stretch { flex: none; height: 52px; min-height: 0; margin-top: 12px; }
+  .track li:first-child .stretch { border-radius: var(--r2); }
+  .track li:nth-child(2) .stretch { width: 69%; border-radius: var(--r2); }
+  .track li:nth-child(3) .stretch { padding: 0; height: 64px; }
+  .track .art { left: 0; }
+}
+/* before it is on the screen */
+@media (prefers-reduced-motion: no-preference) {
+  .track:not(.seen) .stretch { clip-path: inset(0 100% 0 0); }
+  .track:not(.seen) .art > * { opacity: 0; transform: scale(0); }
+}

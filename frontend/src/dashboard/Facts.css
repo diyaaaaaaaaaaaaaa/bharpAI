@@ -1,0 +1,5 @@
+.facts { margin-top: 8px; }
+.facts div { display: flex; justify-content: space-between; gap: 16px; padding-block: 11px; border-top: 1px solid var(--edge); font-size: 15px; }
+.facts div:first-child { border: 0; }
+.facts dd { text-align: right; }
+@media (min-width: 900px) and (max-height: 720px) { .facts div { padding-block: 8px; } }
